@@ -1,5 +1,10 @@
-import { eq, and, gt, lt, inArray, or, sql, type InferSelectModel, isNull } from 'drizzle-orm';
+import { eq, and, gt, lt, or, sql, type InferSelectModel, isNull } from 'drizzle-orm';
 import { validate as isUuid } from 'uuid';
+import {
+  CODE_REQUEST_LIMIT,
+  CODE_REQUEST_WINDOW_MS,
+} from '~/constants/code';
+import { deleteInBatches } from '~/utils/delete-in-batches';
 import { db, type Executor } from '~/db';
 import { otps } from '~/db/schema';
 
@@ -126,33 +131,12 @@ export async function markOtpAsUsed(id: string, executor: Executor = db) {
   return otp;
 }
 
-const DELETE_BATCH_SIZE = 1000;
-
 /**
  * Deletes in batches so a large backlog never turns into one long-running
  * statement holding locks on a table the sign-in flow writes to.
  */
-export async function deleteOtpsExpiredBefore(before: Date) {
-  let deletedCount = 0;
-
-  while (true) {
-    const batch = db
-      .select({ id: otps.id })
-      .from(otps)
-      .where(lt(otps.expiresAt, before))
-      .limit(DELETE_BATCH_SIZE);
-
-    const deleted = await db
-      .delete(otps)
-      .where(inArray(otps.id, batch))
-      .returning({ id: otps.id });
-
-    deletedCount += deleted.length;
-
-    if (deleted.length < DELETE_BATCH_SIZE) {
-      return deletedCount;
-    }
-  }
+export function deleteOtpsExpiredBefore(before: Date) {
+  return deleteInBatches(otps, lt(otps.expiresAt, before));
 }
 
 /**
@@ -181,15 +165,15 @@ export async function deleteUserOtps(
 }
 
 export async function canRequestNewOtp(canonicalEmail: string) {
-  const fifteenMinutesAgo = Date.now() - 15 * 60 * 1000;
+  const windowStart = Date.now() - CODE_REQUEST_WINDOW_MS;
 
   const count = await db.$count(
     otps,
     and(
       eq(otps.canonicalEmail, canonicalEmail),
-      gt(otps.createdAt, new Date(fifteenMinutesAgo)),
+      gt(otps.createdAt, new Date(windowStart)),
     ),
   );
 
-  return count < 3;
+  return count < CODE_REQUEST_LIMIT;
 }

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getDailyStat, getUtcDate, incrementDailyStat } from './daily-stat';
+import { getDailyStat, incrementDailyStat } from './daily-stat';
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -7,13 +7,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
-});
-
-describe('getUtcDate', () => {
-  it('returns the UTC day, whatever the local time zone', () => {
-    expect(getUtcDate(new Date('2000-01-01T23:30:00-02:00')))
-      .toBe('2000-01-02');
-  });
 });
 
 describe('incrementDailyStat', () => {

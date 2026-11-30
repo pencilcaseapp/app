@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { userSessionContext } from '~/contexts/user-session';
 import { authMiddleware } from '~/middleware/auth';
 import { shareDocument } from '~/services/document';
-import { validateForm } from '~/utils/form';
+import { validateResourceForm } from '~/utils/form';
 import type { Route } from './+types/doc-share';
 
 export const middleware: MiddlewareFunction[] = [
@@ -20,16 +20,12 @@ const formSchema = z.object({
  */
 export async function action({ request, params, context }: Route.ActionArgs) {
   const user = context.get(userSessionContext);
-  const form = await validateForm(request, formSchema);
-
-  if (!form.ok) {
-    throw data('Bad Request', { status: 400 });
-  }
+  const form = await validateResourceForm(request, formSchema);
 
   const [error, result] = await shareDocument({
     documentId: params.id,
     userId: user.id,
-    linkShared: form.data.linkShared,
+    linkShared: form.linkShared,
   });
 
   if (error !== null) {

@@ -164,7 +164,15 @@ export async function openDocument(
     hasJoined = true;
   }
 
-  const assetUrls = await getSignedAssetUrls(document.id);
+  // The doc route redirects whoever just joined and opens the document
+  // again, so nothing is drawn for the first of the two.
+  let assetUrls: Awaited<ReturnType<typeof getSignedAssetUrls>> = {};
+  let preview: Awaited<ReturnType<typeof getDocumentPreview>> | null = null;
+
+  if (!hasJoined) {
+    assetUrls = await getSignedAssetUrls(document.id);
+    preview = await getDocumentPreview(document.id, assetUrls);
+  }
 
   return [null, {
     title: document.title,
@@ -174,7 +182,7 @@ export async function openDocument(
     deleted: document.deletedAt !== null,
     readOnly: isReadOnlyFor(document, viewer),
     hasJoined,
-    preview: await getDocumentPreview(document.id, assetUrls),
+    preview,
     assetUrls,
   }];
 }
@@ -1419,13 +1427,12 @@ export async function openAsset(
   assetId: string,
   viewer?: DocumentViewer,
 ): Promise<OpenAssetResult> {
-  const asset = await getDocumentAsset(assetId);
+  const [asset, access] = await Promise.all([
+    getDocumentAsset(assetId),
+    getLiveAccess(documentId, viewer),
+  ]);
 
-  if (
-    !asset
-    || asset.documentId !== documentId
-    || !await getLiveAccess(documentId, viewer)
-  ) {
+  if (!asset || asset.documentId !== documentId || !access) {
     return [OpenAssetError.NotFound];
   }
 

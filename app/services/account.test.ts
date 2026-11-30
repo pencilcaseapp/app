@@ -19,8 +19,9 @@ import {
   subscriptions,
   users,
 } from '~/db/schema';
-import { getDailyStat, getUtcDate } from '~/repos/daily-stat';
+import { getDailyStat } from '~/repos/daily-stat';
 import { getUser } from '~/repos/user';
+import { toDateParam } from '~/utils/date';
 import { getCanonicalEmail } from '~/utils/email';
 import { createTestAsset } from '~/test/data-factories/document-asset';
 import {
@@ -348,11 +349,11 @@ describe('purgeDeletedAccounts', () => {
     await createDeletedDocument(user.id);
     await createTestFolder({ userId: user.id });
     await deleteUserAt(user.id, longAgo);
-    const stat = await getDailyStat(getUtcDate());
+    const stat = await getDailyStat(toDateParam(new Date()));
 
     await purgeDeletedAccounts(before);
 
-    const after = await getDailyStat(getUtcDate());
+    const after = await getDailyStat(toDateParam(new Date()));
     expect(after!.accountsDeleted).toBe((stat?.accountsDeleted ?? 0) + 1);
     expect(after!.documentsDeleted).toBe((stat?.documentsDeleted ?? 0) + 2);
     expect(after!.foldersDeleted).toBe((stat?.foldersDeleted ?? 0) + 1);

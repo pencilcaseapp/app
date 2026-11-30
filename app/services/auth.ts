@@ -3,13 +3,15 @@ import { incrementDailyStat } from '~/repos/daily-stat';
 import { createUserSession, expireOtherUserSessions, expireUserSession, getOrCreateUserByEmail, getAndRefreshUserSession, restoreDeletedUser, updateUser, type User } from '~/repos/user';
 import { sendEmailMagicCode } from './email-templates';
 import argon2 from 'argon2';
-import { createHash, randomBytes, randomInt } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { createCookieSessionStorage, href } from 'react-router';
 import { getConfig } from '~/config';
 import { db, transaction, type Executor, type Transaction } from '~/db';
 import { getNormalizedReturnUrl, withSearchParams } from '~/utils/url';
 import { getCanonicalEmail, normalizeEmail } from '~/utils/email';
 import { SearchParamAuth } from '~/constants/search-params';
+import { MAX_CODE_ATTEMPTS } from '~/constants/code';
+import { createCode } from '~/utils/code';
 
 const config = getConfig();
 
@@ -46,8 +48,7 @@ export async function initMagicCode(
   await expireAllValidOtps(canonicalEmail);
 
   const testAccountCode = getTestAccountCode(to);
-  const code = testAccountCode ?? randomInt(100000, 1000000).toString();
-  const codeHash = await argon2.hash(code);
+  const { code, codeHash } = await createCode(testAccountCode);
 
   const otp = await createOtp({
     email: to,
@@ -76,11 +77,10 @@ export async function initMagicCode(
   return [null, { otp }];
 }
 
-/**
- * A wrong code burns one of these; the last one expires the OTP, so a six
- * digit code cannot be guessed within the fifteen minutes it lives.
- */
-const MAX_OTP_ATTEMPTS = 5;
+/** The sign-in code of the page asking for it, while it can be entered. */
+export function getPendingMagicCode(otpId: string) {
+  return getValidOtp(otpId);
+}
 
 export enum VerifyMagicCodeError {
   Expired,
@@ -102,14 +102,14 @@ export async function verifyMagicCode(
     return [VerifyMagicCodeError.Expired];
   }
 
-  const attempt = await claimOtpAttempt(otp.id, MAX_OTP_ATTEMPTS);
+  const attempt = await claimOtpAttempt(otp.id, MAX_CODE_ATTEMPTS);
   if (!attempt) {
     return [VerifyMagicCodeError.Expired];
   }
 
   const isValid = await argon2.verify(otp.codeHash, code);
   if (!isValid) {
-    if (attempt.attempts >= MAX_OTP_ATTEMPTS) {
+    if (attempt.attempts >= MAX_CODE_ATTEMPTS) {
       await expireOtp(otp.id);
       return [VerifyMagicCodeError.Expired];
     }
@@ -223,6 +223,14 @@ export async function signOutOtherSessions(
   }
 
   await expireOtherUserSessions(userId, hashUserSessionToken(token), executor);
+}
+
+export async function updateProfile(
+  userId: string,
+  input: { name?: string; newsletter: boolean },
+) {
+  const { name, newsletter } = input;
+  await updateUser(userId, { name, newsletter });
 }
 
 export async function onboardUser(

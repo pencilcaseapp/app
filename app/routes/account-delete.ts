@@ -1,4 +1,4 @@
-import { data, href, redirect, type MiddlewareFunction } from 'react-router';
+import { href, redirect, type MiddlewareFunction } from 'react-router';
 import { z } from 'zod';
 import { accountCopies } from '~/constants/account';
 import { SearchParamAuth, SearchParamToast } from '~/constants/search-params';
@@ -7,7 +7,7 @@ import { authMiddleware } from '~/middleware/auth';
 import { deleteAccount } from '~/services/account';
 import { signOut } from '~/services/auth';
 import { toDateParam } from '~/utils/date';
-import { validateForm } from '~/utils/form';
+import { validateResourceForm } from '~/utils/form';
 import { addSearchParams, getNormalizedReturnUrl, withSearchParams } from '~/utils/url';
 import type { Route } from './+types/account-delete';
 
@@ -27,17 +27,13 @@ const formSchema = z.object({
  */
 export async function action({ request, context }: Route.ActionArgs) {
   const user = context.get(userSessionContext);
-  const form = await validateForm(request, formSchema);
-
-  if (!form.ok) {
-    throw data('Bad Request', { status: 400 });
-  }
+  const form = await validateResourceForm(request, formSchema);
 
   const [error, result] = await deleteAccount(user);
 
   if (error !== null) {
     return redirect(addSearchParams(
-      getNormalizedReturnUrl(form.data.returnTo),
+      getNormalizedReturnUrl(form.returnTo),
       { [SearchParamToast.ToastDanger]: accountCopies.deletionFailed },
     ));
   }

@@ -1,5 +1,6 @@
 import { createServerValidate, ServerValidateError } from '@tanstack/react-form-remix';
 import type { FormDataInfo } from 'decode-formdata';
+import { data } from 'react-router';
 import { z } from 'zod';
 import { csrf } from './csrf';
 import { CSRFError } from 'remix-utils/csrf/server';
@@ -46,6 +47,26 @@ export async function validateForm<T extends z.ZodTypeAny>(
 
     throw e;
   }
+}
+
+/** For the forms that carry nothing but the CSRF token. */
+export const emptyFormSchema = z.object({});
+
+/**
+ * `validateForm` for a resource route, which has no form to hand the
+ * errors back to: answers an invalid form with a 400 and returns the data.
+ */
+export async function validateResourceForm<T extends z.ZodTypeAny>(
+  request: Request,
+  formSchema: T,
+): Promise<z.infer<T>> {
+  const form = await validateForm(request, formSchema);
+
+  if (!form.ok) {
+    throw data('Bad Request', { status: 400 });
+  }
+
+  return form.data;
 }
 
 export function returnFormError<T extends Record<string, unknown>>(

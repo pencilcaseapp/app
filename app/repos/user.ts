@@ -1,31 +1,16 @@
 import { and, asc, eq, getColumns, gt, inArray, isNotNull, isNull, lt, ne, sql, type InferSelectModel } from 'drizzle-orm';
 import { validate as isUuid } from 'uuid';
+import { deleteInBatches } from '~/utils/delete-in-batches';
 import { db, type Executor } from '~/db';
 import { users } from '~/db/schema';
 import { sessions } from '~/db/schema';
+import { DAY_MS } from '~/constants/time';
 
 export type User = InferSelectModel<typeof users>;
 
 export type UserSession = InferSelectModel<typeof sessions>;
 
-const SESSION_REFRESH_THRESHOLD_MS = 179 * 24 * 60 * 60 * 1000;
-
-export async function createUser(input: {
-  email: string;
-  name?: string;
-  newsletter?: boolean;
-  onboarded?: boolean;
-}) {
-  const { email, name, newsletter, onboarded } = input;
-  const response = await db.insert(users).values({
-    email,
-    name,
-    newsletter,
-    onboarded,
-  }).returning();
-
-  return response[0];
-}
+const SESSION_REFRESH_THRESHOLD_MS = 179 * DAY_MS;
 
 export async function getUser(id: string) {
   if (!isUuid(id)) {
@@ -345,31 +330,10 @@ export async function getUserSession(id: string) {
   });
 }
 
-const DELETE_BATCH_SIZE = 1000;
-
 /**
  * Deletes in batches so a large backlog never turns into one long-running
  * statement holding locks on a table every signed in request reads.
  */
-export async function deleteSessionsExpiredBefore(before: Date) {
-  let deletedCount = 0;
-
-  while (true) {
-    const batch = db
-      .select({ id: sessions.id })
-      .from(sessions)
-      .where(lt(sessions.expiresAt, before))
-      .limit(DELETE_BATCH_SIZE);
-
-    const deleted = await db
-      .delete(sessions)
-      .where(inArray(sessions.id, batch))
-      .returning({ id: sessions.id });
-
-    deletedCount += deleted.length;
-
-    if (deleted.length < DELETE_BATCH_SIZE) {
-      return deletedCount;
-    }
-  }
+export function deleteSessionsExpiredBefore(before: Date) {
+  return deleteInBatches(sessions, lt(sessions.expiresAt, before));
 }

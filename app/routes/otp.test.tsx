@@ -25,11 +25,7 @@ vi.mock('react-router', async () => {
   };
 });
 
-const getValidOtpMock = vi.fn();
-vi.mock('~/repos/otp', () => ({
-  getValidOtp: () => getValidOtpMock(),
-}));
-
+const getPendingMagicCodeMock = vi.fn();
 const verifyMagicCodeMock = vi.fn();
 const initMagicCodeMock = vi.fn();
 const createSessionCookieMock = vi.fn();
@@ -37,6 +33,7 @@ vi.mock('~/services/auth', async () => {
   const actual = await vi.importActual<typeof import('~/services/auth')>('~/services/auth');
   return {
     ...actual,
+    getPendingMagicCode: () => getPendingMagicCodeMock(),
     initMagicCode: () => initMagicCodeMock(),
     verifyMagicCode: () => verifyMagicCodeMock(),
     createSessionCookie: () => createSessionCookieMock(),
@@ -48,7 +45,7 @@ beforeEach(() => {
 });
 
 test('matches snapshot', async () => {
-  getValidOtpMock.mockResolvedValueOnce(otpFixture);
+  getPendingMagicCodeMock.mockResolvedValueOnce(otpFixture);
 
   const { container } = await renderRoute('/otp/:otpId', {
     params: {
@@ -66,7 +63,7 @@ test('matches snapshot', async () => {
 });
 
 test('redirects to onboarding on successful verification', async () => {
-  getValidOtpMock.mockResolvedValueOnce(otpFixture);
+  getPendingMagicCodeMock.mockResolvedValueOnce(otpFixture);
   verifyMagicCodeMock.mockResolvedValueOnce(
     [null, { otp: otpFixture, user: userFixture }],
   );
@@ -97,7 +94,7 @@ test('redirects to onboarding on successful verification', async () => {
 });
 
 test('welcomes back the owner of a restored account', async () => {
-  getValidOtpMock.mockResolvedValueOnce(otpFixture);
+  getPendingMagicCodeMock.mockResolvedValueOnce(otpFixture);
   verifyMagicCodeMock.mockResolvedValueOnce(
     [null, { otp: otpFixture, user: userFixture, restored: true }],
   );
@@ -133,7 +130,7 @@ test('welcomes back the owner of a restored account', async () => {
 });
 
 test('redirects to signin with expired param', async () => {
-  getValidOtpMock.mockResolvedValueOnce(null);
+  getPendingMagicCodeMock.mockResolvedValueOnce(null);
 
   await renderRoute('/otp/:otpId', {
     params: {
@@ -149,7 +146,7 @@ test('redirects to signin with expired param', async () => {
 });
 
 test('shows form error on invalid code', async () => {
-  getValidOtpMock.mockResolvedValue(otpFixture);
+  getPendingMagicCodeMock.mockResolvedValue(otpFixture);
   verifyMagicCodeMock.mockResolvedValueOnce([
     VerifyMagicCodeError.Invalid,
   ]);
@@ -179,7 +176,7 @@ test('shows form error on invalid code', async () => {
 });
 
 test('redirects on expired code', async () => {
-  getValidOtpMock.mockResolvedValue(otpFixture);
+  getPendingMagicCodeMock.mockResolvedValue(otpFixture);
   verifyMagicCodeMock.mockResolvedValueOnce([
     VerifyMagicCodeError.Expired,
   ]);
@@ -209,7 +206,7 @@ test('redirects on expired code', async () => {
 });
 
 test('resends code', async () => {
-  getValidOtpMock.mockResolvedValue(otpFixture);
+  getPendingMagicCodeMock.mockResolvedValue(otpFixture);
   initMagicCodeMock.mockResolvedValueOnce([null, { otp: otpFixture }]);
 
   const { findByText } = await renderRoute('/otp/:otpId', {
@@ -243,7 +240,7 @@ test('resends code', async () => {
 });
 
 test('sends back to sign in when the new code cannot be sent', async () => {
-  getValidOtpMock.mockResolvedValue(otpFixture);
+  getPendingMagicCodeMock.mockResolvedValue(otpFixture);
   initMagicCodeMock.mockResolvedValueOnce([InitMagicCodeError.EmailFailed]);
 
   const { findByText } = await renderRoute('/otp/:otpId', {
@@ -274,7 +271,7 @@ test('sends back to sign in when the new code cannot be sent', async () => {
 });
 
 test('links back to sign in to correct the address', async () => {
-  getValidOtpMock.mockResolvedValueOnce(otpFixture);
+  getPendingMagicCodeMock.mockResolvedValueOnce(otpFixture);
 
   const { findByRole } = await renderRoute('/otp/:otpId', {
     params: {

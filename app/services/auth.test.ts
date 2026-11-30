@@ -1,7 +1,7 @@
 // @vitest-environment node
 
 import { beforeEach, describe, it, expect, vi } from 'vitest';
-import { createSessionCookie, getAuthSession, getSignInUrl, initMagicCode, InitMagicCodeError, onboardUser, signOut, signOutOtherSessions, verifyMagicCode, VerifyMagicCodeError } from './auth';
+import { createSessionCookie, getAuthSession, getPendingMagicCode, getSignInUrl, initMagicCode, InitMagicCodeError, onboardUser, signOut, signOutOtherSessions, updateProfile, verifyMagicCode, VerifyMagicCodeError } from './auth';
 import { userFixture, userSessionFixture } from '~/test/fixtures/user';
 import argon2 from 'argon2';
 import { otpFixture } from '~/test/fixtures/otp';
@@ -566,6 +566,29 @@ describe('signOut', () => {
 
     expect(expireUserSessionMock).not.toHaveBeenCalled();
     expect(cookieHeader).toContain('session=;');
+  });
+});
+
+describe('getPendingMagicCode', () => {
+  it('returns the code while it is valid', async () => {
+    getValidOtpMock.mockResolvedValueOnce(otpFixture);
+
+    expect(await getPendingMagicCode(otpFixture.id)).toBe(otpFixture);
+    expect(getValidOtpMock).toHaveBeenCalledWith(otpFixture.id);
+  });
+});
+
+describe('updateProfile', () => {
+  it('updates the name and the newsletter preference', async () => {
+    await updateProfile(userFixture.id, {
+      name: 'John Doe',
+      newsletter: false,
+    });
+
+    expect(updateUserMock).toHaveBeenCalledWith(userFixture.id, {
+      name: 'John Doe',
+      newsletter: false,
+    });
   });
 });
 

@@ -9,6 +9,7 @@ import {
 import { isNativeAppRequest } from '~/utils/native-app';
 import { withSearchParams } from '~/utils/url';
 import type { Route } from './+types/billing-portal';
+import { assertNever } from '~/utils/assert-never';
 
 export const middleware: MiddlewareFunction[] = [
   authMiddleware,
@@ -43,8 +44,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     }
 
     default: {
-      const exhaustiveCheck: never = error;
-      throw new Error(`Unhandled error: ${exhaustiveCheck}`);
+      assertNever(error);
     }
   }
 }

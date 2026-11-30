@@ -4,7 +4,6 @@ import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary';
 import { useEffect, useRef } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { BLUR_COMMAND, COMMAND_PRIORITY_CRITICAL } from 'lexical';
-import { useMedia } from 'react-use';
 import { useReducedMotion } from 'motion/react';
 import { useVirtualKeyboard } from '~/hooks/use-virtual-keyboard';
 import { listenForEditableTap } from '~/utils/editable-tap';
@@ -14,6 +13,7 @@ import {
   EditorTopArea,
   getEditorContentClassName,
 } from '../editor-preview';
+import { useIsTouchDevice } from '~/hooks/use-is-touch-device';
 
 export interface EditorPluginRichTextProps {
   /** Rendered above the content, taking over the topbar clearance. */
@@ -231,7 +231,7 @@ export const EditorPluginRichText: React.FC<EditorPluginRichTextProps> = ({
   const canvasRef = useRef<HTMLDivElement>(null);
   // Where editing left the page, and until when it is held there.
   const leftRef = useRef({ top: 0, until: 0 });
-  const isTouchDevice = useMedia('(pointer: coarse) and (hover: none)', false);
+  const isTouchDevice = useIsTouchDevice();
   const shouldReduceMotion = useReducedMotion();
   const [isVirtualKeyboardOpen, visibleHeight] = useVirtualKeyboard();
   const [editor] = useLexicalComposerContext();

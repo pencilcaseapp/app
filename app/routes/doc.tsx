@@ -42,6 +42,7 @@ import {
   inviteFormSchema,
   type InviteFormResult,
 } from '~/components/share-panel/invite-form';
+import { assertNever } from '~/utils/assert-never';
 
 enum DocumentError {
   NotFound,
@@ -117,8 +118,7 @@ export async function loader({ params, context, request }: Route.LoaderArgs) {
       }
 
       default: {
-        const exhaustiveCheck: never = error;
-        throw new Error('Unhandled error case: ' + exhaustiveCheck);
+        assertNever(error);
       }
     }
   }

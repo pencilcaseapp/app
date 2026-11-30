@@ -111,5 +111,3 @@ export function useAppForm<
     },
   });
 }
-
-export const withForm = formHook.withForm;

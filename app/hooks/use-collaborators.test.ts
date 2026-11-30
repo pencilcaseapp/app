@@ -71,6 +71,29 @@ describe('useCollaborators', () => {
     expect(result.current).toEqual([]);
   });
 
+  it('should keep the list when only a cursor moved', () => {
+    const { provider, changeAwareness } = createProvider();
+    const { result } = renderHook(() => useCollaborators(provider));
+    const grace = { clientId: 2, name: 'Grace', color: '#DB2777' };
+
+    changeAwareness([{ ...grace, anchorPos: 1 }]);
+    const before = result.current;
+    changeAwareness([{ ...grace, anchorPos: 2 }]);
+
+    expect(result.current).toBe(before);
+  });
+
+  it('should report a changed name', () => {
+    const { provider, changeAwareness } = createProvider();
+    const { result } = renderHook(() => useCollaborators(provider));
+    const grace = { clientId: 2, name: 'Grace', color: '#DB2777' };
+
+    changeAwareness([grace]);
+    changeAwareness([{ ...grace, name: 'Grace Hopper' }]);
+
+    expect(result.current[0].name).toBe('Grace Hopper');
+  });
+
   it('should stop listening when unmounted', () => {
     const { provider, listeners } = createProvider();
     const { unmount } = renderHook(() => useCollaborators(provider));

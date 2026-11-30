@@ -1,13 +1,11 @@
 import { z } from 'zod';
 import { getConfig } from '~/config';
 import { CANCELLATION_TYPES } from '~/constants/contract-notice';
-import { sendContactMessage, sendContractNotice } from '~/services/contact';
+import { submitContactForm } from '~/services/contact';
 import type { Route } from './+types/contact';
 
 const email = z.string().trim().pipe(z.email().max(254));
 const name = z.string().trim().min(1).max(200).regex(/^[^\r\n]*$/);
-
-const MIN_FILL_TIME_MS = 3000;
 
 /**
  * The website's three forms, told apart by `form`: a message to us, a
@@ -36,16 +34,6 @@ export const contactFormSchema = z.discriminatedUnion('form', [
 ]);
 
 /**
- * Spam bots fill every field, the hidden `website` too, and post at once
- * or without running the website's script, which adds `elapsed`.
- */
-function isSpam(formData: FormData) {
-  const elapsed = Number(formData.get('elapsed'));
-
-  return Boolean(formData.get('website')) || !(elapsed >= MIN_FILL_TIME_MS);
-}
-
-/**
  * The website's forms, posted straight from the visitor's browser so the
  * app's Bunny Shield rate limits them per visitor. No session and no
  * CSRF token are involved: the website only needs to read the answer,
@@ -66,37 +54,11 @@ export async function action({ request }: Route.ActionArgs) {
     return Response.json({ sent: false }, { status: 400, headers });
   }
 
-  const { data } = form;
-
-  // A bot gets the answer of a sent message, so it learns nothing. A
-  // cancellation or withdrawal the law asks us to confirm is never
-  // dropped quietly, so only the message form is checked.
-  if (data.form === 'message' && isSpam(formData)) {
-    return Response.json({ sent: true }, { headers });
-  }
-
-  if (data.form === 'message') {
-    await sendContactMessage({ email: data.email, message: data.message });
-  }
-  else if (data.form === 'cancellation') {
-    const isExtraordinary = data.cancellationType === 'extraordinary';
-
-    await sendContractNotice({
-      kind: 'cancellation',
-      name: data.name,
-      email: data.email,
-      cancellationType: data.cancellationType,
-      reason: (isExtraordinary && data.reason) || null,
-      endsOn: data.endsOn || null,
-    });
-  }
-  else {
-    await sendContractNotice({
-      kind: 'withdrawal',
-      name: data.name,
-      email: data.email,
-    });
-  }
+  // Spam gets the answer of a sent message too.
+  await submitContactForm(form.data, {
+    honeypot: formData.get('website'),
+    elapsedMs: Number(formData.get('elapsed')),
+  });
 
   return Response.json({ sent: true }, { headers });
 }

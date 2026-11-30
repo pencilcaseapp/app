@@ -1,5 +1,5 @@
 import argon2 from 'argon2';
-import { randomInt } from 'node:crypto';
+import { MAX_CODE_ATTEMPTS } from '~/constants/code';
 import { transaction } from '~/db';
 import {
   canRequestEmailChange,
@@ -12,17 +12,11 @@ import {
   type EmailChangeRequest,
 } from '~/repos/email-change-request';
 import { getUserByEmail, updateUser, type User } from '~/repos/user';
+import { createCode } from '~/utils/code';
 import { getCanonicalEmail, normalizeEmail } from '~/utils/email';
 import { signOutOtherSessions } from './auth';
 import { sendEmailChangeCode } from './email-templates';
 import { syncCreemCustomerEmail } from './subscription';
-
-/**
- * Like the sign-in OTP: a wrong code burns one of these and the last one
- * expires the request, so a six digit code cannot be guessed within the
- * fifteen minutes it lives.
- */
-const MAX_EMAIL_CHANGE_ATTEMPTS = 5;
 
 export enum InitEmailChangeError {
   SameEmail,
@@ -61,8 +55,7 @@ export async function initEmailChange(
 
   await expireAllValidEmailChangeRequests(user.id);
 
-  const code = randomInt(100000, 1000000).toString();
-  const codeHash = await argon2.hash(code);
+  const { code, codeHash } = await createCode();
 
   const request = await createEmailChangeRequest({
     userId: user.id,
@@ -90,6 +83,20 @@ export async function initEmailChange(
   return [null, { request }];
 }
 
+/**
+ * The request behind the code page while its code can be entered. One
+ * that is gone, spent or somebody else's is not there.
+ */
+export async function getPendingEmailChange(user: User, requestId: string) {
+  const change = await getValidEmailChangeRequest(requestId);
+
+  if (!change || change.userId !== user.id) {
+    return undefined;
+  }
+
+  return change;
+}
+
 export enum VerifyEmailChangeError {
   Expired,
   Invalid,
@@ -112,15 +119,15 @@ export async function verifyEmailChange(
   code: string,
   request: Request,
 ): Promise<VerifyEmailChangeResult> {
-  const change = await getValidEmailChangeRequest(requestId);
+  const change = await getPendingEmailChange(user, requestId);
 
-  if (!change || change.userId !== user.id) {
+  if (!change) {
     return [VerifyEmailChangeError.Expired];
   }
 
   const attempt = await claimEmailChangeRequestAttempt(
     change.id,
-    MAX_EMAIL_CHANGE_ATTEMPTS,
+    MAX_CODE_ATTEMPTS,
   );
 
   if (!attempt) {
@@ -129,7 +136,7 @@ export async function verifyEmailChange(
 
   const isValid = await argon2.verify(change.codeHash, code);
   if (!isValid) {
-    if (attempt.attempts >= MAX_EMAIL_CHANGE_ATTEMPTS) {
+    if (attempt.attempts >= MAX_CODE_ATTEMPTS) {
       await expireEmailChangeRequest(change.id);
       return [VerifyEmailChangeError.Expired];
     }

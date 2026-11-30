@@ -39,8 +39,8 @@ async function parseUserPrefs(cookie: string | null): Promise<UserPrefs> {
   };
 }
 
-export async function readUserPrefs(request: Request): Promise<UserPrefs> {
-  return await parseUserPrefs(request.headers.get('cookie'));
+export function readUserPrefs(request: Request): Promise<UserPrefs> {
+  return parseUserPrefs(request.headers.get('cookie'));
 }
 
 export async function storeUserPrefs(prefs: Partial<UserPrefs>) {

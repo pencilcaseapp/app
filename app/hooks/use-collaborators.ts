@@ -5,6 +5,14 @@ import type {
 } from '@hocuspocus/provider';
 import { getRemoteCollaborators, type Collaborator } from '~/utils/presence';
 
+function isSameList(current: Collaborator[], next: Collaborator[]) {
+  return current.length === next.length
+    && current.every((collaborator, index) =>
+      collaborator.id === next[index].id
+      && collaborator.name === next[index].name
+      && collaborator.color === next[index].color);
+}
+
 /**
  * The other people currently in the document. The Hocuspocus server broadcasts
  * awareness whenever somebody joins, and drops the state of a connection when
@@ -17,9 +25,11 @@ export function useCollaborators(
 
   useEffect(() => {
     const handleAwarenessChange = ({ states }: onAwarenessChangeParameters) => {
-      setCollaborators(
-        getRemoteCollaborators(states, provider.document.clientID),
-      );
+      const next = getRemoteCollaborators(states, provider.document.clientID);
+
+      // Awareness also changes with every cursor move, which is nothing
+      // the list shows.
+      setCollaborators(current => isSameList(current, next) ? current : next);
     };
 
     provider.on('awarenessChange', handleAwarenessChange);

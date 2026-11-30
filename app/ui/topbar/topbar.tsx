@@ -7,11 +7,10 @@ export type TopbarProps = {
   center?: React.ReactNode;
   right?: React.ReactNode;
   hasSolidBackground?: boolean;
-  ref?: React.Ref<HTMLElement>;
 };
 
 export const Topbar: React.FC<TopbarProps>
-  = ({ left, center, right, hasSolidBackground, ref }) => {
+  = ({ left, center, right, hasSolidBackground }) => {
     const leftRef = useRef<HTMLDivElement>(null);
     const rightRef = useRef<HTMLDivElement>(null);
     const [leftWidth, setLeftWidth] = useState(0);
@@ -43,7 +42,6 @@ export const Topbar: React.FC<TopbarProps>
 
     return (
       <header
-        ref={ref}
         className={classNames(
           'fixed z-50 w-full top-0 left-0 h-[calc(3.5rem+var(--safe-area-top))] pt-(--safe-area-top) px-2 grid grid-cols-1 grid-rows-1 items-center',
           hasSolidBackground && 'bg-pca-white dark:bg-pca-grey-900 border-b border-pca-grey-200 dark:border-pca-grey-800 lg:bg-transparent dark:lg:bg-transparent lg:border-none',

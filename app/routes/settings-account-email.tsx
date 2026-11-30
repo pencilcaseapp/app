@@ -26,7 +26,7 @@ export const middleware: MiddlewareFunction[] = [
 const errorMessages: Record<InitEmailChangeError, string> = {
   [InitEmailChangeError.SameEmail]: emailChangeCopies.sameEmail,
   [InitEmailChangeError.EmailTaken]: emailChangeCopies.emailTaken,
-  [InitEmailChangeError.TooManyRequests]: emailChangeCopies.tooManyRequests,
+  [InitEmailChangeError.TooManyRequests]: commonCopies.errors.tooManyRequests,
   [InitEmailChangeError.EmailFailed]: commonCopies.errors.codeNotSent,
 };
 

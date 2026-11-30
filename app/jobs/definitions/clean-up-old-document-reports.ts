@@ -1,8 +1,9 @@
 import type { JobDefinition } from '../job';
 import { DOCUMENT_REPORT_RETENTION_DAYS } from '~/constants/document';
 import { deleteDocumentReportsCreatedBefore } from '~/repos/document-report';
+import { DAY_MS } from '~/constants/time';
 
-const KEEP_REPORTS_FOR = DOCUMENT_REPORT_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+const KEEP_REPORTS_FOR = DOCUMENT_REPORT_RETENTION_DAYS * DAY_MS;
 
 export const cleanUpOldDocumentReports: JobDefinition = {
   name: 'clean-up-old-document-reports',

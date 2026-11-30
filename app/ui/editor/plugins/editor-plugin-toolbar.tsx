@@ -2,7 +2,7 @@ import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext
 import { $addUpdateTag, $createParagraphNode, $getSelection, $isRangeSelection, COMMAND_PRIORITY_CRITICAL, FORMAT_TEXT_COMMAND, mergeRegister, SELECTION_CHANGE_COMMAND, SKIP_SELECTION_FOCUS_TAG } from 'lexical';
 import { $createHeadingNode } from '@lexical/rich-text';
 import { $setBlocksType } from '@lexical/selection';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { $getFormatBlock } from '../utils/node';
 import { Button } from '~/ui/button/button';
 import { Topbar } from '~/ui/topbar/topbar';
@@ -50,7 +50,6 @@ export const EditorPluginToolbar: React.FC<EditorPluginToolbarProps>
     const isWide = useMedia('(min-width: 1024px)');
 
     const { y: windowY } = useWindowScroll();
-    const topbarRef = useRef<HTMLElement>(null);
     const [isVirtualKeyboardOpen] = useVirtualKeyboard();
     const isScrolling = (isVirtualKeyboardOpen ? contentY : windowY) > 65;
 
@@ -150,7 +149,6 @@ export const EditorPluginToolbar: React.FC<EditorPluginToolbarProps>
 
     return (
       <Topbar
-        ref={topbarRef}
         hasSolidBackground={isVirtualKeyboardOpen}
         left={!isVirtualKeyboardOpen ? topbarLeft : <Button colorLight="transparent" icon="close" className="text-pca-grey-400!" iconTitle="close" />}
         right={!isVirtualKeyboardOpen && (

@@ -2167,7 +2167,6 @@ describe('openAsset', () => {
     );
 
     expect(result).toEqual([OpenAssetError.NotFound]);
-    expect(getDocumentForViewerMock).not.toHaveBeenCalled();
     expect(getObjectStreamMock).not.toHaveBeenCalled();
   });
 

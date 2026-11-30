@@ -1,5 +1,4 @@
 import { href, redirect, type MiddlewareFunction } from 'react-router';
-import { z } from 'zod';
 import { ControlledForm } from '~/components/controlled-form/controlled-form';
 import { ControlledSubmitButton } from '~/components/controlled-submit-button/controlled-submit-button';
 import { SettingsDialogContentInner } from '~/components/settings-dialog/settings-dialog';
@@ -10,31 +9,23 @@ import { userSessionContext } from '~/contexts/user-session';
 import { useAppForm } from '~/hooks/use-app-form';
 import { useIsMobile } from '~/hooks/use-is-mobile';
 import { authMiddleware } from '~/middleware/auth';
-import { getValidEmailChangeRequest } from '~/repos/email-change-request';
 import {
+  getPendingEmailChange,
   initEmailChange,
   InitEmailChangeError,
   verifyEmailChange,
   VerifyEmailChangeError,
 } from '~/services/email-change';
 import { Typography } from '~/ui/typography/typography';
+import {
+  codeFormSchema,
+  codeFormSchemaResend,
+  codeFormSchemaVerify,
+} from '~/utils/code-form';
 import { returnFormError, validateForm } from '~/utils/form';
 import { withSearchParams } from '~/utils/url';
 import type { Route } from './+types/settings-account-email-verify';
-
-const formSchemaVerify = z.object({
-  action: z.literal('verify'),
-  otp: z.string().length(6, 'Code must be 6 digits'),
-});
-
-const formSchemaResend = z.object({
-  action: z.literal('resend'),
-});
-
-const formSchema = z.discriminatedUnion('action', [
-  formSchemaVerify,
-  formSchemaResend,
-]);
+import { assertNever } from '~/utils/assert-never';
 
 export const middleware: MiddlewareFunction[] = [
   authMiddleware,
@@ -60,9 +51,9 @@ function redirectWithDanger(url: string, message: string) {
 export async function loader({ params, context }: Route.LoaderArgs) {
   const user = context.get(userSessionContext);
   const { accountUrl, emailUrl } = getUrls(params.id);
-  const request = await getValidEmailChangeRequest(params.requestId);
+  const request = await getPendingEmailChange(user, params.requestId);
 
-  if (!request || request.userId !== user.id) {
+  if (!request) {
     return redirectWithDanger(emailUrl, emailChangeCopies.expired);
   }
 
@@ -73,7 +64,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
 }
 
 export async function action({ request, params, context }: Route.ActionArgs) {
-  const form = await validateForm(request, formSchema);
+  const form = await validateForm(request, codeFormSchema);
   const user = context.get(userSessionContext);
   const { accountUrl, emailUrl } = getUrls(params.id);
 
@@ -94,7 +85,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
         switch (error) {
           case VerifyEmailChangeError.Invalid: {
             return returnFormError(form.data, {
-              otp: { message: emailChangeCopies.invalidCode },
+              otp: { message: commonCopies.errors.invalidCode },
             });
           }
 
@@ -107,8 +98,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
           }
 
           default: {
-            const exhaustiveCheck: never = error;
-            throw new Error('Unhandled error case: ' + exhaustiveCheck);
+            assertNever(error);
           }
         }
       }
@@ -119,9 +109,9 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     }
 
     case 'resend': {
-      const pending = await getValidEmailChangeRequest(params.requestId);
+      const pending = await getPendingEmailChange(user, params.requestId);
 
-      if (!pending || pending.userId !== user.id) {
+      if (!pending) {
         return redirectWithDanger(emailUrl, emailChangeCopies.expired);
       }
 
@@ -135,7 +125,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
                 id: params.id,
                 requestId: params.requestId,
               }),
-              emailChangeCopies.tooManyRequests,
+              commonCopies.errors.tooManyRequests,
             );
           }
 
@@ -155,8 +145,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
           }
 
           default: {
-            const exhaustiveCheck: never = error;
-            throw new Error('Unhandled error case: ' + exhaustiveCheck);
+            assertNever(error);
           }
         }
       }
@@ -185,7 +174,7 @@ export default function SettingsAccountEmailVerifyRoute({
       action: 'verify',
     },
     validators: {
-      onSubmit: formSchemaVerify,
+      onSubmit: codeFormSchemaVerify,
     },
   });
 
@@ -194,7 +183,7 @@ export default function SettingsAccountEmailVerifyRoute({
       action: 'resend',
     },
     validators: {
-      onSubmit: formSchemaResend,
+      onSubmit: codeFormSchemaResend,
     },
   });
 

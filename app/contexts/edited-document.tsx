@@ -1,7 +1,6 @@
 import {
   createContext,
   use,
-  useCallback,
   useMemo,
   useState,
   type PropsWithChildren,
@@ -36,13 +35,9 @@ export const EditedDocumentProvider: React.FC<PropsWithChildren>
       null,
     );
 
-    const reportDocumentEdit = useCallback((documentId: string) => {
-      setEditedDocumentId(documentId);
-    }, []);
-
     const value = useMemo(
-      () => ({ editedDocumentId, reportDocumentEdit }),
-      [editedDocumentId, reportDocumentEdit],
+      () => ({ editedDocumentId, reportDocumentEdit: setEditedDocumentId }),
+      [editedDocumentId],
     );
 
     return (

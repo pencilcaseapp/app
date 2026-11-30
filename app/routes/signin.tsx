@@ -46,7 +46,7 @@ function getRestoreUntil(request: Request) {
 
 const initMagicCodeErrorMessages: Record<InitMagicCodeError, string> = {
   [InitMagicCodeError.TooManyRequests]:
-    'Too many requests. Please try again later.',
+    commonCopies.errors.tooManyRequests,
   [InitMagicCodeError.EmailFailed]: commonCopies.errors.codeNotSent,
 };
 

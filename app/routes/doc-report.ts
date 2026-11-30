@@ -6,7 +6,7 @@ import { documentReportCopies } from '~/constants/document';
 import { userSessionContext } from '~/contexts/user-session';
 import { authMiddleware } from '~/middleware/auth';
 import { reportDocument, ReportDocumentError } from '~/services/document';
-import { validateForm } from '~/utils/form';
+import { validateResourceForm } from '~/utils/form';
 import type { Route } from './+types/doc-report';
 
 export const middleware: MiddlewareFunction[] = [
@@ -19,17 +19,13 @@ export const middleware: MiddlewareFunction[] = [
  */
 export async function action({ request, params, context }: Route.ActionArgs) {
   const user = context.get(userSessionContext);
-  const form = await validateForm(request, reportFormSchema);
-
-  if (!form.ok) {
-    throw data('Bad Request', { status: 400 });
-  }
+  const form = await validateResourceForm(request, reportFormSchema);
 
   const [error] = await reportDocument({
     documentId: params.id,
     user,
-    reason: form.data.reason,
-    details: form.data.details,
+    reason: form.reason,
+    details: form.details,
   });
 
   if (error === ReportDocumentError.PermissionDenied) {
