@@ -10,6 +10,8 @@ import { DropdownMenuTrigger } from '~/ui/dropdown-menu/dropdown-menu-trigger';
 
 export interface RestoreDocumentMenuProps {
   documentId: string;
+  /** The document's title, the heading of the sheet on mobile. */
+  title: string;
   defaultOpen?: boolean;
 }
 
@@ -19,6 +21,7 @@ export interface RestoreDocumentMenuProps {
  */
 export const RestoreDocumentMenu: FC<RestoreDocumentMenuProps> = ({
   documentId,
+  title,
   defaultOpen,
 }) => {
   const fetcher = useFetcher();
@@ -36,7 +39,10 @@ export const RestoreDocumentMenu: FC<RestoreDocumentMenuProps> = ({
     <DropdownMenu defaultOpen={defaultOpen}>
       <DropdownMenuTrigger iconTitle="Item options" />
       <DropdownMenuPortal>
-        <DropdownMenuContent align={isMobile ? 'end' : 'start'}>
+        <DropdownMenuContent
+          align={isMobile ? 'end' : 'start'}
+          sheetTitle={title}
+        >
           <DropdownMenuItem as="button" onClick={restore} icon="restore">
             Restore
           </DropdownMenuItem>

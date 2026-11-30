@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DropdownMenu } from './dropdown-menu';
@@ -7,6 +7,12 @@ import { DropdownMenuPortal } from './dropdown-menu-portal';
 import { DropdownMenuContent } from './dropdown-menu-content';
 import { DropdownMenuItem } from './dropdown-menu-item';
 import { DropdownMenuSeparator } from './dropdown-menu-separator';
+import { DropdownMenuSub } from './dropdown-menu-sub';
+import { DropdownMenuSubContent } from './dropdown-menu-sub-content';
+import { DropdownMenuSubTrigger } from './dropdown-menu-sub-trigger';
+import { useIsMobile } from '~/hooks/use-is-mobile';
+
+vi.mock('~/hooks/use-is-mobile', () => ({ useIsMobile: vi.fn(() => false) }));
 
 function renderDropdownMenu(
   { items, defaultOpen, variant }:
@@ -29,7 +35,11 @@ function renderDropdownMenu(
     <DropdownMenu defaultOpen={defaultOpen}>
       <DropdownMenuTrigger />
       <DropdownMenuPortal>
-        <DropdownMenuContent hideWhenDetached={false} variant={variant}>
+        <DropdownMenuContent
+          hideWhenDetached={false}
+          variant={variant}
+          sheetTitle="Quarterly planning notes"
+        >
           {items ?? defaultItems}
         </DropdownMenuContent>
       </DropdownMenuPortal>
@@ -38,6 +48,10 @@ function renderDropdownMenu(
 }
 
 describe('DropdownMenu', () => {
+  beforeEach(() => {
+    vi.mocked(useIsMobile).mockReturnValue(false);
+  });
+
   test('renders trigger button', () => {
     renderDropdownMenu();
     expect(screen.getByRole('button')).toBeInTheDocument();
@@ -225,5 +239,112 @@ describe('DropdownMenu', () => {
 
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  describe('with a submenu', () => {
+    const subItems = (onMove = vi.fn(), onDelete = vi.fn()) => (
+      <>
+        <DropdownMenuItem as="button" icon="pin">Pin</DropdownMenuItem>
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger icon="space">Move to</DropdownMenuSubTrigger>
+          <DropdownMenuPortal>
+            <DropdownMenuSubContent>
+              <DropdownMenuItem as="button" icon="space" onSelect={onMove}>
+                Work
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem as="button" icon="create-space">
+                New folder…
+              </DropdownMenuItem>
+            </DropdownMenuSubContent>
+          </DropdownMenuPortal>
+        </DropdownMenuSub>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          as="button"
+          color="danger"
+          icon="trash"
+          onSelect={onDelete}
+        >
+          Delete
+        </DropdownMenuItem>
+      </>
+    );
+
+    test('opens the submenu beside the menu by keyboard', async () => {
+      const user = userEvent.setup();
+      const onMove = vi.fn();
+      renderDropdownMenu({ items: subItems(onMove) });
+
+      screen.getByRole('button').focus();
+      await user.keyboard('{Enter}');
+      const trigger = screen.getByRole('menuitem', { name: 'Move to' });
+      expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
+
+      await user.keyboard('{ArrowDown}{ArrowRight}');
+      const submenu = screen.getAllByRole('menu')[1];
+      const work = within(submenu).getByRole('menuitem', { name: 'Work' });
+      expect(work).toHaveFocus();
+      expect(within(submenu).getByRole('separator')).toBeInTheDocument();
+
+      await user.keyboard('{Enter}');
+      expect(onMove).toHaveBeenCalledOnce();
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    });
+
+    describe('on mobile', () => {
+      test('opens as a sheet that lists the submenu in place', async () => {
+        vi.mocked(useIsMobile).mockReturnValue(true);
+        const user = userEvent.setup();
+        renderDropdownMenu({ items: subItems() });
+
+        await user.click(screen.getByRole('button'));
+
+        const sheet = screen.getByRole('dialog', {
+          name: 'Quarterly planning notes',
+        });
+        const group = within(sheet).getByRole('group', { name: 'Move to' });
+        expect(within(group).getByRole('button', { name: 'Work' }))
+          .toBeInTheDocument();
+        expect(within(group).getByRole('button', { name: 'New folder…' }))
+          .toBeInTheDocument();
+        expect(within(group).queryByRole('separator')).not.toBeInTheDocument();
+        expect(within(sheet).getAllByRole('separator')).toHaveLength(2);
+      });
+
+      test('closes after a row was picked', async () => {
+        vi.mocked(useIsMobile).mockReturnValue(true);
+        const user = userEvent.setup();
+        const onDelete = vi.fn();
+        renderDropdownMenu({ items: subItems(vi.fn(), onDelete) });
+
+        await user.click(screen.getByRole('button'));
+        await user.click(screen.getByRole('button', { name: 'Delete' }));
+
+        expect(onDelete).toHaveBeenCalledOnce();
+        await vi.waitFor(() =>
+          expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      });
+
+      test('stays open when the row prevents it', async () => {
+        vi.mocked(useIsMobile).mockReturnValue(true);
+        const user = userEvent.setup();
+        renderDropdownMenu({
+          items: (
+            <DropdownMenuItem
+              as="button"
+              onSelect={event => event.preventDefault()}
+            >
+              Keep open
+            </DropdownMenuItem>
+          ),
+        });
+
+        await user.click(screen.getByRole('button'));
+        await user.click(screen.getByRole('button', { name: 'Keep open' }));
+
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+      });
+    });
   });
 });

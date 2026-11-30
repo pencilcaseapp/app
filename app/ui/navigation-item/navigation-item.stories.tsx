@@ -73,7 +73,7 @@ export const WithActionArea: Story = {
       <DropdownMenu>
         <DropdownMenuTrigger iconTitle="Item options" />
         <DropdownMenuPortal>
-          <DropdownMenuContent align="start">
+          <DropdownMenuContent align="start" sheetTitle="Work">
             <DropdownMenuItem as="button" onClick={action('share')} icon="share">
               Share
             </DropdownMenuItem>

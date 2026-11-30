@@ -9,7 +9,8 @@ import type { IconName } from '../icon/icons';
 import { Icon } from '../icon/icon';
 import type { DropdownMenuVariant } from './dropdown-menu-variant-context';
 import { useDropdownMenuVariant } from './dropdown-menu-variant-context';
-import { menuItemClasses } from '../menu-surface/menu-surface';
+import { menuItemClasses, sheetRowClasses } from '../menu-surface/menu-surface';
+import { useDropdownMenuSheet } from './dropdown-menu-sheet-context';
 
 export type DropdownMenuItemProps = RadixDropdownMenuItemProps
   & PropsWithChildren & {
@@ -41,7 +42,50 @@ export const DropdownMenuItem = <C extends React.ElementType = 'a'>({
 }: PolymorphicComponentProp<C, DropdownMenuItemProps>) => {
   const Component = as ?? 'a';
   const variant = useDropdownMenuVariant();
+  const sheet = useDropdownMenuSheet();
   const { disabled, onSelect, textValue, ...restProps } = props;
+
+  if (sheet) {
+    // Picking a row closes the sheet, unless `onSelect` prevents it, the
+    // same as in the dropdown.
+    const handleClick = (event: React.MouseEvent<HTMLElement>) => {
+      restProps.onClick?.(event);
+      const selectEvent = new Event('select', { cancelable: true });
+      onSelect?.(selectEvent);
+
+      if (!selectEvent.defaultPrevented) {
+        sheet.close();
+      }
+    };
+
+    return (
+      <Component
+        {...restProps}
+        disabled={disabled}
+        onClick={handleClick}
+        className={classNames(
+          sheetRowClasses,
+          'pr-4! relative',
+          color === 'danger' && 'text-pca-red-500!',
+          disabled && 'opacity-30 pointer-events-none',
+          className,
+        )}
+      >
+        {icon && (
+          <Icon icon={icon} className={classNames('size-6 shrink-0', isLoading && 'opacity-0')} />
+        )}
+        <span className={classNames('min-w-0 flex-1 truncate', isLoading && 'opacity-0')}>
+          {children}
+        </span>
+        {trailing && (
+          <div className={classNames('shrink-0', isLoading && 'opacity-0')}>
+            {trailing}
+          </div>
+        )}
+        {isLoading && <LoadingIndicator className="w-full inset-0 absolute" />}
+      </Component>
+    );
+  }
 
   const classes = classNames([
     'grow text-inherit!',

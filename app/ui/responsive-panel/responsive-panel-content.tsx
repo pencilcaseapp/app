@@ -76,6 +76,7 @@ export const ResponsivePanelContent: FC<ResponsivePanelContentProps> = ({
       <DropdownMenuContent
         align="end"
         collisionPadding={12}
+        sheetTitle={title}
         /*
          * A non-modal Radix menu dismisses on any focus landing outside
          * it, and the editor takes the focus back on its own: the

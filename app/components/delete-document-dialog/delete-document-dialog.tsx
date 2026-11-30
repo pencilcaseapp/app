@@ -39,12 +39,16 @@ export interface DeleteDocumentDialogProps {
   document: DocumentToDelete | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** The document is gone, right before the dialog closes. */
+  onDeleted?: () => void;
+  /** The dialog has closed and finished animating out. */
+  onClosed?: () => void;
 }
 
 /*
- * Render it inside the sidebar's drawer tree: on mobile it then opens
- * as a drawer stacked on top of the sidebar, as tall as the sidebar so
- * the sheet behind does not resize, everywhere else as the centered
+ * Render it inside the drawer it belongs on, the row menu's: on mobile
+ * it then opens as a drawer stacked on top of it, as tall as the sidebar
+ * so the sheets behind do not resize, everywhere else as the centered
  * dialog.
  *
  * Keep it mounted before there is a document to delete: a drawer that
@@ -54,6 +58,8 @@ export const DeleteDocumentDialog: FC<DeleteDocumentDialogProps> = ({
   document,
   open,
   onOpenChange,
+  onDeleted,
+  onClosed,
 }) => {
   const [closings, setClosings] = useState(0);
 
@@ -64,6 +70,7 @@ export const DeleteDocumentDialog: FC<DeleteDocumentDialogProps> = ({
       onOpenChangeComplete={(nextOpen) => {
         if (!nextOpen) {
           setClosings(count => count + 1);
+          onClosed?.();
         }
       }}
     >
@@ -74,6 +81,7 @@ export const DeleteDocumentDialog: FC<DeleteDocumentDialogProps> = ({
           key={closings}
           {...document}
           onOpenChange={onOpenChange}
+          onDeleted={onDeleted}
         />
       )}
     </ResponsiveDialog>
@@ -81,13 +89,15 @@ export const DeleteDocumentDialog: FC<DeleteDocumentDialogProps> = ({
 };
 
 const DeleteDocumentDialogContent: FC<
-  DocumentToDelete & Pick<DeleteDocumentDialogProps, 'onOpenChange'>
+  DocumentToDelete
+  & Pick<DeleteDocumentDialogProps, 'onOpenChange' | 'onDeleted'>
 > = ({
   id: documentId,
   title: documentTitle,
   shared,
   isOwner,
   onOpenChange,
+  onDeleted,
 }) => {
   const fetcher = useFetcher<typeof deleteAction>();
   const navigate = useNavigate();
@@ -111,6 +121,7 @@ const DeleteDocumentDialogContent: FC<
 
     const close = () => {
       setLeavingDocument(null);
+      onDeleted?.();
       onOpenChange(false);
     };
 
@@ -125,6 +136,7 @@ const DeleteDocumentDialogContent: FC<
     fetcher.state,
     fetcher.data,
     onOpenChange,
+    onDeleted,
     navigate,
     params.id,
     setLeavingDocument,

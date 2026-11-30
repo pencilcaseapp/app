@@ -60,7 +60,7 @@ export const Default: Story = {
         <DropdownMenu>
           <DropdownMenuTrigger iconTitle="Document options" />
           <DropdownMenuPortal>
-            <DropdownMenuContent align="start">
+            <DropdownMenuContent align="start" sheetTitle="Le Cours Français (A.2.1)">
               <DropdownMenuItem as="button" onClick={action('share')} icon="share">
                 Share
               </DropdownMenuItem>
@@ -97,7 +97,7 @@ export const Active: Story = {
         <DropdownMenu>
           <DropdownMenuTrigger iconTitle="Document options" />
           <DropdownMenuPortal>
-            <DropdownMenuContent align="start">
+            <DropdownMenuContent align="start" sheetTitle="Le Cours Français (A.2.1)">
               <DropdownMenuItem as="button" onClick={action('share')} icon="share">
                 Share
               </DropdownMenuItem>
@@ -130,7 +130,7 @@ export const TruncatedTitle: Story = {
         <DropdownMenu>
           <DropdownMenuTrigger iconTitle="Document options" />
           <DropdownMenuPortal>
-            <DropdownMenuContent align="start">
+            <DropdownMenuContent align="start" sheetTitle="A very long document title">
               <DropdownMenuItem as="button" onClick={action('share')} icon="share">
                 Share
               </DropdownMenuItem>
@@ -164,7 +164,7 @@ export const WithActionArea: Story = {
         <DropdownMenu>
           <DropdownMenuTrigger iconTitle="Document options" />
           <DropdownMenuPortal>
-            <DropdownMenuContent align="start">
+            <DropdownMenuContent align="start" sheetTitle="Le Cours Français (A.2.1)">
               <DropdownMenuItem as="button" onClick={action('share')} icon="share">
                 Share
               </DropdownMenuItem>
@@ -197,7 +197,7 @@ export const List: Story = {
           <DropdownMenu>
             <DropdownMenuTrigger iconTitle="Document options" />
             <DropdownMenuPortal>
-              <DropdownMenuContent align="start">
+              <DropdownMenuContent align="start" sheetTitle="Le Cours Français (A.2.1)">
                 <DropdownMenuItem as="button" onClick={action('share')} icon="share">
                   Share
                 </DropdownMenuItem>
@@ -221,7 +221,7 @@ export const List: Story = {
           <DropdownMenu>
             <DropdownMenuTrigger iconTitle="Document options" />
             <DropdownMenuPortal>
-              <DropdownMenuContent align="start">
+              <DropdownMenuContent align="start" sheetTitle="Le Cours Français (A.2.2)">
                 <DropdownMenuItem as="button" onClick={action('share')} icon="share">
                   Share
                 </DropdownMenuItem>
@@ -245,7 +245,7 @@ export const List: Story = {
           <DropdownMenu>
             <DropdownMenuTrigger iconTitle="Document options" />
             <DropdownMenuPortal>
-              <DropdownMenuContent align="start">
+              <DropdownMenuContent align="start" sheetTitle="Le Cours Français (A.2.3)">
                 <DropdownMenuItem as="button" onClick={action('share')} icon="share">
                   Share
                 </DropdownMenuItem>

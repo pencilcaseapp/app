@@ -1,7 +1,9 @@
 import { Trigger } from '@radix-ui/react-dropdown-menu';
 import type { DropdownMenuTriggerProps as RadixDropdownMenuTriggerProps } from '@radix-ui/react-dropdown-menu';
-import type { FC, PropsWithChildren, Ref } from 'react';
+import type { FC, PropsWithChildren, ReactElement, Ref } from 'react';
 import { Button } from '../button/button';
+import { ResponsiveDialogTrigger } from '../responsive-dialog/responsive-dialog';
+import { useDropdownMenuSheet } from './dropdown-menu-sheet-context';
 
 export type DropdownTriggerProps = {
   iconTitle?: string;
@@ -12,23 +14,29 @@ export type DropdownTriggerProps = {
 export const DropdownMenuTrigger: FC<DropdownTriggerProps> = ({
   children,
   iconTitle,
+  ref,
   ...radixDropdownMenuTriggerProps
 }) => {
+  const sheet = useDropdownMenuSheet();
+  const trigger = children ?? (
+    <Button
+      icon="horizontalDots"
+      type="button"
+      colorLight="transparent"
+      iconTitle={iconTitle}
+      className="cursor-pointer transition-colors! ease-in data-[state=open]:bg-pca-grey-100! dark:data-[state=open]:bg-pca-grey-800! data-popup-open:bg-pca-grey-100! dark:data-popup-open:bg-pca-grey-800!"
+    />
+  );
+
+  if (sheet) {
+    return (
+      <ResponsiveDialogTrigger ref={ref} render={trigger as ReactElement} />
+    );
+  }
+
   return (
-    <Trigger {...radixDropdownMenuTriggerProps} asChild>
-      {children
-        ? (
-            children
-          )
-        : (
-            <Button
-              icon="horizontalDots"
-              type="button"
-              colorLight="transparent"
-              iconTitle={iconTitle}
-              className="cursor-pointer transition-colors! ease-in data-[state=open]:bg-pca-grey-100! dark:data-[state=open]:bg-pca-grey-800!"
-            />
-          )}
+    <Trigger ref={ref} {...radixDropdownMenuTriggerProps} asChild>
+      {trigger}
     </Trigger>
   );
 };
