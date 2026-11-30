@@ -14,8 +14,8 @@ export const middleware: MiddlewareFunction[] = [
 // on the document it opens.
 export async function loader({ request, context }: Route.LoaderArgs) {
   const user = context.get(userSessionContext);
-  const folder = getFolderSearchParam(request.url)
-    ?? (await readUserPrefs(request)).folder;
+  const prefs = await readUserPrefs(request);
+  const folder = getFolderSearchParam(request.url) ?? prefs.folder;
   const document = await getRecentDocument(user.id, folder);
   const { search } = new URL(request.url);
 

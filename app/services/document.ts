@@ -919,13 +919,21 @@ export async function getDocumentNavigation(
  * that folder holds none. A deleted one is never opened from there.
  */
 export async function getRecentDocument(userId: string, folder: string) {
-  const [recent] = folder === 'shared'
-    ? await getSharedDocumentList(userId)
-    : isDocumentFolder(folder)
-      ? []
-      : await getDocumentRows(userId, folder);
+  let folderDocuments: { id: string }[] = [];
+  if (folder === 'shared') {
+    folderDocuments = await getSharedDocumentList(userId);
+  }
+  else if (!isDocumentFolder(folder)) {
+    folderDocuments = await getDocumentRows(userId, folder);
+  }
 
-  return recent ?? (await getDocumentList(userId)).at(0);
+  if (folderDocuments.length > 0) {
+    return folderDocuments[0];
+  }
+
+  const allDocuments = await getDocumentList(userId);
+
+  return allDocuments[0];
 }
 
 /**
