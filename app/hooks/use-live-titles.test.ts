@@ -134,6 +134,15 @@ describe('useLiveTitles', () => {
     expect(entries(result)).toEqual([]);
   });
 
+  it('should keep a title reported before the loader lists the document', () => {
+    const reported = { id: 'a', title: 'New' };
+    const { result, rerender } = renderLiveTitles([], reported);
+
+    rerender({ items: [{ id: 'a', label: 'Untitled' }], reported });
+
+    expect(entries(result)).toEqual([['a', 'New']]);
+  });
+
   it('should ignore a report for an unknown document', () => {
     const { result, rerender } = renderLiveTitles(
       [{ id: 'a', label: 'Old' }],

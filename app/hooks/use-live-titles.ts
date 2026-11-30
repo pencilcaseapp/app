@@ -44,17 +44,15 @@ export function useLiveTitles<T>(
 
     // A report is recorded once, with the label of that moment: the label is
     // what tells whether the server caught up, so a later revalidation must
-    // not move it.
-    if (
-      reported
-      && (reported.id !== recorded?.id || reported.title !== recorded.title)
-    ) {
-      recordedRef.current = reported;
-      const label = labels.get(reported.id);
+    // not move it. A new document can report its title before the loader
+    // lists it, so the report waits until it does.
+    const isNewReport = reported
+      && (reported.id !== recorded?.id || reported.title !== recorded.title);
+    const label = reported ? labels.get(reported.id) : undefined;
 
-      if (label !== undefined) {
-        reports.set(reported.id, { title: reported.title, label });
-      }
+    if (reported && isNewReport && label !== undefined) {
+      recordedRef.current = reported;
+      reports.set(reported.id, { title: reported.title, label });
     }
 
     const liveTitles = new Map<string, string>();

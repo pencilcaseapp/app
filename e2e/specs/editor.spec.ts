@@ -311,8 +311,6 @@ test.describe('folders', () => {
     // The first tab still shows the folder, so that is where it files.
     await userA.sidebar.createDocument();
     await userA.document.waitForSynced();
-    // The sidebar only keeps the typed title for a document it lists.
-    await expect(userA.sidebar.document('Untitled')).toBeVisible();
     const heading = `In a folder ${Date.now()}`;
     await userA.document.typeLines(heading);
 
