@@ -153,7 +153,7 @@ export function DocumentItem<C extends React.ElementType = 'a'>(
       </Component>
       {actionArea && (
         <div className={classNames([
-          'relative shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 has-data-[state=open]:opacity-100 transition-opacity',
+          'relative shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 has-data-[state=open]:opacity-100 has-data-closing:opacity-100 transition-opacity',
           'group-has-aria-[current=page]:[&_button:hover]:bg-pca-yellow-700',
           'dark:group-has-aria-[current=page]:[&_button:hover]:bg-pca-yellow-700',
           'group-has-aria-[current=page]:[&_button[data-state=open]]:bg-pca-yellow-700!',
