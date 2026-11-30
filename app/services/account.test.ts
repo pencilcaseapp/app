@@ -11,6 +11,7 @@ import {
   documentPins,
   documentReports,
   documents,
+  folders,
   emailChangeRequests,
   emailLogs,
   otps,
@@ -32,6 +33,7 @@ import {
 } from '~/test/data-factories/document';
 import { createDocumentReport } from '~/test/data-factories/document-report';
 import { createTestEmailChangeRequest } from '~/test/data-factories/email-change-request';
+import { createTestFolder } from '~/test/data-factories/folder';
 import { createValidOtp } from '~/test/data-factories/otp';
 import { createTestSubscription } from '~/test/data-factories/subscription';
 import { createTestUser, createValidUserSession } from '~/test/data-factories/user';
@@ -273,6 +275,10 @@ describe('purgeDeletedAccounts', () => {
       .set({ creemCustomerId: subscription.creemCustomerId })
       .where(eq(users.id, user.id));
 
+    // Its folders.
+    await createTestFolder({ userId: user.id });
+    const keptFolder = await createTestFolder({ userId: other.id });
+
     // A report it sent about somebody else's document.
     const report = await createDocumentReport({
       documentId: theirs.id,
@@ -314,6 +320,8 @@ describe('purgeDeletedAccounts', () => {
     ))).toEqual([]);
     expect(await db.select().from(subscriptions)
       .where(eq(subscriptions.userId, user.id))).toEqual([]);
+    expect(await db.select().from(folders)
+      .where(eq(folders.userId, user.id))).toEqual([]);
 
     // What belongs to the others stays, without the account in it.
     expect(await db.select({ id: documents.id }).from(documents)
@@ -324,6 +332,8 @@ describe('purgeDeletedAccounts', () => {
     expect(kept.userId).toBeNull();
     expect(await db.select({ id: documentPins.id }).from(documentPins)
       .where(eq(documentPins.id, keptPin.id))).toHaveLength(1);
+    expect(await db.select({ id: folders.id }).from(folders)
+      .where(eq(folders.id, keptFolder.id))).toHaveLength(1);
     const [keptReport] = await db.select().from(documentReports)
       .where(eq(documentReports.id, report.id));
     expect(keptReport.userId).toBeNull();

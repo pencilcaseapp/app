@@ -5,6 +5,7 @@ import { enqueueJob } from '~/jobs/queue';
 import { incrementDailyStat } from '~/repos/daily-stat';
 import { deleteUserEmailChangeRequests } from '~/repos/email-change-request';
 import { deleteUserEmailLogs } from '~/repos/email-log';
+import { deleteUserFolders } from '~/repos/folder';
 import { deleteUserOtps } from '~/repos/otp';
 import { deleteUserSubscriptions } from '~/repos/subscription';
 import {
@@ -107,6 +108,7 @@ export async function sendAccountDeletedEmail(
  *   codes and logs sent to its address included,
  * - its subscriptions (the stored Creem events go after 30 days with
  *   all the others),
+ * - its folders,
  * - and the user row, which clears its name from the reports it sent
  *   (the reports themselves are kept for their retention period).
  *
@@ -151,6 +153,7 @@ async function purgeDeletedAccount(id: string, before: Date) {
     await deleteUserEmailLogs({ userId: user.id, email: user.email }, tx);
 
     await deleteUserSubscriptions(user.id, tx);
+    await deleteUserFolders(user.id, tx);
 
     await hardDeleteUser(user.id, tx);
 

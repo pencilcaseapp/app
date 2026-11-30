@@ -1,0 +1,42 @@
+import { asc, eq } from 'drizzle-orm';
+import { validate as isUuid } from 'uuid';
+import { db, type Executor } from '~/db';
+import { folders } from '~/db/schema';
+
+export async function createFolder(input: { userId: string; name: string }) {
+  if (!isUuid(input.userId)) {
+    return undefined;
+  }
+
+  const [folder] = await db.insert(folders).values(input).returning();
+
+  return folder;
+}
+
+/** The user's folders, oldest first, so a new one goes to the end. */
+export async function getUserFolders(userId: string) {
+  if (!isUuid(userId)) {
+    return [];
+  }
+
+  return db
+    .select({ id: folders.id, name: folders.name })
+    .from(folders)
+    .where(eq(folders.userId, userId))
+    .orderBy(asc(folders.createdAt), asc(folders.id));
+}
+
+export async function deleteUserFolders(
+  userId: string,
+  executor: Executor = db,
+) {
+  if (!isUuid(userId)) {
+    return 0;
+  }
+
+  const deleted = await executor.delete(folders)
+    .where(eq(folders.userId, userId))
+    .returning({ id: folders.id });
+
+  return deleted.length;
+}

@@ -54,4 +54,25 @@ describe('FolderSwitch', () => {
 
     expect(onValueChange).toHaveBeenCalledWith('deleted');
   });
+
+  test('offers a new folder without switching to it', async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    const onNewFolder = vi.fn();
+    render(
+      <FolderSwitch
+        groups={groups}
+        value="all"
+        onValueChange={onValueChange}
+        onNewFolder={onNewFolder}
+      />,
+    );
+
+    await user.click(screen.getByRole('combobox'));
+    await user.click(screen.getByRole('option', { name: 'New folder' }));
+
+    expect(onNewFolder).toHaveBeenCalled();
+    expect(onValueChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('combobox')).toHaveTextContent('All Docs46');
+  });
 });

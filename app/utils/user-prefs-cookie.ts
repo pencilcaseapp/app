@@ -1,11 +1,10 @@
 import { createCookie } from 'react-router';
-import type { DocumentFolder } from '~/constants/document';
-import { isDocumentFolder } from '~/utils/document-folder';
+import { isNavigationFolder } from '~/utils/document-folder';
 
 export interface UserPrefs {
   sidebarOpen: boolean;
-  /** The folder the navigation lists. */
-  folder: DocumentFolder;
+  /** The folder the navigation lists, see `isNavigationFolder`. */
+  folder: string;
 }
 
 const DEFAULT_USER_PREFS: UserPrefs = {
@@ -34,7 +33,7 @@ async function parseUserPrefs(cookie: string | null): Promise<UserPrefs> {
     sidebarOpen: typeof stored.sidebarOpen === 'boolean'
       ? stored.sidebarOpen
       : DEFAULT_USER_PREFS.sidebarOpen,
-    folder: isDocumentFolder(stored.folder)
+    folder: isNavigationFolder(stored.folder)
       ? stored.folder
       : DEFAULT_USER_PREFS.folder,
   };

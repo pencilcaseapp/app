@@ -70,6 +70,10 @@ import {
 } from '~/repos/document-report';
 import { countEmailLogsByUser } from '~/repos/email-log';
 import {
+  createFolder as createFolderRow,
+  getUserFolders,
+} from '~/repos/folder';
+import {
   getDeletedUserIds,
   getUser,
   getUserByEmail,
@@ -77,6 +81,7 @@ import {
 } from '~/repos/user';
 import { parseAssetSrc } from '~/utils/asset-src';
 import { signBunnyUrl } from '~/utils/bunny-token';
+import { isDocumentFolder } from '~/utils/document-folder';
 import { renderDocumentPreview } from '~/utils/document-preview';
 import { createInitialDocumentContent } from '~/utils/headless';
 import { normalizeEmail } from '~/utils/email';
@@ -817,10 +822,22 @@ export interface NavigationDocument {
   pinnedAt?: Date | null;
 }
 
+export interface NavigationFolder {
+  id: string;
+  name: string;
+}
+
 export interface DocumentNavigation {
+  /**
+   * The folder `documents` lists: the one asked for, or all documents
+   * when the user has no folder by that id.
+   */
+  folder: string;
   documents: NavigationDocument[];
   ownedCount: number;
   counts: Record<DocumentFolder, number>;
+  /** The user's own folders. */
+  folders: NavigationFolder[];
 }
 
 /**
@@ -828,12 +845,19 @@ export interface DocumentNavigation {
  * holds. Only the open folder's documents are loaded: all documents
  * holds the user's own and the shared ones, so its count is the sum of
  * the two and does not need its list. `ownedCount` is what the free
- * plan's meter counts.
+ * plan's meter counts. A folder of the user's own holds no documents
+ * yet.
  */
 export async function getDocumentNavigation(
   userId: string,
-  folder: DocumentFolder,
+  requestedFolder: string,
 ): Promise<DocumentNavigation> {
+  const folders = await getUserFolders(userId);
+  const folder = isDocumentFolder(requestedFolder)
+    || folders.some(({ id }) => id === requestedFolder)
+    ? requestedFolder
+    : 'all';
+
   if (folder === 'all') {
     const [counts, documents] = await Promise.all([
       countDocuments(userId),
@@ -842,6 +866,7 @@ export async function getDocumentNavigation(
     const shared = documents.filter(document => document.userId !== userId);
 
     return {
+      folder,
       documents,
       ownedCount: counts.owned,
       counts: {
@@ -849,6 +874,7 @@ export async function getDocumentNavigation(
         shared: shared.length,
         deleted: counts.deleted,
       },
+      folders,
     };
   }
 
@@ -857,16 +883,56 @@ export async function getDocumentNavigation(
     getSharedDocumentList(userId),
     folder === 'deleted' ? getDeletedDocumentList(userId) : [],
   ]);
+  const documentsByFolder: Record<string, NavigationDocument[]> = {
+    shared,
+    deleted,
+  };
 
   return {
-    documents: folder === 'shared' ? shared : deleted,
+    folder,
+    documents: documentsByFolder[folder] ?? [],
     ownedCount: counts.owned,
     counts: {
       all: counts.owned + shared.length,
       shared: shared.length,
       deleted: counts.deleted,
     },
+    folders,
   };
+}
+
+export enum CreateFolderError {
+  NameTaken,
+}
+
+export type CreateFolderResult
+  = [CreateFolderError] | [null, NavigationFolder];
+
+/**
+ * Creates a folder of the user's own. Names are told apart regardless
+ * of case, so two folders never look the same in the switch.
+ */
+export async function createFolder(
+  user: { id: string },
+  name: string,
+): Promise<CreateFolderResult> {
+  const trimmedName = name.trim();
+  const folders = await getUserFolders(user.id);
+  const isTaken = folders.some(
+    folder => folder.name.toLowerCase() === trimmedName.toLowerCase(),
+  );
+
+  if (isTaken) {
+    return [CreateFolderError.NameTaken];
+  }
+
+  const folder = await createFolderRow({ userId: user.id, name: trimmedName });
+
+  if (!folder) {
+    throw new Error('Could not create the folder');
+  }
+
+  return [null, { id: folder.id, name: folder.name }];
 }
 
 function isOwnedBy(document: DocumentAccessInfo, viewer?: DocumentViewer) {
