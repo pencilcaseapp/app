@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { db } from '~/db';
+import { documents } from '~/db/schema';
+import { createDocumentInFolder } from '~/test/data-factories/document';
 import { createTestFolder } from '~/test/data-factories/folder';
 import { createTestUser } from '~/test/data-factories/user';
 import {
   createFolder,
+  deleteFolder,
   deleteUserFolders,
   getUserFolder,
   getUserFolders,
@@ -83,6 +88,51 @@ describe('renameFolder', () => {
     const user = await createTestUser();
 
     expect(await renameFolder({ id: 'nope', userId: user.id, name: 'x' }))
+      .toBeUndefined();
+  });
+});
+
+describe('deleteFolder', () => {
+  it('deletes the folder and keeps its documents in no folder', async () => {
+    const user = await createTestUser();
+    const folder = await createTestFolder({ userId: user.id });
+    const document = await createDocumentInFolder(user.id, folder.id);
+    const deleted = await createDocumentInFolder(
+      user.id,
+      folder.id,
+      new Date(),
+    );
+
+    expect(await deleteFolder({ id: folder.id, userId: user.id }))
+      .toStrictEqual({ id: folder.id });
+    expect(await getUserFolders(user.id)).toStrictEqual([]);
+
+    const rows = await db
+      .select({ id: documents.id, folderId: documents.folderId })
+      .from(documents)
+      .where(eq(documents.userId, user.id));
+
+    expect(rows).toHaveLength(2);
+    expect(rows).toEqual(expect.arrayContaining([
+      { id: document.id, folderId: null },
+      { id: deleted.id, folderId: null },
+    ]));
+  });
+
+  it('does not delete the folder of somebody else', async () => {
+    const user = await createTestUser();
+    const other = await createTestUser();
+    const folder = await createTestFolder({ userId: other.id });
+
+    expect(await deleteFolder({ id: folder.id, userId: user.id }))
+      .toBeUndefined();
+    expect(await getUserFolders(other.id)).toHaveLength(1);
+  });
+
+  it('deletes nothing for an invalid id', async () => {
+    const user = await createTestUser();
+
+    expect(await deleteFolder({ id: 'nope', userId: user.id }))
       .toBeUndefined();
   });
 });
