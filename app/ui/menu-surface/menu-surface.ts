@@ -24,3 +24,18 @@ export const menuShellClasses
 
 export const menuItemClasses
   = 'relative w-full inline-flex items-center rounded-[10px] transition-colors focus:outline-hidden px-2.5 py-1.5 duration-150 group';
+
+/**
+ * A row of a menu that opens as a sheet on mobile, where a row has to be
+ * a comfortable tap target rather than a compact menu item.
+ */
+export const sheetRowClasses = [
+  'flex w-full min-w-0 items-center gap-2 h-12 lg:h-10 pl-3 lg:pl-2 pr-2',
+  'rounded-xl cursor-pointer text-left text-sm',
+  'text-pca-grey-900 dark:text-pca-white',
+  'transition-[background-color,scale] duration-150 ease-out',
+  'motion-reduce:transition-none active:scale-[0.98]',
+  'hover:bg-pca-grey-100 dark:hover:bg-pca-grey-800',
+  'focus-visible:outline-none focus-visible:bg-pca-grey-200',
+  'dark:focus-visible:bg-pca-grey-800',
+];

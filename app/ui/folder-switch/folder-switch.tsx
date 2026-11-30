@@ -9,6 +9,7 @@ import {
   menuItemClasses,
   menuShellClasses,
   menuSurfaceClasses,
+  sheetRowClasses,
 } from '../menu-surface/menu-surface';
 import {
   ResponsiveDialog,
@@ -36,17 +37,6 @@ export type FolderSwitchProps<Value extends string> = {
   /** The heading of the sheet on mobile. */
   title?: string;
 };
-
-const rowClasses = [
-  'flex w-full min-w-0 items-center gap-2 h-12 lg:h-10 pl-3 lg:pl-2 pr-2',
-  'rounded-xl cursor-pointer text-left text-sm',
-  'text-pca-grey-900 dark:text-pca-white',
-  'transition-[background-color,scale] duration-150 ease-out',
-  'motion-reduce:transition-none active:scale-[0.98]',
-  'hover:bg-pca-grey-100 dark:hover:bg-pca-grey-800',
-  'focus-visible:outline-none focus-visible:bg-pca-grey-200',
-  'dark:focus-visible:bg-pca-grey-800',
-];
 
 const FolderCount = ({ count, className }: {
   count: number;
@@ -80,7 +70,7 @@ const FolderSwitchTrigger = ({
     type="button"
     title={item.label}
     className={classNames(
-      rowClasses,
+      sheetRowClasses,
       'bg-pca-grey-100 dark:bg-pca-grey-800',
       'active:bg-pca-grey-200 data-popup-open:bg-pca-grey-200',
       'dark:active:bg-pca-grey-700 dark:data-popup-open:bg-pca-grey-700',
@@ -242,7 +232,7 @@ const FolderSwitchSheet = <Value extends string>({
                     setIsOpen(false);
                   }}
                   className={classNames(
-                    rowClasses,
+                    sheetRowClasses,
                     'pr-4!',
                     'aria-[current]:bg-pca-grey-100',
                     'dark:aria-[current]:bg-pca-grey-800',
