@@ -5,6 +5,7 @@ import { ControlledForm } from '~/components/controlled-form/controlled-form';
 import { folderCopies, MAX_FOLDER_NAME_LENGTH } from '~/constants/document';
 import { useAppForm } from '~/hooks/use-app-form';
 import type { action as createFolderAction } from '~/routes/folders';
+import type { NavigationFolder } from '~/services/document';
 import { Button } from '~/ui/button/button';
 import {
   ResponsiveDialog,
@@ -27,7 +28,7 @@ export interface CreateFolderDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** The folder is created, right before the dialog closes. */
-  onCreated: (folderId: string) => void;
+  onCreated: (folder: NavigationFolder) => void;
 }
 
 /*
@@ -60,8 +61,8 @@ export const CreateFolderDialog: FC<CreateFolderDialogProps> = ({
         <CreateFolderForm
           // Starts afresh each time it opens.
           key={closings}
-          onCreated={(folderId) => {
-            onCreated(folderId);
+          onCreated={(folder) => {
+            onCreated(folder);
             onOpenChange(false);
           }}
         />
@@ -90,7 +91,7 @@ const CreateFolderForm: FC<
     }
 
     handledRef.current = fetcher.data;
-    onCreated(fetcher.data.folder.id);
+    onCreated(fetcher.data.folder);
   }, [fetcher.data, onCreated]);
 
   return (

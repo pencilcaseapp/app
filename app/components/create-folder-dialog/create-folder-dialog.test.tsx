@@ -14,7 +14,7 @@ function renderDialog({
   onCreated = vi.fn(),
 }: {
   action?: (args: ActionFunctionArgs) => unknown;
-  onCreated?: (id: string) => void;
+  onCreated?: (folder: { id: string; name: string }) => void;
 } = {}) {
   const Dialog = () => {
     const [open, setOpen] = useState(true);
@@ -81,7 +81,8 @@ describe('CreateFolderDialog', () => {
     await submit(user);
 
     await vi.waitFor(() => {
-      expect(onCreated).toHaveBeenCalledWith(folderId);
+      expect(onCreated)
+        .toHaveBeenCalledWith({ id: folderId, name: 'Clients' });
     });
     await vi.waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

@@ -318,6 +318,7 @@ function EditorSidebar({
   const unpinnedItems = stableNavigation.filter(item => !isPinned(item));
   const [isLimitDialogOpen, setIsLimitDialogOpen] = useState(false);
   const [isCreateFolderOpen, setIsCreateFolderOpen] = useState(false);
+  const [createdFolder, setCreatedFolder] = useState<NavigationFolder>();
   // Settings lives under the open document, so the entry only exists
   // while one is open (the only editor page — `/new` always redirects).
   const documentMatch = matchPath(
@@ -338,9 +339,19 @@ function EditorSidebar({
   const checkoutUrl = documentMatch?.params.id
     ? href('/doc/:id/checkout', { id: documentMatch.params.id })
     : href('/upgrade');
+  // A folder just created is listed before the loader lists it, so the
+  // switch can show it while the navigation still loads.
+  const listedFolders = createdFolder
+    && !folders.some(({ id }) => id === createdFolder.id)
+    ? [...folders, createdFolder].sort(
+        (a, b) => a.name.localeCompare(b.name, undefined, {
+          sensitivity: 'base',
+        }),
+      )
+    : folders;
   const folderLabel = isDocumentFolder(folder)
     ? FOLDER_LABELS[folder]
-    : folders.find(({ id }) => id === folder)?.name;
+    : listedFolders.find(({ id }) => id === folder)?.name;
   const folderGroups: FolderSwitchItem<string>[][] = [
     [
       {
@@ -363,7 +374,7 @@ function EditorSidebar({
       },
     ],
     // Nothing can be moved into a folder yet.
-    folders.map(({ id, name }) => ({
+    listedFolders.map(({ id, name }) => ({
       value: id,
       label: name,
       icon: 'space',
@@ -468,7 +479,10 @@ function EditorSidebar({
                 <CreateFolderDialog
                   open={isCreateFolderOpen}
                   onOpenChange={setIsCreateFolderOpen}
-                  onCreated={folderId => void switchFolder(folderId)}
+                  onCreated={(createdFolder) => {
+                    setCreatedFolder(createdFolder);
+                    void switchFolder(createdFolder.id);
+                  }}
                 />
               </FolderSwitch>
             </SidebarStickyHeader>
