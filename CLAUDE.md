@@ -254,14 +254,14 @@ repository never shows them; without the first, prod has none.
 
 **Contact form — `app/routes/contact.ts`.** The website's contact form
 posts from the visitor's browser to `POST /contact`, which mails the
-message to our inbox (`sendContactMessage`, reply-to the sender). It lives
+message to our inbox (`submitContactForm` in `app/services/contact.ts`,
+which also holds the spam check; reply-to the sender). It lives
 here rather than on the website so the app's Bunny Shield rate limits it
 per visitor. No session or CSRF token is involved; the answer carries a
 CORS header for `config.websiteUrl` only, which is also why `server.ts`
 turns Vite's own CORS off in dev (it would double the header). The
 website's cancel and withdraw forms (§ 312k and § 356a BGB) post to the
-same route with `form` set to `cancellation` or `withdrawal`
-(`sendContractNotice`): the customer gets the confirmation both laws ask
+same route with `form` set to `cancellation` or `withdrawal`: the customer gets the confirmation both laws ask
 for, with the time it reached us, and our inbox a copy to carry it out by
 hand in Creem. Nothing is stored and nobody signs in.
 

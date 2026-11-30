@@ -166,10 +166,13 @@ export async function openDocument(
 
   // The doc route redirects whoever just joined and opens the document
   // again, so nothing is drawn for the first of the two.
-  const assetUrls = hasJoined ? {} : await getSignedAssetUrls(document.id);
-  const preview = hasJoined
-    ? null
-    : await getDocumentPreview(document.id, assetUrls);
+  let assetUrls: Awaited<ReturnType<typeof getSignedAssetUrls>> = {};
+  let preview: Awaited<ReturnType<typeof getDocumentPreview>> | null = null;
+
+  if (!hasJoined) {
+    assetUrls = await getSignedAssetUrls(document.id);
+    preview = await getDocumentPreview(document.id, assetUrls);
+  }
 
   return [null, {
     title: document.title,
@@ -411,11 +414,7 @@ export async function inviteCollaborator(
 ): Promise<InviteCollaboratorResult> {
   const { documentId, user, access } = input;
   const email = normalizeEmail(input.email);
-  const [document, hasInvitesLeft, invitee] = await Promise.all([
-    getDocumentForViewer(documentId, user),
-    canInvite(user.id),
-    getUserByEmail(email),
-  ]);
+  const document = await getDocumentForViewer(documentId, user);
 
   if (!document || document.userId !== user.id || document.deletedAt) {
     return [InviteCollaboratorError.PermissionDenied];
@@ -429,10 +428,11 @@ export async function inviteCollaborator(
     return [InviteCollaboratorError.Owner];
   }
 
-  if (!hasInvitesLeft) {
+  if (!await canInvite(user.id)) {
     return [InviteCollaboratorError.TooManyInvites];
   }
 
+  const invitee = await getUserByEmail(email);
   const invite = await insertInvite({
     documentId: document.id,
     email,
