@@ -136,6 +136,18 @@ export class Sidebar {
     expect((await moved).ok()).toBeTruthy();
   }
 
+  /** Takes the document out of its folder through its menu. */
+  async removeFromFolder(title: string): Promise<void> {
+    await this.openDocumentMenu(title);
+    await this.page.getByRole('menuitem', { name: 'Move to' }).click();
+
+    const removed = waitForPost(this.page, '/move');
+    await this.page
+      .getByRole('menuitem', { name: 'Remove from folder' })
+      .click();
+    expect((await removed).ok()).toBeTruthy();
+  }
+
   /** The options button of a document's row, which shows on hover. */
   documentMenuTrigger(title: string): Locator {
     return this.documentRow(title)

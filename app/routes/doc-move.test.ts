@@ -55,6 +55,16 @@ test('moves the document into the folder for the signed in user', async () => {
   expect(result).toStrictEqual({ ok: true });
 });
 
+test('takes the document out of its folder without one', async () => {
+  moveDocumentMock.mockResolvedValue([null]);
+
+  const result = await callAction({ folderId: '' });
+
+  expect(moveDocumentMock)
+    .toHaveBeenCalledWith(documentFixture.id, userFixture, null);
+  expect(result).toStrictEqual({ ok: true });
+});
+
 test('responds with 404 when the document cannot move there', async () => {
   moveDocumentMock.mockResolvedValue([MoveDocumentError.NotFound]);
 

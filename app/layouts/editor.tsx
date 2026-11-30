@@ -311,9 +311,9 @@ function EditorSidebar({
   const isSwitchingFolder = pendingFolder !== undefined;
   // A document is in its new folder the moment it is moved, ahead of the
   // action and the navigation it reloads, and leaves the folder it was
-  // listed in. A move that fails ends without a new folder, which puts
-  // the row back.
-  const movedFolderIds = new Map<string, string>();
+  // listed in. Taking it out of its folder posts an empty folder. A move
+  // that fails ends without a new folder, which puts the row back.
+  const movedFolderIds = new Map<string, string | null>();
   fetchers.forEach((fetcher) => {
     const folderId = fetcher.formData?.get('folderId');
 
@@ -323,12 +323,14 @@ function EditorSidebar({
     ) {
       movedFolderIds.set(
         fetcher.key.slice(MOVE_FETCHER_PREFIX.length),
-        folderId,
+        folderId || null,
       );
     }
   });
   const getFolderId = (item: NavigationItemData) =>
-    movedFolderIds.get(item.id) ?? item.folderId;
+    movedFolderIds.has(item.id)
+      ? movedFolderIds.get(item.id)!
+      : item.folderId;
   const shownNavigation = isDocumentFolder(folder)
     ? stableNavigation
     : stableNavigation.filter(item => getFolderId(item) === folder);
@@ -411,13 +413,15 @@ function EditorSidebar({
   // the document in its new folder there is nothing left to count.
   const movedCounts = new Map<string, number>();
   stableNavigation.forEach((item) => {
-    const movedTo = movedFolderIds.get(item.id);
+    const movedTo = getFolderId(item);
 
-    if (!movedTo || movedTo === item.folderId) {
+    if (movedTo === item.folderId) {
       return;
     }
 
-    movedCounts.set(movedTo, (movedCounts.get(movedTo) ?? 0) + 1);
+    if (movedTo) {
+      movedCounts.set(movedTo, (movedCounts.get(movedTo) ?? 0) + 1);
+    }
     if (item.folderId) {
       movedCounts.set(item.folderId, (movedCounts.get(item.folderId) ?? 0) - 1);
     }
@@ -486,8 +490,11 @@ function EditorSidebar({
     });
   };
 
-  const moveToFolder = (item: NavigationItemData, folderId: string) => {
-    void submit({ folderId, csrf: csrfToken }, {
+  const moveToFolder = (
+    item: NavigationItemData,
+    folderId: string | null,
+  ) => {
+    void submit({ folderId: folderId ?? '', csrf: csrfToken }, {
       method: 'post',
       action: href('/doc/:id/move', { id: item.id }),
       navigate: false,
@@ -540,8 +547,7 @@ function EditorSidebar({
                   onMove={folderId => moveToFolder(item, folderId)}
                   // TODO: create a folder and move the document into it.
                   onNewFolder={() => {}}
-                  // TODO: take the document out of its folder.
-                  onRemoveFromFolder={() => {}}
+                  onRemoveFromFolder={() => moveToFolder(item, null)}
                 />
               )}
         >
