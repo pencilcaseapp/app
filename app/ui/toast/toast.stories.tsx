@@ -1,7 +1,9 @@
 import { Toast as BaseToast } from '@base-ui/react/toast';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useEmitToast } from '~/hooks/use-toast';
 import { Button } from '../button/button';
 import { Toast, type ToastVariant } from './toast';
+import { ToastAction } from './toast-action';
 import { ToastProvider } from './toast-provider';
 
 /**
@@ -71,6 +73,32 @@ export const ToastEmitted: Story = {
     <ToastProvider>
       <div className="flex min-h-dvh items-center justify-center">
         <ToastTriggers />
+      </div>
+    </ToastProvider>
+  ),
+};
+
+const ActionToastTrigger = () => {
+  const emitToast = useEmitToast();
+
+  const emit = () => emitToast({
+    type: 'success',
+    title: 'Moved to “Work”',
+    actionArea: <ToastAction>Undo</ToastAction>,
+  });
+
+  return <Button onClick={emit}>Move</Button>;
+};
+
+/**
+ * A toast can carry an action area after its title, like an Undo
+ * `ToastAction`.
+ */
+export const ToastWithAction: Story = {
+  render: () => (
+    <ToastProvider>
+      <div className="flex min-h-dvh items-center justify-center">
+        <ActionToastTrigger />
       </div>
     </ToastProvider>
   ),

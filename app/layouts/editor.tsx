@@ -22,6 +22,7 @@ import { NavigationItem } from '~/ui/navigation-item/navigation-item';
 import { Separator } from '~/ui/separator/separator';
 import { SidebarProvider } from '~/ui/sidebar-context/sidebar-provider';
 import { Sidebar } from '~/ui/sidebar/sidebar';
+import { ToastAction } from '~/ui/toast/toast-action';
 import {
   scrollSidebarToTop,
   SidebarStickyHeader,
@@ -69,7 +70,9 @@ import { readUserPrefs, storeUserPrefs } from '~/utils/user-prefs-cookie';
 import {
   getFolderSearchParam,
   isDocumentFolder,
+  shortenFolderName,
 } from '~/utils/document-folder';
+import { useEmitToast } from '~/hooks/use-toast';
 import {
   keepFolderMiddleware,
   openFolderMiddleware,
@@ -271,6 +274,7 @@ function EditorSidebar({
   const [, setSearchParams] = useSearchParams();
   const submit = useSubmit();
   const fetchers = useFetchers();
+  const emitToast = useEmitToast();
   const csrfToken = useAuthenticityToken();
   const listRef = useRef<HTMLUListElement>(null);
   // The row a pin or unpin moved, whose new menu trigger takes the focus
@@ -282,12 +286,48 @@ function EditorSidebar({
   // The row being deleted stays until its delete sheet is gone: the sheet
   // lives in the row's menu, and goes when the row does.
   const [deletingItem, setDeletingItem] = useState<NavigationItemData>();
-  const listedNavigation = useMemo(
-    () => deletingItem && !navigation.some(item => item.id === deletingItem.id)
-      ? [...navigation, deletingItem]
-      : navigation,
-    [navigation, deletingItem],
+  // A document is in its new folder the moment it is moved, ahead of the
+  // action and the navigation it reloads, and leaves the folder it was
+  // listed in. Taking it out of its folder posts an empty folder. A move
+  // that fails ends without a new folder, which puts the row back.
+  const movedFolderIds = new Map<string, string | null>();
+  fetchers.forEach((fetcher) => {
+    const folderId = fetcher.formData?.get('folderId');
+
+    if (
+      fetcher.key.startsWith(MOVE_FETCHER_PREFIX)
+      && typeof folderId === 'string'
+    ) {
+      movedFolderIds.set(
+        fetcher.key.slice(MOVE_FETCHER_PREFIX.length),
+        folderId || null,
+      );
+    }
+  });
+  // The rows moved out of the open folder, as they were listed, in their
+  // new folder. Once the move is stored the navigation no longer lists
+  // them, so an Undo brings the row back from here.
+  const [movedItems, setMovedItems] = useState(
+    () => new Map<string, { item: NavigationItemData; index: number }>(),
   );
+  // Joined to a string, which stays the same from render to render and so
+  // keeps the list below from being rebuilt on each one.
+  const returningIds = [...movedFolderIds.keys()]
+    .filter(id => movedItems.has(id)
+      && !navigation.some(item => item.id === id))
+    .join(',');
+  const listedNavigation = useMemo(() => {
+    const listed = [...navigation];
+
+    returningIds.split(',').filter(Boolean).forEach((id) => {
+      const { item, index } = movedItems.get(id)!;
+      listed.splice(Math.min(index, listed.length), 0, item);
+    });
+
+    return deletingItem && !listed.some(item => item.id === deletingItem.id)
+      ? [...listed, deletingItem]
+      : listed;
+  }, [navigation, deletingItem, returningIds, movedItems]);
   const [stableNavigation, moveToTop] = useStableOrder(
     listedNavigation,
     getNavigationKey,
@@ -309,24 +349,6 @@ function EditorSidebar({
     setPendingFolder(undefined);
   }
   const isSwitchingFolder = pendingFolder !== undefined;
-  // A document is in its new folder the moment it is moved, ahead of the
-  // action and the navigation it reloads, and leaves the folder it was
-  // listed in. Taking it out of its folder posts an empty folder. A move
-  // that fails ends without a new folder, which puts the row back.
-  const movedFolderIds = new Map<string, string | null>();
-  fetchers.forEach((fetcher) => {
-    const folderId = fetcher.formData?.get('folderId');
-
-    if (
-      fetcher.key.startsWith(MOVE_FETCHER_PREFIX)
-      && typeof folderId === 'string'
-    ) {
-      movedFolderIds.set(
-        fetcher.key.slice(MOVE_FETCHER_PREFIX.length),
-        folderId || null,
-      );
-    }
-  });
   const getFolderId = (item: NavigationItemData) =>
     movedFolderIds.has(item.id)
       ? movedFolderIds.get(item.id)!
@@ -495,10 +517,7 @@ function EditorSidebar({
     });
   };
 
-  const moveToFolder = (
-    item: NavigationItemData,
-    folderId: string | null,
-  ) => {
+  const postMove = (item: NavigationItemData, folderId: string | null) => {
     void submit({ folderId: folderId ?? '', csrf: csrfToken }, {
       method: 'post',
       action: href('/doc/:id/move', { id: item.id }),
@@ -506,6 +525,39 @@ function EditorSidebar({
       fetcherKey: `${MOVE_FETCHER_PREFIX}${item.id}`,
       // The row leaves the folder in the same commit the menu closes in.
       flushSync: true,
+    });
+  };
+
+  // Moves the document and offers to move it back to where it was.
+  const moveToFolder = (
+    item: NavigationItemData,
+    folderId: string | null,
+  ) => {
+    const fromFolderId = getFolderId(item);
+    const index = navigation.findIndex(({ id }) => id === item.id);
+    const folderName = (id: string | null) => shortenFolderName(
+      listedFolders.find(folder => folder.id === id)?.name ?? '',
+    );
+
+    if (index !== -1) {
+      setMovedItems(current => new Map(current).set(item.id, {
+        item: { ...item, folderId },
+        index,
+      }));
+    }
+
+    postMove(item, folderId);
+
+    emitToast({
+      type: 'success',
+      title: folderId
+        ? folderCopies.moved(folderName(folderId))
+        : folderCopies.removed(folderName(fromFolderId)),
+      actionArea: (
+        <ToastAction onClick={() => postMove(item, fromFolderId)}>
+          {folderCopies.undo}
+        </ToastAction>
+      ),
     });
   };
 

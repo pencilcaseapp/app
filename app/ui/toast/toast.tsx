@@ -1,15 +1,22 @@
 import { Toast as BaseToast } from '@base-ui/react/toast';
 import classNames from 'classnames';
-import type { FC } from 'react';
+import { createContext } from 'react';
+import type { FC, ReactNode } from 'react';
 import { Icon } from '../icon/icon';
 import type { IconName } from '../icon/icons';
 import { Typography, type TypographyProps } from '../typography/typography';
 
 export type ToastVariant = 'info' | 'success' | 'warning' | 'danger';
 
+/** What a toast carries besides Base UI's own fields. */
+export type ToastData = {
+  /** Shown after the title on the same row, usually a `ToastAction`. */
+  actionArea?: ReactNode;
+};
+
 export type ToastProps = {
   className?: string;
-  toast: BaseToast.Root.ToastObject;
+  toast: BaseToast.Root.ToastObject<ToastData>;
 };
 
 const iconMapping: { [index in ToastVariant]: IconName } = {
@@ -31,6 +38,13 @@ const textColorMapping: {
 const toVariant = (type: string | undefined): ToastVariant =>
   type && type in iconMapping ? type as ToastVariant : 'info';
 
+/** The id of the toast around an action area, for `ToastAction`. */
+export const ToastIdContext = createContext<string | undefined>(undefined);
+
+/** The text colour of a toast of the given `type`. */
+export const toastTextColor = (type: string | undefined) =>
+  textColorMapping[toVariant(type)];
+
 /**
  * A single toast. Sizing and placement come from `ToastViewport`, the stacking
  * and the movement between its states from the `toast-stack` utility.
@@ -38,6 +52,22 @@ const toVariant = (type: string | undefined): ToastVariant =>
 export const Toast: FC<ToastProps> = ({ className, toast }) => {
   const variant = toVariant(toast.type);
   const textColor = textColorMapping[variant];
+  const actionArea = toast.data?.actionArea;
+  const title = (
+    <BaseToast.Title
+      render={(
+        <Typography
+          as="h2"
+          variant="bodySmall"
+          fontWeight="semibold"
+          textAlign="center"
+          textColorLight={textColor}
+          textColorDark={textColor}
+          className={actionArea ? 'min-w-0 truncate' : 'grow break-words'}
+        />
+      )}
+    />
+  );
 
   return (
     <BaseToast.Root
@@ -72,19 +102,17 @@ export const Toast: FC<ToastProps> = ({ className, toast }) => {
             variant === 'danger' && 'text-pca-red-900',
           ])}
         />
-        <BaseToast.Title
-          render={(
-            <Typography
-              as="h2"
-              variant="bodySmall"
-              fontWeight="semibold"
-              textAlign="center"
-              textColorLight={textColor}
-              textColorDark={textColor}
-              className="grow break-words"
-            />
-          )}
-        />
+        {actionArea
+          ? (
+              // The action area follows the title on one row, the two
+              // centred together, and a long title is cut short instead of
+              // wrapping.
+              <div className="flex min-w-0 grow items-center justify-center gap-3">
+                {title}
+                <ToastIdContext value={toast.id}>{actionArea}</ToastIdContext>
+              </div>
+            )
+          : title}
       </BaseToast.Content>
     </BaseToast.Root>
   );

@@ -7,6 +7,7 @@ import { DrawerContentInner } from '../drawer/drawer-content-inner';
 import { ResponsiveDialogTopbar } from '../responsive-dialog/responsive-dialog-topbar';
 import type { DropdownMenuVariant } from './dropdown-menu-variant-context';
 import { DropdownMenuVariantContext } from './dropdown-menu-variant-context';
+import { useDropdownMenuClosing } from './dropdown-menu-closing-context';
 import { useDropdownMenuSheet } from './dropdown-menu-sheet-context';
 import { menuShellClasses, menuSurfaceClasses } from '../menu-surface/menu-surface';
 
@@ -25,8 +26,11 @@ export const DropdownMenuContent: FC<DropdownMenuContentProps> = ({
   className,
   variant = 'glass',
   sheetTitle,
+  onCloseAutoFocus,
   ...radixDropdownMenuContentProps
 }) => {
+  const closing = useDropdownMenuClosing();
+
   if (useDropdownMenuSheet()) {
     return (
       <DropdownMenuSheetContent title={sheetTitle}>
@@ -49,6 +53,10 @@ export const DropdownMenuContent: FC<DropdownMenuContentProps> = ({
         className,
       )}
       sideOffset={4}
+      onCloseAutoFocus={(event) => {
+        closing?.onClosed();
+        onCloseAutoFocus?.(event);
+      }}
       {...radixDropdownMenuContentProps}
     >
       <DropdownMenuVariantContext value={variant}>

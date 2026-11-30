@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getFolderSearchParam } from './document-folder';
+import { getFolderSearchParam, shortenFolderName } from './document-folder';
 
 describe('getFolderSearchParam', () => {
   it('reads the folder a URL names', () => {
@@ -20,5 +20,19 @@ describe('getFolderSearchParam', () => {
     expect(getFolderSearchParam('http://localhost/doc/a')).toBeUndefined();
     expect(getFolderSearchParam('http://localhost/doc/a?folder=trash'))
       .toBeUndefined();
+  });
+});
+
+describe('shortenFolderName', () => {
+  it('keeps a short name', () => {
+    expect(shortenFolderName('Work')).toBe('Work');
+    expect(shortenFolderName('Eighteen character')).toBe('Eighteen character');
+  });
+
+  it('cuts a long name short', () => {
+    expect(shortenFolderName('Quarterly planning notes'))
+      .toBe('Quarterly plannin…');
+    expect(shortenFolderName('Client work done well'))
+      .toBe('Client work done…');
   });
 });

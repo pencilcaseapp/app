@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { FC, PropsWithChildren } from 'react';
 import { useIsMobile } from '~/hooks/use-is-mobile';
 import { ResponsiveDialog } from '../responsive-dialog/responsive-dialog';
+import { DropdownMenuClosingContext } from './dropdown-menu-closing-context';
 import { DropdownMenuSheetContext } from './dropdown-menu-sheet-context';
 
 export type DropdownMenuProps = RadixDropdownMenuProps & PropsWithChildren & {
@@ -19,19 +20,41 @@ export const DropdownMenu: FC<DropdownMenuProps> = ({
   children,
   modal = false,
   isDropdownOnMobile = false,
+  onOpenChange,
   ...radixDropdownMenuProps
 }) => {
   const isMobile = useIsMobile();
+  const [isClosing, setIsClosing] = useState(false);
 
   if (isMobile && !isDropdownOnMobile) {
     return (
-      <DropdownMenuSheetRoot {...radixDropdownMenuProps}>
+      <DropdownMenuSheetRoot
+        onOpenChange={onOpenChange}
+        {...radixDropdownMenuProps}
+      >
         {children}
       </DropdownMenuSheetRoot>
     );
   }
 
-  return <Root modal={modal} {...radixDropdownMenuProps}>{children}</Root>;
+  const handleOpenChange = (next: boolean) => {
+    setIsClosing(!next);
+    onOpenChange?.(next);
+  };
+
+  return (
+    <Root
+      modal={modal}
+      onOpenChange={handleOpenChange}
+      {...radixDropdownMenuProps}
+    >
+      <DropdownMenuClosingContext
+        value={{ isClosing, onClosed: () => setIsClosing(false) }}
+      >
+        {children}
+      </DropdownMenuClosingContext>
+    </Root>
+  );
 };
 
 const DropdownMenuSheetRoot: FC<DropdownMenuProps> = ({

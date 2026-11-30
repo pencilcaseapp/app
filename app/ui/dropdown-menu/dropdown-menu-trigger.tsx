@@ -3,6 +3,7 @@ import type { DropdownMenuTriggerProps as RadixDropdownMenuTriggerProps } from '
 import type { FC, PropsWithChildren, ReactElement, Ref } from 'react';
 import { Button } from '../button/button';
 import { ResponsiveDialogTrigger } from '../responsive-dialog/responsive-dialog';
+import { useDropdownMenuClosing } from './dropdown-menu-closing-context';
 import { useDropdownMenuSheet } from './dropdown-menu-sheet-context';
 
 export type DropdownTriggerProps = {
@@ -18,6 +19,7 @@ export const DropdownMenuTrigger: FC<DropdownTriggerProps> = ({
   ...radixDropdownMenuTriggerProps
 }) => {
   const sheet = useDropdownMenuSheet();
+  const closing = useDropdownMenuClosing();
   const trigger = children ?? (
     <Button
       icon="horizontalDots"
@@ -28,6 +30,12 @@ export const DropdownMenuTrigger: FC<DropdownTriggerProps> = ({
     />
   );
 
+  // Stays open while the menu animates out, so a trigger that only shows
+  // on hover, focus or an open menu stays until focus is back on it.
+  const closingProps = closing?.isClosing
+    ? { 'data-state': 'open' }
+    : undefined;
+
   if (sheet) {
     return (
       <ResponsiveDialogTrigger ref={ref} render={trigger as ReactElement} />
@@ -35,7 +43,12 @@ export const DropdownMenuTrigger: FC<DropdownTriggerProps> = ({
   }
 
   return (
-    <Trigger ref={ref} {...radixDropdownMenuTriggerProps} asChild>
+    <Trigger
+      ref={ref}
+      {...closingProps}
+      {...radixDropdownMenuTriggerProps}
+      asChild
+    >
       {trigger}
     </Trigger>
   );

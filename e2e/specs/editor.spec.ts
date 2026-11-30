@@ -2,6 +2,7 @@ import { expect, test } from '../fixtures/test';
 import { createPng, expectLoaded, images, pasteImage } from '../utils/images';
 import { Sidebar } from '../fixtures/app/sidebar';
 import type { AppUser } from '../fixtures/app-user';
+import { waitForPost } from '../fixtures/app/wait-for-post';
 
 test.describe('documents', () => {
   test('a new document keeps its content across a reload', async ({ user }) => {
@@ -357,6 +358,27 @@ test.describe('folders', () => {
       .toHaveText(new RegExp(`^${folder}`));
     await expect(userA.sidebar.document(title)).toHaveCount(0);
     await userA.sidebar.openFolder(next);
+    await expect(userA.sidebar.document(title)).toBeVisible();
+  });
+
+  test('undo in the toast brings a moved document back', async ({
+    userA,
+  }) => {
+    const { title, folder } = await createDocumentInFolder(userA);
+    const next = `Next ${Date.now()}`;
+    await userA.sidebar.createFolder(next);
+    await userA.sidebar.openFolder(folder);
+    await userA.sidebar.moveDocument(title, next);
+    await expect(userA.sidebar.document(title)).toHaveCount(0);
+
+    const toast = userA.page.getByRole('dialog', { name: /^Moved to “Next/ });
+    const undone = waitForPost(userA.page, '/move');
+    await toast.getByRole('button', { name: 'Undo' }).click();
+
+    await expect(userA.sidebar.document(title)).toBeVisible();
+    expect((await undone).ok()).toBeTruthy();
+    await expect(toast).toBeHidden();
+    await userA.page.reload();
     await expect(userA.sidebar.document(title)).toBeVisible();
   });
 
