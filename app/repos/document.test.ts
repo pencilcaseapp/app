@@ -4,6 +4,7 @@ import {
   acceptInvite,
   connectCollaborator,
   countDocuments,
+  countFolderDocuments,
   countOwnedDocuments,
   createDocument,
   createDocumentAsset,
@@ -37,10 +38,13 @@ import {
   softDeleteDocument,
   updateDocument,
 } from './document';
+import { eq } from 'drizzle-orm';
 import { db } from '~/db';
+import { folders } from '~/db/schema';
 import {
   connectDocumentCollaborator,
   createDeletedDocument,
+  createDocumentInFolder,
   createDocumentWithTitle,
   createEmptyDocument,
   createSharedDocument,
@@ -48,6 +52,7 @@ import {
   pinTestDocument,
 } from '~/test/data-factories/document';
 import { createTestAsset } from '~/test/data-factories/document-asset';
+import { createTestFolder } from '~/test/data-factories/folder';
 import { createTestUser } from '~/test/data-factories/user';
 
 async function getPins(userId: string) {
@@ -82,6 +87,7 @@ describe('createDocument', () => {
       updatedAt: expect.any(Date),
       deletedAt: null,
       userId: user.id,
+      folderId: null,
     });
   });
 });
@@ -126,6 +132,7 @@ describe('updateDocument', () => {
       updatedAt: expect.any(Date),
       deletedAt: null,
       userId: user.id,
+      folderId: null,
     });
   });
 });
@@ -544,6 +551,89 @@ describe('getSharedDocumentList', () => {
 
   it('returns an empty list for an invalid id', async () => {
     expect(await getSharedDocumentList('not-a-uuid')).toStrictEqual([]);
+  });
+});
+
+describe('createDocument in a folder', () => {
+  it('files the document in the folder', async () => {
+    const user = await createTestUser();
+    const folder = await createTestFolder({ userId: user.id });
+
+    const document = await createDocument({
+      userId: user.id,
+      folderId: folder.id,
+    });
+
+    expect(document.folderId).toBe(folder.id);
+  });
+
+  it('keeps the document when its folder is deleted', async () => {
+    const user = await createTestUser();
+    const folder = await createTestFolder({ userId: user.id });
+    const document = await createDocumentInFolder(user.id, folder.id);
+
+    await db.delete(folders).where(eq(folders.id, folder.id));
+
+    expect(await getDocument(document.id))
+      .toMatchObject({ id: document.id, folderId: null });
+  });
+});
+
+describe('getDocumentList in a folder', () => {
+  it('lists only the documents filed in the folder', async () => {
+    const user = await createTestUser();
+    const folder = await createTestFolder({ userId: user.id });
+    const other = await createTestFolder({ userId: user.id });
+    const filed = await createDocumentInFolder(user.id, folder.id);
+    await createDocumentInFolder(user.id, other.id);
+    await createDocumentInFolder(user.id, folder.id, new Date());
+    await createDocumentWithTitle(user.id);
+
+    const list = await getDocumentList(user.id, folder.id);
+
+    expect(list.map(({ id }) => id)).toStrictEqual([filed.id]);
+  });
+
+  it('still lists the filed documents among all of them', async () => {
+    const user = await createTestUser();
+    const folder = await createTestFolder({ userId: user.id });
+    const filed = await createDocumentInFolder(user.id, folder.id);
+    const loose = await createDocumentWithTitle(user.id);
+
+    const list = await getDocumentList(user.id);
+
+    expect(list.map(({ id }) => id).sort())
+      .toStrictEqual([filed.id, loose.id].sort());
+  });
+
+  it('lists nothing for an invalid folder id', async () => {
+    const user = await createTestUser();
+    await createDocumentWithTitle(user.id);
+
+    expect(await getDocumentList(user.id, 'nope')).toStrictEqual([]);
+  });
+});
+
+describe('countFolderDocuments', () => {
+  it('counts the user\'s documents in use per folder', async () => {
+    const user = await createTestUser();
+    const work = await createTestFolder({ userId: user.id });
+    const home = await createTestFolder({ userId: user.id });
+    await createTestFolder({ userId: user.id });
+    await createDocumentInFolder(user.id, work.id);
+    await createDocumentInFolder(user.id, work.id);
+    await createDocumentInFolder(user.id, work.id, new Date());
+    await createDocumentInFolder(user.id, home.id);
+    await createDocumentWithTitle(user.id);
+
+    expect(await countFolderDocuments(user.id)).toStrictEqual(new Map([
+      [work.id, 2],
+      [home.id, 1],
+    ]));
+  });
+
+  it('counts nothing for an invalid id', async () => {
+    expect(await countFolderDocuments('nope')).toStrictEqual(new Map());
   });
 });
 

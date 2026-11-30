@@ -13,4 +13,5 @@ export const documentFixture: Document = {
   updatedAt: faker.date.past(),
   deletedAt: null,
   userId: faker.string.uuid(),
+  folderId: null,
 };

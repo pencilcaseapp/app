@@ -5,7 +5,10 @@ import {
 } from '~/components/current-subscription/current-subscription';
 import { SettingsDialogContentInner } from '~/components/settings-dialog/settings-dialog';
 import { SubscriptionUpgrade } from '~/components/subscription-upgrade/subscription-upgrade';
-import { SearchParamToast } from '~/constants/search-params';
+import {
+  SearchParamNavigation,
+  SearchParamToast,
+} from '~/constants/search-params';
 import { userSessionContext } from '~/contexts/user-session';
 import { authMiddleware } from '~/middleware/auth';
 import { getDocumentList } from '~/services/document';
@@ -26,7 +29,9 @@ export const middleware: MiddlewareFunction[] = [
  * The checkout sends the user back here, to the settings over the
  * document they upgraded from, with Creem's signed parameters
  * appended. They are confirmed and dropped through a redirect, so the
- * page they land on is the plain subscription view plus a toast.
+ * page they land on is the plain subscription view plus a toast. The
+ * tab's folder is ours, added after Creem signed the rest, so it stays
+ * out of the check and on the page.
  */
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   const user = context.get(userSessionContext);
@@ -35,18 +40,24 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     = href('/doc/:id/settings/subscription', { id: params.id });
 
   if (searchParams.has('checkout_id')) {
-    const [error] = await completeProCheckout(searchParams);
+    const folder = searchParams.get(SearchParamNavigation.Folder);
+    const signedParams = new URLSearchParams(searchParams);
+    signedParams.delete(SearchParamNavigation.Folder);
+    const [error] = await completeProCheckout(signedParams);
 
-    return redirect(withSearchParams(subscriptionUrl, error === null
-      ? {
-          [SearchParamToast.ToastSuccess]:
-            'Welcome to Pro! Your subscription is active.',
-        }
-      : {
-          [SearchParamToast.ToastDanger]:
-            'We could not confirm the payment. If you were charged, Pro '
-            + 'activates on its own within a few minutes.',
-        }));
+    return redirect(withSearchParams(subscriptionUrl, {
+      ...(error === null
+        ? {
+            [SearchParamToast.ToastSuccess]:
+              'Welcome to Pro! Your subscription is active.',
+          }
+        : {
+            [SearchParamToast.ToastDanger]:
+              'We could not confirm the payment. If you were charged, Pro '
+              + 'activates on its own within a few minutes.',
+          }),
+      ...(folder ? { [SearchParamNavigation.Folder]: folder } : {}),
+    }));
   }
 
   const overview = await getSubscriptionOverview(user);

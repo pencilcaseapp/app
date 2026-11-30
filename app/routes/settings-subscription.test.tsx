@@ -256,6 +256,21 @@ describe('loader', () => {
     expect(getSubscriptionOverviewMock).not.toHaveBeenCalled();
   });
 
+  test('keeps the tab\'s folder out of the signed parameters', async () => {
+    completeProCheckoutMock.mockResolvedValue([null]);
+
+    const response = await callLoader({
+      checkout_id: 'ch_123',
+      signature: 'sig',
+      folder: 'shared',
+    }) as Response;
+
+    const searchParams
+      = completeProCheckoutMock.mock.calls[0][0] as URLSearchParams;
+    expect([...searchParams.keys()]).toStrictEqual(['checkout_id', 'signature']);
+    expect(response.headers.get('Location')).toContain('&folder=shared');
+  });
+
   test('reports a checkout it cannot confirm', async () => {
     completeProCheckoutMock
       .mockResolvedValue([CompleteProCheckoutError.InvalidSignature]);

@@ -25,7 +25,8 @@ test('upgrading to pro through the Creem checkout', async ({ userA }) => {
 
   // The sidebar opens the subscription settings over the document.
   await userA.sidebar.upgradeLink.click();
-  await expect(page).toHaveURL(`${documentUrl}/settings/subscription`);
+  await expect(page)
+    .toHaveURL(`${documentUrl}/settings/subscription?folder=all`);
   await settings.upgradeLink.click();
 
   await userA.checkout.payWithTestCard();

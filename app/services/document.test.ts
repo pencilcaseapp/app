@@ -91,6 +91,7 @@ const getDocumentListMock = vi.fn();
 const getSharedDocumentListMock = vi.fn();
 const getDeletedDocumentListMock = vi.fn();
 const countDocumentsMock = vi.fn();
+const countFolderDocumentsMock = vi.fn().mockResolvedValue(new Map());
 const hardDeleteDocumentsMock = vi.fn();
 const getInvitedCollaboratorsMock = vi.fn();
 const insertInviteMock = vi.fn();
@@ -131,6 +132,8 @@ vi.mock('~/repos/document', () => ({
   getDeletedDocumentList: (...args: unknown[]) =>
     getDeletedDocumentListMock(...args),
   countDocuments: (...args: unknown[]) => countDocumentsMock(...args),
+  countFolderDocuments: (...args: unknown[]) =>
+    countFolderDocumentsMock(...args),
   hardDeleteDocuments: (...args: unknown[]) =>
     hardDeleteDocumentsMock(...args),
   getInvitedCollaborators: (...args: unknown[]) =>
@@ -187,9 +190,11 @@ vi.mock('~/repos/document-report', () => ({
 
 const countEmailLogsByUserMock = vi.fn();
 const getUserFoldersMock = vi.fn().mockResolvedValue([]);
+const getUserFolderMock = vi.fn();
 const createFolderRowMock = vi.fn();
 const renameFolderRowMock = vi.fn();
 vi.mock('~/repos/folder', () => ({
+  getUserFolder: (...args: unknown[]) => getUserFolderMock(...args),
   getUserFolders: (...args: unknown[]) => getUserFoldersMock(...args),
   createFolder: (...args: unknown[]) => createFolderRowMock(...args),
   renameFolder: (...args: unknown[]) => renameFolderRowMock(...args),
@@ -1100,9 +1105,46 @@ describe('createDocument', () => {
     expect(result).toEqual([null, { id: documentFixture.id }]);
     expect(createDocumentRowMock).toHaveBeenCalledWith({
       userId: userFixture.id,
+      folderId: null,
     }, 'tx');
     expect(incrementDailyStatMock)
       .toHaveBeenCalledWith('documentsCreated', 1, 'tx');
+    expect(getUserFolderMock).not.toHaveBeenCalled();
+  });
+
+  it('files the document in a folder of the user\'s own', async () => {
+    const folder = { id: randomUUID(), name: 'Work' };
+    getUserFolderMock.mockResolvedValueOnce(folder);
+
+    await createDocument({ ...userFixture, hasSubscription: true }, folder.id);
+
+    expect(getUserFolderMock).toHaveBeenCalledWith(userFixture.id, folder.id);
+    expect(createDocumentRowMock).toHaveBeenCalledWith({
+      userId: userFixture.id,
+      folderId: folder.id,
+    }, 'tx');
+  });
+
+  it('files the document in no folder from somebody else\'s', async () => {
+    getUserFolderMock.mockResolvedValueOnce(undefined);
+
+    const user = { ...userFixture, hasSubscription: true };
+    await createDocument(user, randomUUID());
+
+    expect(createDocumentRowMock).toHaveBeenCalledWith({
+      userId: userFixture.id,
+      folderId: null,
+    }, 'tx');
+  });
+
+  it('files the document in no folder from a fixed one', async () => {
+    await createDocument({ ...userFixture, hasSubscription: true }, 'all');
+
+    expect(getUserFolderMock).not.toHaveBeenCalled();
+    expect(createDocumentRowMock).toHaveBeenCalledWith({
+      userId: userFixture.id,
+      folderId: null,
+    }, 'tx');
   });
 
   it('refuses a free account at the limit', async () => {
@@ -1209,19 +1251,29 @@ describe('getDocumentNavigation', () => {
     expect(getDocumentListMock).not.toHaveBeenCalled();
   });
 
-  it('opens a folder of the user\'s own, empty for now', async () => {
+  it('lists the documents filed in a folder of the user\'s own', async () => {
     countDocumentsMock.mockResolvedValue({ owned: 2, deleted: 1 });
     getSharedDocumentListMock.mockResolvedValue([]);
     getDeletedUserIdsMock.mockResolvedValueOnce([]);
     const folder = { id: randomUUID(), name: 'Work' };
-    getUserFoldersMock.mockResolvedValueOnce([folder]);
+    const other = { id: randomUUID(), name: 'Home' };
+    getUserFoldersMock.mockResolvedValueOnce([other, folder]);
+    countFolderDocumentsMock.mockResolvedValueOnce(new Map([[folder.id, 1]]));
+    getDocumentListMock.mockResolvedValue([
+      { id: 'filed', userId: userFixture.id },
+    ]);
 
     const navigation = await getDocumentNavigation(userFixture.id, folder.id);
 
     expect(getUserFoldersMock).toHaveBeenCalledWith(userFixture.id);
+    expect(getDocumentListMock)
+      .toHaveBeenCalledWith(userFixture.id, folder.id);
     expect(navigation.folder).toBe(folder.id);
-    expect(navigation.folders).toStrictEqual([folder]);
-    expect(navigation.documents).toStrictEqual([]);
+    expect(navigation.folders).toStrictEqual([
+      { ...other, count: 0 },
+      { ...folder, count: 1 },
+    ]);
+    expect(navigation.documents.map(({ id }) => id)).toStrictEqual(['filed']);
     expect(navigation.counts).toStrictEqual({ all: 2, shared: 0, deleted: 1 });
     expect(getDeletedDocumentListMock).not.toHaveBeenCalled();
   });
@@ -1255,7 +1307,7 @@ describe('createFolder', () => {
       userId: userFixture.id,
       name: 'Work',
     });
-    expect(result).toStrictEqual(folder);
+    expect(result).toStrictEqual({ ...folder, count: 0 });
   });
 });
 
@@ -1303,6 +1355,7 @@ describe('getLatestDocumentId', () => {
     expect(id).toBe(documentFixture.id);
     expect(createDocumentRowMock).toHaveBeenCalledWith({
       userId: userFixture.id,
+      folderId: null,
     }, 'tx');
   });
 });

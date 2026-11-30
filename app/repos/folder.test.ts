@@ -4,6 +4,7 @@ import { createTestUser } from '~/test/data-factories/user';
 import {
   createFolder,
   deleteUserFolders,
+  getUserFolder,
   getUserFolders,
   renameFolder,
 } from './folder';
@@ -20,6 +21,30 @@ describe('createFolder', () => {
   it('creates nothing for an invalid user id', async () => {
     expect(await createFolder({ userId: 'nope', name: 'Work' }))
       .toBeUndefined();
+  });
+});
+
+describe('getUserFolder', () => {
+  it('finds a folder of the user', async () => {
+    const user = await createTestUser();
+    const folder = await createTestFolder({ userId: user.id, name: 'Work' });
+
+    expect(await getUserFolder(user.id, folder.id))
+      .toStrictEqual({ id: folder.id, name: 'Work' });
+  });
+
+  it('does not find the folder of somebody else', async () => {
+    const user = await createTestUser();
+    const other = await createTestUser();
+    const folder = await createTestFolder({ userId: other.id });
+
+    expect(await getUserFolder(user.id, folder.id)).toBeUndefined();
+  });
+
+  it('finds nothing for an invalid id', async () => {
+    const user = await createTestUser();
+
+    expect(await getUserFolder(user.id, 'all')).toBeUndefined();
   });
 });
 

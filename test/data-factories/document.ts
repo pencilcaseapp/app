@@ -98,3 +98,18 @@ export async function pinTestDocument(
 
   return pin;
 }
+
+export async function createDocumentInFolder(
+  userId: string,
+  folderId: string,
+  deletedAt: Date | null = null,
+) {
+  const [document] = await db.insert(documents).values({
+    title: faker.lorem.sentence({ min: 3, max: 10 }),
+    folderId,
+    deletedAt,
+    userId,
+  }).returning();
+
+  return document;
+}

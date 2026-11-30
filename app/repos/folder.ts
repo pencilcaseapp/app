@@ -13,6 +13,19 @@ export async function createFolder(input: { userId: string; name: string }) {
   return folder;
 }
 
+export async function getUserFolder(userId: string, folderId: string) {
+  if (!isUuid(userId) || !isUuid(folderId)) {
+    return undefined;
+  }
+
+  const [folder] = await db
+    .select({ id: folders.id, name: folders.name })
+    .from(folders)
+    .where(and(eq(folders.id, folderId), eq(folders.userId, userId)));
+
+  return folder;
+}
+
 /** Renames one of the user's folders, undefined when it is not theirs. */
 export async function renameFolder(input: {
   id: string;

@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { waitForPost } from './wait-for-post';
+import { withoutSearch } from '../../utils/url';
 
 /** The share panel behind the document's Share button. */
 export class SharePanel {
@@ -30,7 +31,7 @@ export class SharePanel {
   async share(): Promise<string> {
     await this.setSharing(true);
 
-    return this.page.url();
+    return withoutSearch(this.page.url());
   }
 
   async unshare(): Promise<void> {
@@ -66,7 +67,8 @@ export class SharePanel {
     await this.open();
     await expect(this.linkSwitch).toBeChecked({ checked: !shared });
 
-    const documentId = this.page.url().split('/').pop() ?? '';
+    const documentId = new URL(this.page.url()).pathname.split('/').pop()
+      ?? '';
     const saved = this.page.waitForResponse(response =>
       response.request().method() === 'POST'
       && response.url().includes(documentId));
