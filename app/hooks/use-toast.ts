@@ -2,6 +2,7 @@ import { Toast } from '@base-ui/react/toast';
 import { useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router';
 import { SearchParamToast } from '~/constants/search-params';
+import type { ToastData } from '~/ui/toast/toast';
 
 /**
  * Emits a toast for every toast search param present in the URL, so an action
@@ -51,7 +52,7 @@ export const useToast = () => {
  * instead of travelling through a redirect.
  */
 export const useEmitToast = () => {
-  const { add } = Toast.useToastManager();
+  const { add } = Toast.useToastManager<ToastData>();
 
   return add;
 };

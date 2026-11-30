@@ -3,6 +3,7 @@ import { render } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { Toast } from './toast';
+import { ToastAction } from './toast-action';
 
 const renderToast = (type?: string) =>
   render(
@@ -29,7 +30,7 @@ describe('Toast', () => {
     });
   });
 
-  it('renders an action after the title', async () => {
+  it('renders its action area after the title', async () => {
     const onClick = vi.fn();
     const { getByRole } = render(
       <BaseToast.Provider>
@@ -38,7 +39,9 @@ describe('Toast', () => {
             id: 'toast-id',
             type: 'success',
             title: 'Moved to “Work”',
-            actionProps: { children: 'Undo', onClick },
+            data: {
+              actionArea: <ToastAction onClick={onClick}>Undo</ToastAction>,
+            },
           }}
         />
       </BaseToast.Provider>,

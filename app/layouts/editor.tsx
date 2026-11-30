@@ -22,6 +22,7 @@ import { NavigationItem } from '~/ui/navigation-item/navigation-item';
 import { Separator } from '~/ui/separator/separator';
 import { SidebarProvider } from '~/ui/sidebar-context/sidebar-provider';
 import { Sidebar } from '~/ui/sidebar/sidebar';
+import { ToastAction } from '~/ui/toast/toast-action';
 import {
   scrollSidebarToTop,
   SidebarStickyHeader,
@@ -551,12 +552,17 @@ function EditorSidebar({
       title: folderId
         ? folderCopies.moved(folderName(folderId))
         : folderCopies.removed(folderName(fromFolderId)),
-      actionProps: {
-        children: folderCopies.undo,
-        onClick: () => {
-          postMove(item, fromFolderId);
-          closeToast(toastId);
-        },
+      data: {
+        actionArea: (
+          <ToastAction
+            onClick={() => {
+              postMove(item, fromFolderId);
+              closeToast(toastId);
+            }}
+          >
+            {folderCopies.undo}
+          </ToastAction>
+        ),
       },
     });
   };

@@ -2,6 +2,7 @@ import { Toast as BaseToast } from '@base-ui/react/toast';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Button } from '../button/button';
 import { Toast, type ToastVariant } from './toast';
+import { ToastAction } from './toast-action';
 import { ToastProvider } from './toast-provider';
 
 /**
@@ -76,7 +77,10 @@ export const ToastEmitted: Story = {
   ),
 };
 
-/** A toast can carry one action after its title, like Undo. */
+/**
+ * A toast can carry an action area after its title, like an Undo
+ * `ToastAction`.
+ */
 export const ToastWithAction: Story = {
   render: () => (
     <BaseToast.Provider>
@@ -86,7 +90,7 @@ export const ToastWithAction: Story = {
             id: 'with-action',
             type: 'success',
             title: 'Moved to “Work”',
-            actionProps: { children: 'Undo' },
+            data: { actionArea: <ToastAction>Undo</ToastAction> },
           }}
         />
       </div>
