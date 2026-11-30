@@ -311,6 +311,8 @@ function EditorSidebar({
   const [movedItems, setMovedItems] = useState(
     () => new Map<string, { item: NavigationItemData; index: number }>(),
   );
+  // Joined to a string, which stays the same from render to render and so
+  // keeps the list below from being rebuilt on each one.
   const returningIds = [...movedFolderIds.keys()]
     .filter(id => movedItems.has(id)
       && !navigation.some(item => item.id === id))

@@ -48,6 +48,22 @@ export const toastTextColor = (type: string | undefined) =>
 export const Toast: FC<ToastProps> = ({ className, toast }) => {
   const variant = toVariant(toast.type);
   const textColor = textColorMapping[variant];
+  const actionArea = toast.data?.actionArea;
+  const title = (
+    <BaseToast.Title
+      render={(
+        <Typography
+          as="h2"
+          variant="bodySmall"
+          fontWeight="semibold"
+          textAlign="center"
+          textColorLight={textColor}
+          textColorDark={textColor}
+          className={actionArea ? 'min-w-0 truncate' : 'grow break-words'}
+        />
+      )}
+    />
+  );
 
   return (
     <BaseToast.Root
@@ -82,43 +98,17 @@ export const Toast: FC<ToastProps> = ({ className, toast }) => {
             variant === 'danger' && 'text-pca-red-900',
           ])}
         />
-        {toast.data?.actionArea
+        {actionArea
           ? (
               // The action area follows the title on one row, the two
               // centred together, and a long title is cut short instead of
               // wrapping.
               <div className="flex min-w-0 grow items-center justify-center gap-3">
-                <BaseToast.Title
-                  render={(
-                    <Typography
-                      as="h2"
-                      variant="bodySmall"
-                      fontWeight="semibold"
-                      textAlign="center"
-                      textColorLight={textColor}
-                      textColorDark={textColor}
-                      className="min-w-0 truncate"
-                    />
-                  )}
-                />
-                {toast.data.actionArea}
+                {title}
+                {actionArea}
               </div>
             )
-          : (
-              <BaseToast.Title
-                render={(
-                  <Typography
-                    as="h2"
-                    variant="bodySmall"
-                    fontWeight="semibold"
-                    textAlign="center"
-                    textColorLight={textColor}
-                    textColorDark={textColor}
-                    className="grow break-words"
-                  />
-                )}
-              />
-            )}
+          : title}
       </BaseToast.Content>
     </BaseToast.Root>
   );

@@ -84,7 +84,7 @@ export function NavigationItem<C extends React.ElementType = 'a'>(
               </Component>
               {actionArea && (
                 <div className={classNames([
-                  'relative shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 has-data-[state=open]:opacity-100 has-data-closing:opacity-100 touch-screen:opacity-100 transition-opacity',
+                  'relative shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 has-data-[state=open]:opacity-100 touch-screen:opacity-100 transition-opacity',
                   isActionAreaVisible && 'opacity-100',
                 ])}
                 >

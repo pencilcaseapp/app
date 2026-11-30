@@ -30,6 +30,12 @@ export const DropdownMenuTrigger: FC<DropdownTriggerProps> = ({
     />
   );
 
+  // Stays open while the menu animates out, so a trigger that only shows
+  // on hover, focus or an open menu stays until focus is back on it.
+  const closingProps = closing?.isClosing
+    ? { 'data-state': 'open' }
+    : undefined;
+
   if (sheet) {
     return (
       <ResponsiveDialogTrigger ref={ref} render={trigger as ReactElement} />
@@ -39,9 +45,7 @@ export const DropdownMenuTrigger: FC<DropdownTriggerProps> = ({
   return (
     <Trigger
       ref={ref}
-      // Marks the trigger while the menu animates out, so a trigger that
-      // only shows on hover or focus stays until focus comes back to it.
-      data-closing={closing?.isClosing || undefined}
+      {...closingProps}
       {...radixDropdownMenuTriggerProps}
       asChild
     >
