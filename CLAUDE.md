@@ -8,7 +8,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   maintain and understand this code. Favour the readable, obvious solution
   over the clever one: no nested ternaries or an `await` wrapped in
   parentheses to reach into its result; use an `if` and a named variable
-  instead, even when it takes a few more lines.
+  instead, even when it takes a few more lines. Conditional rendering in
+  JSX is the exception: a ternary that picks between elements stays.
 - **Thin loaders and actions.** Loaders and actions control the route and
   nothing more. Push business logic into `app/services/`, data access into
   `app/repos/` and third-party APIs into `app/clients/` (see **Layering**
