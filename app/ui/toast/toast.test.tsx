@@ -2,8 +2,10 @@ import { Toast as BaseToast } from '@base-ui/react/toast';
 import { render } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { useEmitToast } from '~/hooks/use-toast';
 import { Toast } from './toast';
 import { ToastAction } from './toast-action';
+import { ToastProvider } from './toast-provider';
 
 const renderToast = (type?: string) =>
   render(
@@ -32,21 +34,29 @@ describe('Toast', () => {
 
   it('renders its action area after the title', async () => {
     const onClick = vi.fn();
-    const { getByRole } = render(
-      <BaseToast.Provider>
-        <Toast
-          toast={{
-            id: 'toast-id',
+    const Emitter = () => {
+      const emitToast = useEmitToast();
+
+      return (
+        <button
+          type="button"
+          onClick={() => emitToast({
             type: 'success',
             title: 'Moved to “Work”',
-            data: {
-              actionArea: <ToastAction onClick={onClick}>Undo</ToastAction>,
-            },
-          }}
-        />
-      </BaseToast.Provider>,
+            actionArea: <ToastAction onClick={onClick}>Undo</ToastAction>,
+          })}
+        >
+          emit
+        </button>
+      );
+    };
+    const { getByRole } = render(
+      <ToastProvider>
+        <Emitter />
+      </ToastProvider>,
     );
 
+    await userEvent.click(getByRole('button', { name: 'emit' }));
     await userEvent.click(getByRole('button', { name: 'Undo' }));
 
     expect(onClick).toHaveBeenCalledOnce();

@@ -1,5 +1,6 @@
 import { Toast as BaseToast } from '@base-ui/react/toast';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useCloseToast, useEmitToast } from '~/hooks/use-toast';
 import { Button } from '../button/button';
 import { Toast, type ToastVariant } from './toast';
 import { ToastAction } from './toast-action';
@@ -77,23 +78,33 @@ export const ToastEmitted: Story = {
   ),
 };
 
+const ActionToastTrigger = () => {
+  const emitToast = useEmitToast();
+  const closeToast = useCloseToast();
+
+  const emit = () => {
+    const toastId = emitToast({
+      type: 'success',
+      title: 'Moved to “Work”',
+      actionArea: (
+        <ToastAction onClick={() => closeToast(toastId)}>Undo</ToastAction>
+      ),
+    });
+  };
+
+  return <Button onClick={emit}>Move</Button>;
+};
+
 /**
  * A toast can carry an action area after its title, like an Undo
  * `ToastAction`.
  */
 export const ToastWithAction: Story = {
   render: () => (
-    <BaseToast.Provider>
-      <div className="relative h-12 w-[320px]">
-        <Toast
-          toast={{
-            id: 'with-action',
-            type: 'success',
-            title: 'Moved to “Work”',
-            data: { actionArea: <ToastAction>Undo</ToastAction> },
-          }}
-        />
+    <ToastProvider>
+      <div className="flex min-h-dvh items-center justify-center">
+        <ActionToastTrigger />
       </div>
-    </BaseToast.Provider>
+    </ToastProvider>
   ),
 };
