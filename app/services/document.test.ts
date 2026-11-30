@@ -28,6 +28,8 @@ import {
   InviteCollaboratorError,
   leaveDocument,
   LeaveDocumentError,
+  moveDocument,
+  MoveDocumentError,
   listInvitedCollaborators,
   openAsset,
   OpenAssetError,
@@ -105,6 +107,7 @@ const getDocumentAssetsMock = vi.fn();
 const insertPinMock = vi.fn();
 const deletePinMock = vi.fn();
 const deleteDocumentPinsMock = vi.fn();
+const setDocumentFolderMock = vi.fn();
 vi.mock('~/repos/document', () => ({
   pinDocument: (...args: unknown[]) => insertPinMock(...args),
   unpinDocument: (...args: unknown[]) => deletePinMock(...args),
@@ -121,6 +124,7 @@ vi.mock('~/repos/document', () => ({
     setDocumentLinkSharedMock(...args),
   setDocumentLinkAccess: (...args: unknown[]) =>
     setDocumentLinkAccessMock(...args),
+  setDocumentFolder: (...args: unknown[]) => setDocumentFolderMock(...args),
   removeLinkCollaborators: (...args: unknown[]) =>
     removeLinkCollaboratorsMock(...args),
   softDeleteDocument: (...args: unknown[]) => softDeleteDocumentMock(...args),
@@ -1334,6 +1338,49 @@ describe('renameFolder', () => {
 
     expect(await renameFolder(userFixture, randomUUID(), 'Clients'))
       .toBeUndefined();
+  });
+});
+
+describe('moveDocument', () => {
+  const folder = { id: randomUUID(), name: 'Clients' };
+
+  it('files the user\'s document in their folder', async () => {
+    getUserFolderMock.mockResolvedValueOnce(folder);
+    setDocumentFolderMock.mockResolvedValueOnce({
+      id: documentFixture.id,
+      folderId: folder.id,
+    });
+
+    const result
+      = await moveDocument(documentFixture.id, userFixture, folder.id);
+
+    expect(getUserFolderMock).toHaveBeenCalledWith(userFixture.id, folder.id);
+    expect(setDocumentFolderMock).toHaveBeenCalledWith({
+      documentId: documentFixture.id,
+      ownerId: userFixture.id,
+      folderId: folder.id,
+    });
+    expect(result).toStrictEqual([null]);
+  });
+
+  it('refuses a folder that is not the user\'s', async () => {
+    getUserFolderMock.mockResolvedValueOnce(undefined);
+
+    const result
+      = await moveDocument(documentFixture.id, userFixture, folder.id);
+
+    expect(setDocumentFolderMock).not.toHaveBeenCalled();
+    expect(result).toStrictEqual([MoveDocumentError.NotFound]);
+  });
+
+  it('refuses a document the user does not own', async () => {
+    getUserFolderMock.mockResolvedValueOnce(folder);
+    setDocumentFolderMock.mockResolvedValueOnce(undefined);
+
+    const result
+      = await moveDocument(documentFixture.id, userFixture, folder.id);
+
+    expect(result).toStrictEqual([MoveDocumentError.NotFound]);
   });
 });
 

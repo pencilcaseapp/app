@@ -17,8 +17,8 @@ const otherDocumentId = '22222222-2222-2222-2222-222222222222';
 // Holds the title like the sidebar does, with a button that changes it
 // the way leaving the open document does.
 const MenuHarness: FC<
-  Omit<DocumentRowMenuProps, 'document' | 'isPinned'>
-> = (props) => {
+  Omit<DocumentRowMenuProps, 'document' | 'isPinned'> & { isOwner: boolean }
+> = ({ isOwner, ...props }) => {
   const [title, setTitle] = useState('Meeting notes');
 
   return (
@@ -28,16 +28,29 @@ const MenuHarness: FC<
       </button>
       <DocumentRowMenu
         {...props}
-        document={{ id: documentId, title, shared: false, isOwner: true }}
+        document={{ id: documentId, title, shared: false, isOwner }}
         isPinned={false}
       />
     </>
   );
 };
 
-function renderMenu({ onPinnedChange = vi.fn() } = {}) {
+const folders = [
+  { id: '33333333-3333-3333-3333-333333333333', name: 'Clients' },
+  { id: '44444444-4444-4444-4444-444444444444', name: 'Personal' },
+];
+
+function renderMenu({
+  onPinnedChange = vi.fn(),
+  isOwner = true,
+  folderList = folders,
+  folderId = null as string | null,
+} = {}) {
   const onDeleteOpen = vi.fn();
   const onDeleteClosed = vi.fn();
+  const onMove = vi.fn();
+  const onNewFolder = vi.fn();
+  const onRemoveFromFolder = vi.fn();
   const Stub = createRoutesStub([
     {
       path: '/doc/:id',
@@ -45,9 +58,15 @@ function renderMenu({ onPinnedChange = vi.fn() } = {}) {
         <AuthenticityTokenProvider token="test-token">
           <LeavingDocumentProvider>
             <MenuHarness
+              isOwner={isOwner}
               onPinnedChange={onPinnedChange}
               onDeleteOpen={onDeleteOpen}
               onDeleteClosed={onDeleteClosed}
+              folders={folderList}
+              folderId={folderId}
+              onMove={onMove}
+              onNewFolder={onNewFolder}
+              onRemoveFromFolder={onRemoveFromFolder}
             />
           </LeavingDocumentProvider>
         </AuthenticityTokenProvider>
@@ -61,7 +80,13 @@ function renderMenu({ onPinnedChange = vi.fn() } = {}) {
 
   render(<Stub initialEntries={[`/doc/${otherDocumentId}`]} />);
 
-  return { onDeleteOpen, onDeleteClosed };
+  return {
+    onDeleteOpen,
+    onDeleteClosed,
+    onMove,
+    onNewFolder,
+    onRemoveFromFolder,
+  };
 }
 
 afterEach(() => {
@@ -69,6 +94,90 @@ afterEach(() => {
 });
 
 describe('DocumentRowMenu', () => {
+  describe('Move to', () => {
+    async function openMoveTo() {
+      const user = userEvent.setup();
+      screen.getByRole('button', { name: 'Item options' }).focus();
+      await user.keyboard('{Enter}{ArrowDown}{ArrowRight}');
+
+      return user;
+    }
+
+    test('moves the document to the folder picked', async () => {
+      const { onMove } = renderMenu();
+
+      const user = await openMoveTo();
+      await user.click(await screen.findByRole('menuitem', { name: 'Clients' }));
+
+      expect(onMove).toHaveBeenCalledExactlyOnceWith(folders[0].id);
+    });
+
+    test('marks the folder the document is in', async () => {
+      const { onMove } = renderMenu({ folderId: folders[1].id });
+
+      const user = await openMoveTo();
+      const current = await screen.findByRole('menuitem', {
+        name: 'Personal Current folder',
+      });
+      await user.click(current);
+
+      expect(onMove).not.toHaveBeenCalled();
+    });
+
+    test('takes a document in a folder out of it', async () => {
+      const { onRemoveFromFolder } = renderMenu({ folderId: folders[0].id });
+
+      const user = await openMoveTo();
+      await user.click(
+        await screen.findByRole('menuitem', { name: 'Remove from folder' }),
+      );
+
+      expect(onRemoveFromFolder).toHaveBeenCalledOnce();
+    });
+
+    test('offers a new folder without folders yet', async () => {
+      const { onNewFolder } = renderMenu({ folderList: [] });
+
+      const user = await openMoveTo();
+      expect(await screen.findByText('No folders yet')).toBeInTheDocument();
+      expect(screen.queryByRole('menuitem', { name: 'Remove from folder' }))
+        .not.toBeInTheDocument();
+      await user.click(screen.getByRole('menuitem', { name: 'New folder…' }));
+
+      expect(onNewFolder).toHaveBeenCalledOnce();
+    });
+
+    test('does not move a document shared with the user', async () => {
+      setViewportWidth(390);
+      const user = userEvent.setup();
+      renderMenu({ isOwner: false });
+
+      await user.click(screen.getByRole('button', { name: 'Item options' }));
+      const menu = screen.getByRole('dialog', { name: 'Meeting notes' });
+
+      expect(within(menu).getByRole('button', { name: 'Pin' }))
+        .toBeInTheDocument();
+      expect(within(menu).queryByRole('group', { name: 'Move to' }))
+        .not.toBeInTheDocument();
+    });
+
+    test('lists the folders as a section of the sheet on mobile', async () => {
+      setViewportWidth(390);
+      const user = userEvent.setup();
+      const { onMove } = renderMenu();
+
+      await user.click(screen.getByRole('button', { name: 'Item options' }));
+      const section = screen.getByRole('group', { name: 'Move to' });
+      expect(within(section).getByRole('button', { name: 'New folder…' }))
+        .toBeInTheDocument();
+      await user.click(
+        within(section).getByRole('button', { name: 'Personal' }),
+      );
+
+      expect(onMove).toHaveBeenCalledExactlyOnceWith(folders[1].id);
+    });
+  });
+
   describe('on mobile', () => {
     test('stacks the delete sheet on the menu sheet', async () => {
       setViewportWidth(390);

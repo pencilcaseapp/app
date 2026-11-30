@@ -283,6 +283,33 @@ test.describe('folders', () => {
     await nextTab.page.goto(url);
     await expect(nextTab.page).toHaveURL(`${url}?folder=all`);
   });
+
+  test('a moved document leaves its folder for the one picked', async ({
+    userA,
+  }) => {
+    await userA.document.create();
+    const title = `Moved doc ${Date.now()}`;
+    await userA.document.typeLines(title);
+    const first = `First ${Date.now()}`;
+    const second = `Second ${Date.now()}`;
+    await userA.sidebar.createFolder(second);
+    await userA.sidebar.createFolder(first);
+
+    await userA.sidebar.openFolder('All Docs');
+    await userA.sidebar.moveDocument(title, first);
+    await userA.sidebar.openFolder(first);
+    await expect(userA.sidebar.document(title)).toBeVisible();
+
+    // It leaves the folder straight away, and for good.
+    await userA.sidebar.moveDocument(title, second);
+    await expect(userA.sidebar.document(title)).toHaveCount(0);
+    await userA.page.reload();
+    await expect(userA.sidebar.folderSwitch)
+      .toHaveText(new RegExp(`^${first}`));
+    await expect(userA.sidebar.document(title)).toHaveCount(0);
+    await userA.sidebar.openFolder(second);
+    await expect(userA.sidebar.document(title)).toBeVisible();
+  });
 });
 
 test.describe('pinning', () => {

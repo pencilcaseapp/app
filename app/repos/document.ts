@@ -207,6 +207,7 @@ export async function getDocumentList(userId: string, folderId?: string) {
         )),
     ).mapWith(Boolean),
     userId: documents.userId,
+    folderId: documents.folderId,
     pinnedAt: documentPins.pinnedAt,
   })
     .from(documents)
@@ -397,6 +398,42 @@ export async function setDocumentLinkShared(
       linkShared: documents.linkShared,
       linkAccess: documents.linkAccess,
     });
+
+  return document;
+}
+
+export interface SetDocumentFolderInput {
+  documentId: string;
+  ownerId: string;
+  /** `null` takes the document out of its folder. */
+  folderId: string | null;
+}
+
+/**
+ * Files the document in a folder, owner scoped like
+ * `setDocumentLinkShared` and never for a deleted document. Whether the
+ * folder is the owner's is the service's to check. Moving is not an
+ * edit, so `updatedAt` stays.
+ */
+export async function setDocumentFolder(input: SetDocumentFolderInput) {
+  const { documentId, ownerId, folderId } = input;
+
+  if (
+    !isUuid(documentId)
+    || !isUuid(ownerId)
+    || (folderId !== null && !isUuid(folderId))
+  ) {
+    return undefined;
+  }
+
+  const [document] = await db.update(documents)
+    .set({ folderId })
+    .where(and(
+      eq(documents.id, documentId),
+      eq(documents.userId, ownerId),
+      isNull(documents.deletedAt),
+    ))
+    .returning({ id: documents.id, folderId: documents.folderId });
 
   return document;
 }

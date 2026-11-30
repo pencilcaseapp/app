@@ -140,6 +140,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     to: href('/doc/:id', { id: doc.id }),
     shareState: getShareState(doc),
     isOwner: doc.userId === user?.id,
+    folderId: doc.userId === user?.id ? doc.folderId ?? null : null,
     pinnedAt: doc.pinnedAt ?? null,
   }));
 
@@ -212,6 +213,8 @@ type NavigationItemData = {
   to: string;
   shareState: DocumentShareState;
   isOwner: boolean;
+  /** The user's folder it is filed in, never set for a shared document. */
+  folderId: string | null;
   pinnedAt: Date | null;
 };
 
@@ -236,6 +239,7 @@ export interface EditorSidebarProps extends PropsWithChildren {
 
 const getNavigationKey = (item: NavigationItemData) => item.to;
 const PIN_FETCHER_PREFIX = 'pin:';
+const MOVE_FETCHER_PREFIX = 'move:';
 const getItemId = (item: { id: string }) => item.id;
 const getItemLabel = (item: { label: string }) => item.label;
 
@@ -305,9 +309,32 @@ function EditorSidebar({
     setPendingFolder(undefined);
   }
   const isSwitchingFolder = pendingFolder !== undefined;
+  // A document is in its new folder the moment it is moved, ahead of the
+  // action and the navigation it reloads, and leaves the folder it was
+  // listed in. A move that fails ends without a new folder, which puts
+  // the row back.
+  const movedFolderIds = new Map<string, string>();
+  fetchers.forEach((fetcher) => {
+    const folderId = fetcher.formData?.get('folderId');
+
+    if (
+      fetcher.key.startsWith(MOVE_FETCHER_PREFIX)
+      && typeof folderId === 'string'
+    ) {
+      movedFolderIds.set(
+        fetcher.key.slice(MOVE_FETCHER_PREFIX.length),
+        folderId,
+      );
+    }
+  });
+  const getFolderId = (item: NavigationItemData) =>
+    movedFolderIds.get(item.id) ?? item.folderId;
+  const shownNavigation = isDocumentFolder(folder)
+    ? stableNavigation
+    : stableNavigation.filter(item => getFolderId(item) === folder);
   // A row moves the moment it is pinned or unpinned, ahead of the action
   // and the navigation it reloads. A pin still on its way is the newest.
-  const pinnedTimes = new Map(stableNavigation.map(item => [
+  const pinnedTimes = new Map(shownNavigation.map(item => [
     item.id,
     item.pinnedAt?.getTime() ?? null,
   ]));
@@ -321,10 +348,10 @@ function EditorSidebar({
   });
   const isPinned = (item: NavigationItemData) =>
     pinnedTimes.get(item.id) != null;
-  const pinnedItems = stableNavigation
+  const pinnedItems = shownNavigation
     .filter(isPinned)
     .sort((a, b) => pinnedTimes.get(b.id)! - pinnedTimes.get(a.id)!);
-  const unpinnedItems = stableNavigation.filter(item => !isPinned(item));
+  const unpinnedItems = shownNavigation.filter(item => !isPinned(item));
   const [isLimitDialogOpen, setIsLimitDialogOpen] = useState(false);
   const [isCreateFolderOpen, setIsCreateFolderOpen] = useState(false);
   const [createdFolder, setCreatedFolder] = useState<NavigationFolder>();
@@ -380,6 +407,21 @@ function EditorSidebar({
         .sort((a, b) => a.name.localeCompare(b.name, undefined, {
           sensitivity: 'base',
         }));
+  // The counts follow a move still on its way. Once the navigation lists
+  // the document in its new folder there is nothing left to count.
+  const movedCounts = new Map<string, number>();
+  stableNavigation.forEach((item) => {
+    const movedTo = movedFolderIds.get(item.id);
+
+    if (!movedTo || movedTo === item.folderId) {
+      return;
+    }
+
+    movedCounts.set(movedTo, (movedCounts.get(movedTo) ?? 0) + 1);
+    if (item.folderId) {
+      movedCounts.set(item.folderId, (movedCounts.get(item.folderId) ?? 0) - 1);
+    }
+  });
   const openFolder = listedFolders.find(
     ({ id }) => id === (pendingFolder ?? folder),
   );
@@ -412,7 +454,7 @@ function EditorSidebar({
       value: id,
       label: name,
       icon: 'space',
-      count,
+      count: count + (movedCounts.get(id) ?? 0),
     })),
   ];
 
@@ -440,6 +482,17 @@ function EditorSidebar({
       fetcherKey: `${PIN_FETCHER_PREFIX}${item.id}`,
       // The row moves in the same commit the menu closes in, so the menu
       // goes with the row it belonged to instead of fading out.
+      flushSync: true,
+    });
+  };
+
+  const moveToFolder = (item: NavigationItemData, folderId: string) => {
+    void submit({ folderId, csrf: csrfToken }, {
+      method: 'post',
+      action: href('/doc/:id/move', { id: item.id }),
+      navigate: false,
+      fetcherKey: `${MOVE_FETCHER_PREFIX}${item.id}`,
+      // The row leaves the folder in the same commit the menu closes in.
       flushSync: true,
     });
   };
@@ -482,6 +535,13 @@ function EditorSidebar({
                   }}
                   onDeleteOpen={() => setDeletingItem({ ...item, label })}
                   onDeleteClosed={() => setDeletingItem(undefined)}
+                  folders={listedFolders}
+                  folderId={getFolderId(item)}
+                  onMove={folderId => moveToFolder(item, folderId)}
+                  // TODO: create a folder and move the document into it.
+                  onNewFolder={() => {}}
+                  // TODO: take the document out of its folder.
+                  onRemoveFromFolder={() => {}}
                 />
               )}
         >
@@ -536,7 +596,7 @@ function EditorSidebar({
                 />
               </FolderSwitch>
             </SidebarStickyHeader>
-            {stableNavigation.length === 0
+            {shownNavigation.length === 0
               ? (
                   <DocumentListEmpty icon="no-docs">
                     {isDocumentFolder(folder)
