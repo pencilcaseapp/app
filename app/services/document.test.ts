@@ -17,6 +17,7 @@ import {
   getDocumentNavigation,
   createFolder,
   renameFolder,
+  deleteFolder,
   getSharedDocumentList,
   getLatestDocumentId,
   CreateDocumentError,
@@ -197,11 +198,13 @@ const getUserFoldersMock = vi.fn().mockResolvedValue([]);
 const getUserFolderMock = vi.fn();
 const createFolderRowMock = vi.fn();
 const renameFolderRowMock = vi.fn();
+const deleteFolderRowMock = vi.fn();
 vi.mock('~/repos/folder', () => ({
   getUserFolder: (...args: unknown[]) => getUserFolderMock(...args),
   getUserFolders: (...args: unknown[]) => getUserFoldersMock(...args),
   createFolder: (...args: unknown[]) => createFolderRowMock(...args),
   renameFolder: (...args: unknown[]) => renameFolderRowMock(...args),
+  deleteFolder: (...args: unknown[]) => deleteFolderRowMock(...args),
 }));
 
 vi.mock('~/repos/email-log', () => ({
@@ -1378,6 +1381,23 @@ describe('moveDocument', () => {
       = await moveDocument(documentFixture.id, userFixture, folder.id);
 
     expect(result).toStrictEqual([MoveDocumentError.NotFound]);
+  });
+});
+
+describe('deleteFolder', () => {
+  it('deletes the user\'s folder', async () => {
+    const id = randomUUID();
+    deleteFolderRowMock.mockResolvedValueOnce({ id });
+
+    expect(await deleteFolder(userFixture, id)).toBe(true);
+    expect(deleteFolderRowMock)
+      .toHaveBeenCalledWith({ id, userId: userFixture.id });
+  });
+
+  it('returns false for a folder that is not the user\'s', async () => {
+    deleteFolderRowMock.mockResolvedValueOnce(undefined);
+
+    expect(await deleteFolder(userFixture, randomUUID())).toBe(false);
   });
 });
 

@@ -44,6 +44,22 @@ export async function renameFolder(input: {
   return folder;
 }
 
+/**
+ * Deletes one of the user's folders, undefined when it is not theirs. Its
+ * documents stay and go back to no folder (`ON DELETE SET NULL`).
+ */
+export async function deleteFolder(input: { id: string; userId: string }) {
+  if (!isUuid(input.id) || !isUuid(input.userId)) {
+    return undefined;
+  }
+
+  const [folder] = await db.delete(folders)
+    .where(and(eq(folders.id, input.id), eq(folders.userId, input.userId)))
+    .returning({ id: folders.id });
+
+  return folder;
+}
+
 /** The user's folders in alphabetical order, regardless of case. */
 export async function getUserFolders(userId: string) {
   if (!isUuid(userId)) {

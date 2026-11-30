@@ -79,7 +79,9 @@ export async function createCheckoutSession(input: {
 }
 
 export async function getSubscription(subscriptionId: string) {
-  return toCreemSubscription(await creem.subscriptions.get(subscriptionId));
+  return toCreemSubscription(
+    await creem.subscriptions.get({ subscriptionId }),
+  );
 }
 
 /**
@@ -88,7 +90,10 @@ export async function getSubscription(subscriptionId: string) {
  */
 export async function cancelSubscriptionAtPeriodEnd(subscriptionId: string) {
   return toCreemSubscription(
-    await creem.subscriptions.cancel(subscriptionId, { mode: 'scheduled' }),
+    await creem.subscriptions.cancel({
+      id: subscriptionId,
+      cancelSubscriptionRequestEntity: { mode: 'scheduled' },
+    }),
   );
 }
 

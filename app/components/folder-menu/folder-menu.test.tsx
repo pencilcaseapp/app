@@ -4,23 +4,27 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { createRoutesStub } from 'react-router';
 import { AuthenticityTokenProvider } from 'remix-utils/csrf/react';
 import { setViewportWidth } from '~/utils/testing';
-import { FolderMenu } from './folder-menu';
+import { FolderMenu, type FolderMenuProps } from './folder-menu';
 
-const folder = { id: '0b7a6c1e-3f0d-4e8a-9b52-6d1f2c3a4b5c', name: 'Work', count: 0 };
+const folder = { id: '0b7a6c1e-3f0d-4e8a-9b52-6d1f2c3a4b5c', name: 'Work', count: 3 };
 
-function renderMenu() {
+function renderMenu(props: Omit<FolderMenuProps, 'folder'> = {}) {
   const Stub = createRoutesStub([
     {
       path: '/',
       Component: () => (
         <AuthenticityTokenProvider token="test-token">
-          <FolderMenu folder={folder} />
+          <FolderMenu folder={folder} {...props} />
         </AuthenticityTokenProvider>
       ),
     },
     {
       path: '/folders/:id/rename',
       action: async () => ({ ok: true, folder }),
+    },
+    {
+      path: '/folders/:id/delete',
+      action: async () => ({ ok: true, id: folder.id }),
     },
   ]);
 
@@ -44,6 +48,37 @@ describe('FolderMenu', () => {
     expect(await screen.findByRole('dialog', { name: 'Rename folder' }))
       .toBeInTheDocument();
     expect(screen.getByLabelText('Name')).toHaveValue('Work');
+  });
+
+  test('asks before deleting the folder', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    renderMenu();
+
+    await user.click(screen.getByRole('button', { name: 'Options for Work' }));
+    await user.click(screen.getByText('Delete folder'));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Delete folder' });
+    expect(dialog).toHaveAccessibleDescription(
+      '“Work” will be deleted. Its 3 documents stay in All Docs.',
+    );
+  });
+
+  test('reports the deletion before the dialog closes', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const onDeleted = vi.fn();
+    const onDeleteClosed = vi.fn();
+    renderMenu({ onDeleted, onDeleteClosed });
+
+    await user.click(screen.getByRole('button', { name: 'Options for Work' }));
+    await user.click(screen.getByText('Delete folder'));
+    const dialog = await screen.findByRole('dialog', { name: 'Delete folder' });
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Delete folder' }),
+    );
+
+    await vi.waitFor(() => expect(onDeleteClosed).toHaveBeenCalled());
+    expect(onDeleted).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   describe('on mobile', () => {
@@ -92,6 +127,50 @@ describe('FolderMenu', () => {
       await user.click(screen.getByRole('button', { name: 'Rename' }));
       const sheet = screen.getByRole('dialog', { name: 'Rename folder' });
       await user.click(within(sheet).getByRole('button', { name: 'Rename' }));
+
+      await vi.waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    });
+
+    test('stacks the delete sheet on the menu sheet', async () => {
+      setViewportWidth(390);
+      const user = userEvent.setup();
+      renderMenu();
+
+      await user.click(
+        screen.getByRole('button', { name: 'Options for Work' }),
+      );
+      const menu = screen.getByRole('dialog', { name: 'Work' });
+      await user.click(
+        within(menu).getByRole('button', { name: 'Delete folder' }),
+      );
+
+      expect(screen.getByRole('dialog', { name: 'Delete folder' }))
+        .toBeInTheDocument();
+      expect(screen.getByRole('dialog', { name: 'Work', hidden: true }))
+        .toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+      await vi.waitFor(() => expect(
+        screen.queryByRole('dialog', { name: 'Delete folder' }),
+      ).not.toBeInTheDocument());
+      expect(screen.getByRole('dialog', { name: 'Work' })).toBeInTheDocument();
+    });
+
+    test('closes both sheets after the deletion', async () => {
+      setViewportWidth(390);
+      const user = userEvent.setup();
+      renderMenu();
+
+      await user.click(
+        screen.getByRole('button', { name: 'Options for Work' }),
+      );
+      await user.click(screen.getByRole('button', { name: 'Delete folder' }));
+      const sheet = screen.getByRole('dialog', { name: 'Delete folder' });
+      await user.click(
+        within(sheet).getByRole('button', { name: 'Delete folder' }),
+      );
 
       await vi.waitFor(() =>
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
