@@ -36,6 +36,16 @@ with its own steps in there (the subscription, changing the email) is
 a domain of its own, `specs/settings-<flow>.spec.ts`. A new test joins the spec and the
 describe block of its domain; only a new domain starts a new spec.
 
+Inside a describe block every test proves one scenario of the feature
+and is named after it: `a document moved on leaves its old folder for
+good`, not `folders`. A feature with several scenarios gets a test for
+each, rather than one test that walks through all of them, so the
+report says which part broke and a reader sees what is covered from
+the names alone. Each test builds its own starting point (a fresh
+`userA`, a document, a folder); when several tests share that setup, a
+helper at the bottom of the spec (`createDocumentInFolder`,
+`createTwoDocuments`) does it once.
+
 ## Authentication
 
 The tests sign in through the real form, as test accounts

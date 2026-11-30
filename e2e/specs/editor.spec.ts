@@ -1,6 +1,7 @@
 import { expect, test } from '../fixtures/test';
 import { createPng, expectLoaded, images, pasteImage } from '../utils/images';
 import { Sidebar } from '../fixtures/app/sidebar';
+import type { AppUser } from '../fixtures/app-user';
 
 test.describe('documents', () => {
   test('a new document keeps its content across a reload', async ({ user }) => {
@@ -123,7 +124,7 @@ test.describe('sharing', () => {
       .toContainText('Written by User B.', { timeout: 10_000 });
   });
 
-  test('an image is only served to people who may open the document', async ({
+  test('an image is not served to somebody who cannot open the document', async ({
     userA,
     userB,
   }) => {
@@ -136,6 +137,16 @@ test.describe('sharing', () => {
 
     const denied = await userB.page.request.get(src!);
     expect(denied.status()).toBe(404);
+  });
+
+  test('unsharing stops serving an image to the other user', async ({
+    userA,
+    userB,
+  }) => {
+    await userA.document.create();
+    await userA.document.typeLines(`Unshared image ${Date.now()}`);
+    await pasteImage(userA.document.editor, await createPng(50, 50));
+    const src = await images(userA.page).getAttribute('src');
 
     const shareUrl = await userA.sharePanel.share();
     await userB.document.open(shareUrl);
@@ -148,9 +159,7 @@ test.describe('sharing', () => {
 });
 
 test.describe('deletion', () => {
-  test('a deleted document moves to Deleted and back on restore', async ({
-    userA,
-  }) => {
+  test('a deleted document moves to Deleted', async ({ userA }) => {
     const url = await userA.document.create();
     const heading = `Deleted doc ${Date.now()}`;
     await userA.document.typeLines(heading);
@@ -163,19 +172,42 @@ test.describe('deletion', () => {
     await expect(userA.sidebar.document(heading)).toBeHidden();
     await userA.sidebar.openFolder('Deleted');
     await expect(userA.sidebar.document(heading)).toBeVisible();
+  });
 
-    // It opens read-only from Deleted, with the notice on top, and the
-    // tab keeps its folder in the URL.
+  test('a deleted document opens read-only from Deleted', async ({
+    userA,
+  }) => {
+    const url = await userA.document.create();
+    const heading = `Read-only doc ${Date.now()}`;
+    await userA.document.typeLines(heading);
+    await userA.sidebar.deleteDocument(heading);
+
+    await userA.sidebar.openFolder('Deleted');
     await userA.sidebar.document(heading).click();
+
+    // The notice sits on top, and the tab keeps its folder in the URL.
     await expect(userA.page).toHaveURL(`${url}?folder=deleted`);
     await expect(userA.document.deletedNotice).toBeVisible();
-    await expect(userA.document.content).toHaveAttribute('contenteditable', 'false');
+    await expect(userA.document.content)
+      .toHaveAttribute('contenteditable', 'false');
     await expect(userA.document.content).toContainText(heading);
 
     // It stays that way after a reload, and so does the folder.
     await userA.page.reload();
     await expect(userA.document.deletedNotice).toBeVisible();
     await expect(userA.sidebar.document(heading)).toBeVisible();
+  });
+
+  test('a restored document is back in All Docs and stores edits again', async ({
+    userA,
+  }) => {
+    await userA.document.create();
+    const heading = `Restored doc ${Date.now()}`;
+    await userA.document.typeLines(heading);
+    await userA.sidebar.deleteDocument(heading);
+    await userA.sidebar.openFolder('Deleted');
+    await userA.sidebar.document(heading).click();
+    await expect(userA.document.deletedNotice).toBeVisible();
 
     await userA.sidebar.restoreDocument(heading);
 
@@ -185,7 +217,6 @@ test.describe('deletion', () => {
     await expect(userA.document.deletedNotice).toBeHidden();
     await expect(userA.document.editor).toContainText(heading);
 
-    // Edits after the restore are stored again.
     await userA.document.appendLinesAfter(heading, 'Written after the restore.');
     await expect(async () => {
       await userA.page.reload();
@@ -194,12 +225,14 @@ test.describe('deletion', () => {
     }).toPass({ timeout: 15_000 });
   });
 
-  test('deleting a shared document unshares it', async ({ userA, userB }) => {
+  test('deleting a shared document takes it away from the other user', async ({
+    userA,
+    userB,
+  }) => {
     await userA.document.create();
     const heading = `Shared then deleted ${Date.now()}`;
     await userA.document.typeLines(heading);
     const shareUrl = await userA.sharePanel.share();
-
     await userB.document.open(shareUrl);
     await expect(userB.document.content).toContainText(heading);
 
@@ -212,9 +245,22 @@ test.describe('deletion', () => {
     await expect(
       userB.page.getByRole('heading', { name: 'Not Found' }),
     ).toBeVisible();
+  });
 
-    // Restoring brings it back private: still no access for User B.
+  test('a restored shared document comes back private', async ({
+    userA,
+    userB,
+  }) => {
+    await userA.document.create();
+    const heading = `Shared then restored ${Date.now()}`;
+    await userA.document.typeLines(heading);
+    const shareUrl = await userA.sharePanel.share();
+    await userB.document.open(shareUrl);
+    await expect(userB.document.content).toContainText(heading);
+
+    await userA.sidebar.deleteDocument(heading);
     await userA.sidebar.restoreDocument(heading);
+
     await userB.page.goto(shareUrl);
     await expect(
       userB.page.getByRole('heading', { name: 'Permission Denied' }),
@@ -231,8 +277,7 @@ test.describe('folders', () => {
     await expect(userA.page).toHaveURL(`${url}?folder=shared`);
 
     // Another tab picks All Docs, which is what the cookie keeps now.
-    const otherTab = new Sidebar(await userA.page.context().newPage());
-    await otherTab.page.goto(url);
+    const otherTab = await openTab(userA, url);
     await otherTab.openFolder('All Docs');
 
     await userA.page.reload();
@@ -241,19 +286,25 @@ test.describe('folders', () => {
     await expect(otherTab.folderSwitch).toHaveText(/^All Docs/);
   });
 
+  test('a new tab opens the folder picked last', async ({ userA }) => {
+    const url = await userA.document.create();
+    const folder = `Folder ${Date.now()}`;
+    await userA.sidebar.createFolder(folder);
+
+    const otherTab = await openTab(userA, url);
+
+    await expect(otherTab.page).toHaveURL(new RegExp(`^${url}\\?folder=`));
+    await expect(otherTab.folderSwitch).toHaveText(new RegExp(`^${folder}`));
+  });
+
   test('a new document lands in the folder the tab shows', async ({
     userA,
   }) => {
     const url = await userA.document.create();
     const folder = `Folder ${Date.now()}`;
     await userA.sidebar.createFolder(folder);
-
-    // A tab opened without a folder takes the one last picked into its
-    // URL, then picks All Docs, which the cookie keeps from now on.
-    const otherTab = new Sidebar(await userA.page.context().newPage());
-    await otherTab.page.goto(url);
-    await expect(otherTab.page).toHaveURL(new RegExp(`^${url}\\?folder=`));
-    await expect(otherTab.folderSwitch).toHaveText(new RegExp(`^${folder}`));
+    // Another tab picks All Docs, which the cookie keeps from now on.
+    const otherTab = await openTab(userA, url);
     await otherTab.openFolder('All Docs');
 
     // The first tab still shows the folder, so that is where it files.
@@ -261,24 +312,84 @@ test.describe('folders', () => {
     await userA.document.waitForSynced();
     const heading = `In a folder ${Date.now()}`;
     await userA.document.typeLines(heading);
+
     await expect(userA.sidebar.folderSwitch)
       .toHaveText(new RegExp(`^${folder}`));
     await expect(userA.sidebar.document(heading)).toBeVisible();
-
     // It is under All Docs as well.
     await expect(async () => {
       await otherTab.page.reload();
       await expect(otherTab.document(heading))
         .toBeVisible({ timeout: 3000 });
     }).toPass();
+  });
 
-    // Deleting the folder keeps the document, back in All Docs, which
-    // the tab and the next one opened without a folder list, though the
-    // cookie held the folder.
-    await otherTab.openFolder(folder);
+  test('a document moves into the folder picked', async ({ userA }) => {
+    await userA.document.create();
+    const title = `Moved doc ${Date.now()}`;
+    await userA.document.typeLines(title);
+    await reloadUntilListed(userA, title);
+    const folder = `Folder ${Date.now()}`;
+    await userA.sidebar.createFolder(folder);
+    await userA.sidebar.openFolder('All Docs');
+
+    await userA.sidebar.moveDocument(title, folder);
+
+    await userA.sidebar.openFolder(folder);
+    await expect(userA.sidebar.document(title)).toBeVisible();
+  });
+
+  test('a document moved on leaves its old folder for good', async ({
+    userA,
+  }) => {
+    const { title, folder } = await createDocumentInFolder(userA);
+    const next = `Next ${Date.now()}`;
+    await userA.sidebar.createFolder(next);
+    await userA.sidebar.openFolder(folder);
+
+    await userA.sidebar.moveDocument(title, next);
+
+    await expect(userA.sidebar.document(title)).toHaveCount(0);
+    await userA.page.reload();
+    await expect(userA.sidebar.folderSwitch)
+      .toHaveText(new RegExp(`^${folder}`));
+    await expect(userA.sidebar.document(title)).toHaveCount(0);
+    await userA.sidebar.openFolder(next);
+    await expect(userA.sidebar.document(title)).toBeVisible();
+  });
+
+  test('a document taken out of its folder is only under All Docs', async ({
+    userA,
+  }) => {
+    const { title } = await createDocumentInFolder(userA);
+
+    await userA.sidebar.removeFromFolder(title);
+
+    await expect(userA.sidebar.document(title)).toHaveCount(0);
+    await userA.sidebar.openFolder('All Docs');
+    await expect(userA.sidebar.document(title)).toBeVisible();
+  });
+
+  test('deleting a folder keeps its documents in All Docs', async ({
+    userA,
+  }) => {
+    const { title, folder } = await createDocumentInFolder(userA);
+
     await userA.sidebar.deleteFolder(folder);
+
     await expect(userA.page).toHaveURL(/\?folder=all$/);
-    await expect(userA.sidebar.document(heading)).toBeVisible();
+    await expect(userA.sidebar.document(title)).toBeVisible();
+  });
+
+  test('a deleted folder is gone from the switch and from new tabs', async ({
+    userA,
+  }) => {
+    const url = await userA.document.create();
+    const folder = `Folder ${Date.now()}`;
+    await userA.sidebar.createFolder(folder);
+
+    await userA.sidebar.deleteFolder(folder);
+
     // The switch no longer lists it, though this tab created it.
     await userA.sidebar.folderSwitch.click();
     await expect(userA.page.getByRole('option', { name: /^All Docs/ }))
@@ -287,98 +398,132 @@ test.describe('folders', () => {
       userA.page.getByRole('option', { name: new RegExp(`^${folder}`) }),
     ).toHaveCount(0);
     await userA.page.keyboard.press('Escape');
-    const nextTab = new Sidebar(await userA.page.context().newPage());
-    await nextTab.page.goto(url);
+    const nextTab = await openTab(userA, url);
     await expect(nextTab.page).toHaveURL(`${url}?folder=all`);
-  });
-
-  test('a moved document leaves its folder for the one picked', async ({
-    userA,
-  }) => {
-    await userA.document.create();
-    const title = `Moved doc ${Date.now()}`;
-    await userA.document.typeLines(title);
-    const first = `First ${Date.now()}`;
-    const second = `Second ${Date.now()}`;
-    await userA.sidebar.createFolder(second);
-    await userA.sidebar.createFolder(first);
-
-    await userA.sidebar.openFolder('All Docs');
-    await userA.sidebar.moveDocument(title, first);
-    await userA.sidebar.openFolder(first);
-    await expect(userA.sidebar.document(title)).toBeVisible();
-
-    // It leaves the folder straight away, and for good.
-    await userA.sidebar.moveDocument(title, second);
-    await expect(userA.sidebar.document(title)).toHaveCount(0);
-    await userA.page.reload();
-    await expect(userA.sidebar.folderSwitch)
-      .toHaveText(new RegExp(`^${first}`));
-    await expect(userA.sidebar.document(title)).toHaveCount(0);
-    await userA.sidebar.openFolder(second);
-    await expect(userA.sidebar.document(title)).toBeVisible();
-
-    // Taken out of its folder, it is only under All Docs.
-    await userA.sidebar.removeFromFolder(title);
-    await expect(userA.sidebar.document(title)).toHaveCount(0);
-    await userA.sidebar.openFolder('All Docs');
-    await expect(userA.sidebar.document(title)).toBeVisible();
   });
 });
 
 test.describe('pinning', () => {
-  test('a pin moves the document to the top for its user only', async ({
+  test('a pinned document moves to the top and stays there', async ({
     userA,
-    userB,
   }) => {
-    await userA.document.create();
-    const shared = `Pinned doc ${Date.now()}`;
-    await userA.document.typeLines(shared);
-    const shareUrl = await userA.sharePanel.share();
-    // The title is stored behind the live server's debounce, and the next
-    // document is a fresh page load that lists what is stored.
-    await expect(async () => {
-      await userA.page.reload();
-      await expect(userA.sidebar.document(shared))
-        .toBeVisible({ timeout: 3000 });
-    }).toPass();
-    await userA.document.create();
-    const newer = `Newer doc ${Date.now()}`;
-    await userA.document.typeLines(newer);
-    await expect(userA.sidebar.firstDocument).toContainText(newer);
+    const { older } = await createTwoDocuments(userA);
 
-    await userA.sidebar.setPinned(shared, true);
+    await userA.sidebar.setPinned(older, true);
 
-    await expect(userA.sidebar.pinnedDocument(shared)).toBeVisible();
-    await expect(userA.sidebar.firstDocument).toContainText(shared);
-
-    // The pin is stored, and only for the user who set it.
+    await expect(userA.sidebar.pinnedDocument(older)).toBeVisible();
+    await expect(userA.sidebar.firstDocument).toContainText(older);
     await userA.page.reload();
-    await expect(userA.sidebar.pinnedDocument(shared)).toBeVisible();
-    await expect(userA.sidebar.firstDocument).toContainText(shared);
+    await expect(userA.sidebar.pinnedDocument(older)).toBeVisible();
+    await expect(userA.sidebar.firstDocument).toContainText(older);
+  });
 
-    await userB.document.open(shareUrl);
-    await expect(userB.sidebar.document(shared)).toBeVisible();
-    await expect(userB.sidebar.pinnedDocument(shared)).toHaveCount(0);
+  test('an unpinned document goes back below the one edited after it', async ({
+    userA,
+  }) => {
+    const { older, newer } = await createTwoDocuments(userA);
+    await userA.sidebar.setPinned(older, true);
 
-    // Pinned in Shared with you, it is pinned in All Docs as well.
-    await userB.sidebar.openFolder('Shared with you');
-    await userB.sidebar.setPinned(shared, true);
-    await expect(userB.sidebar.pinnedDocument(shared)).toBeVisible();
-    await userB.sidebar.openFolder('All Docs');
-    await expect(userB.sidebar.pinnedDocument(shared)).toBeVisible();
+    await userA.sidebar.setPinned(older, false);
 
-    // Unpinning it again leaves the other user's pin alone.
-    await userB.sidebar.setPinned(shared, false);
-    await expect(userB.sidebar.pinnedDocument(shared)).toHaveCount(0);
-    await userA.page.reload();
-    await expect(userA.sidebar.pinnedDocument(shared)).toBeVisible();
-
-    // Unpinned, it goes back below the document edited after it.
-    await userA.sidebar.setPinned(shared, false);
-    await expect(userA.sidebar.pinnedDocument(shared)).toHaveCount(0);
+    await expect(userA.sidebar.pinnedDocument(older)).toHaveCount(0);
     await expect(userA.sidebar.firstDocument).toContainText(newer);
     await userA.page.reload();
     await expect(userA.sidebar.firstDocument).toContainText(newer);
   });
+
+  test('a pin is only for the user who set it', async ({ userA, userB }) => {
+    const { title, shareUrl } = await createSharedDocument(userA);
+    await userA.sidebar.setPinned(title, true);
+
+    await userB.document.open(shareUrl);
+    await expect(userB.sidebar.document(title)).toBeVisible();
+    await expect(userB.sidebar.pinnedDocument(title)).toHaveCount(0);
+
+    // Pinning and unpinning it leaves the other user's pin alone.
+    await userB.sidebar.setPinned(title, true);
+    await userB.sidebar.setPinned(title, false);
+    await userA.page.reload();
+    await expect(userA.sidebar.pinnedDocument(title)).toBeVisible();
+  });
+
+  test('a document pinned in Shared with you is pinned in All Docs', async ({
+    userA,
+    userB,
+  }) => {
+    const { title, shareUrl } = await createSharedDocument(userA);
+    await userB.document.open(shareUrl);
+    await userB.sidebar.openFolder('Shared with you');
+
+    await userB.sidebar.setPinned(title, true);
+
+    await expect(userB.sidebar.pinnedDocument(title)).toBeVisible();
+    await userB.sidebar.openFolder('All Docs');
+    await expect(userB.sidebar.pinnedDocument(title)).toBeVisible();
+  });
 });
+
+/** Opens the URL in another tab of the user, which comes without a folder. */
+async function openTab(user: AppUser, url: string): Promise<Sidebar> {
+  const tab = new Sidebar(await user.page.context().newPage());
+  await tab.page.goto(url);
+
+  return tab;
+}
+
+/**
+ * Creates a document and moves it into a new folder, which the sidebar
+ * then lists. Other folders list what is stored, so the title has to be
+ * stored before the document is moved.
+ */
+async function createDocumentInFolder(user: AppUser) {
+  await user.document.create();
+  const title = `Filed doc ${Date.now()}`;
+  await user.document.typeLines(title);
+  await reloadUntilListed(user, title);
+  const folder = `Folder ${Date.now()}`;
+  await user.sidebar.createFolder(folder);
+  await user.sidebar.openFolder('All Docs');
+  await user.sidebar.moveDocument(title, folder);
+  await user.sidebar.openFolder(folder);
+  await expect(user.sidebar.document(title)).toBeVisible();
+
+  return { title, folder };
+}
+
+/**
+ * The title is stored behind the live server's debounce, and the next
+ * page load lists what is stored, so this reloads until it is listed.
+ */
+async function reloadUntilListed(user: AppUser, title: string) {
+  await expect(async () => {
+    await user.page.reload();
+    await expect(user.sidebar.document(title)).toBeVisible({ timeout: 3000 });
+  }).toPass();
+}
+
+/** Creates two documents, the newer one listed on top. */
+async function createTwoDocuments(user: AppUser) {
+  await user.document.create();
+  const older = `Older doc ${Date.now()}`;
+  await user.document.typeLines(older);
+  await reloadUntilListed(user, older);
+
+  await user.document.create();
+  const newer = `Newer doc ${Date.now()}`;
+  await user.document.typeLines(newer);
+  await expect(user.sidebar.firstDocument).toContainText(newer);
+
+  return { older, newer };
+}
+
+/** Creates a document and shares its link, once its title is stored. */
+async function createSharedDocument(user: AppUser) {
+  await user.document.create();
+  const title = `Pinned doc ${Date.now()}`;
+  await user.document.typeLines(title);
+  const shareUrl = await user.sharePanel.share();
+  await reloadUntilListed(user, title);
+
+  return { title, shareUrl };
+}
