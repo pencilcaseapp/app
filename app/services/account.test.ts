@@ -340,10 +340,11 @@ describe('purgeDeletedAccounts', () => {
     expect(await getUser(other.id)).toBeDefined();
   });
 
-  it('counts the account and its documents in the daily stats', async () => {
+  it('counts the account, documents and folders in the stats', async () => {
     const user = await createTestUser();
     await createDocumentWithTitle(user.id);
     await createDeletedDocument(user.id);
+    await createTestFolder({ userId: user.id });
     await deleteUserAt(user.id, longAgo);
     const stat = await getDailyStat(getUtcDate());
 
@@ -352,6 +353,7 @@ describe('purgeDeletedAccounts', () => {
     const after = await getDailyStat(getUtcDate());
     expect(after!.accountsDeleted).toBe((stat?.accountsDeleted ?? 0) + 1);
     expect(after!.documentsDeleted).toBe((stat?.documentsDeleted ?? 0) + 2);
+    expect(after!.foldersDeleted).toBe((stat?.foldersDeleted ?? 0) + 1);
   });
 
   it('leaves an account deleted within the retention period', async () => {

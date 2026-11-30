@@ -153,13 +153,14 @@ async function purgeDeletedAccount(id: string, before: Date) {
     await deleteUserEmailLogs({ userId: user.id, email: user.email }, tx);
 
     await deleteUserSubscriptions(user.id, tx);
-    await deleteUserFolders(user.id, tx);
+    const deletedFolderCount = await deleteUserFolders(user.id, tx);
 
     await hardDeleteUser(user.id, tx);
 
     await deleteObjects(documents.storageKeys);
     await incrementDailyStat('accountsDeleted', 1, tx);
     await incrementDailyStat('documentsDeleted', documents.deletedCount, tx);
+    await incrementDailyStat('foldersDeleted', deletedFolderCount, tx);
 
     return true;
   });

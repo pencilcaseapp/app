@@ -936,7 +936,18 @@ export async function createFolder(
   user: { id: string },
   name: string,
 ): Promise<NavigationFolder> {
-  const folder = await createFolderRow({ userId: user.id, name: name.trim() });
+  const folder = await transaction(async (tx) => {
+    const row = await createFolderRow(
+      { userId: user.id, name: name.trim() },
+      tx,
+    );
+
+    if (row) {
+      await incrementDailyStat('foldersCreated', 1, tx);
+    }
+
+    return row;
+  });
 
   if (!folder) {
     throw new Error('Could not create the folder');
@@ -998,7 +1009,15 @@ export async function moveDocument(
  * documents in it are not deleted, they go back to All Docs.
  */
 export async function deleteFolder(user: { id: string }, folderId: string) {
-  return !!await deleteFolderRow({ id: folderId, userId: user.id });
+  return transaction(async (tx) => {
+    const folder = await deleteFolderRow({ id: folderId, userId: user.id }, tx);
+
+    if (folder) {
+      await incrementDailyStat('foldersDeleted', 1, tx);
+    }
+
+    return !!folder;
+  });
 }
 
 function isOwnedBy(document: DocumentAccessInfo, viewer?: DocumentViewer) {

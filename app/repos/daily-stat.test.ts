@@ -28,6 +28,8 @@ describe('incrementDailyStat', () => {
       accountsDeleted: 0,
       documentsCreated: 1,
       documentsDeleted: 0,
+      foldersCreated: 0,
+      foldersDeleted: 0,
     });
   });
 

@@ -300,4 +300,6 @@ export const dailyStats = pgTable('daily_stats', {
   accountsDeleted: integer('accounts_deleted').notNull().default(0),
   documentsCreated: integer('documents_created').notNull().default(0),
   documentsDeleted: integer('documents_deleted').notNull().default(0),
+  foldersCreated: integer('folders_created').notNull().default(0),
+  foldersDeleted: integer('folders_deleted').notNull().default(0),
 });
