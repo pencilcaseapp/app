@@ -107,12 +107,12 @@ describe('updateDocument', () => {
     const user = await createTestUser();
     const fixture = await createEmptyDocument(user.id);
 
-    const updatedDocument = await updateDocument(fixture.id, {
+    await updateDocument(fixture.id, {
       title: 'Test Document',
       content: Buffer.from('Hello, World!'),
     });
 
-    expect(updatedDocument).toStrictEqual({
+    expect(await getDocument(fixture.id)).toStrictEqual({
       id: fixture.id,
       title: 'Test Document',
       content: Buffer.from('Hello, World!'),

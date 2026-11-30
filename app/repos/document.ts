@@ -336,12 +336,9 @@ export async function updateDocument(
 ) {
   const { title, content } = input;
 
-  const [document] = await db.update(documents)
+  await db.update(documents)
     .set({ title, content, updatedAt: sql`NOW()` })
-    .where(eq(documents.id, id))
-    .returning();
-
-  return document;
+    .where(eq(documents.id, id));
 }
 
 export interface SetDocumentLinkSharedInput {

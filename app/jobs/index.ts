@@ -25,22 +25,20 @@ export async function startJobs() {
     return;
   }
 
-  for (const definition of jobDefinitions) {
-    await queue.upsertJobScheduler(
+  await Promise.all(jobDefinitions.map(definition =>
+    queue.upsertJobScheduler(
       definition.name,
       { pattern: definition.schedule },
       { name: definition.name },
-    );
-  }
+    )));
 
   // A deleted definition would otherwise keep its schedule in Redis forever.
   const schedulers = await queue.getJobSchedulers();
+  const staleSchedulers = schedulers.filter(scheduler =>
+    !jobDefinitions.some(definition => definition.name === scheduler.key));
 
-  for (const scheduler of schedulers) {
-    if (!jobDefinitions.some(definition => definition.name === scheduler.key)) {
-      await queue.removeJobScheduler(scheduler.key);
-    }
-  }
+  await Promise.all(staleSchedulers.map(scheduler =>
+    queue.removeJobScheduler(scheduler.key)));
 
   worker = new Worker(
     JOBS_QUEUE_NAME,

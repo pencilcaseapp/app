@@ -50,18 +50,23 @@ export function useCursorNameBounds(
         `.${CURSOR_NAME_CLASS}`,
       );
 
+      // Every write before every read, and the reads before the writes
+      // that follow: taking turns would lay the page out once per tag.
       for (const name of names) {
         name.style.removeProperty('transform');
-
-        const offset = getCursorNameOffset(
-          name.getBoundingClientRect(),
-          viewportWidth,
-        );
-
-        if (offset !== 0) {
-          name.style.setProperty('transform', `translateX(${offset}px)`);
-        }
       }
+
+      const offsets = [...names].map(name => getCursorNameOffset(
+        name.getBoundingClientRect(),
+        viewportWidth,
+      ));
+
+      names.forEach((name, index) => {
+        if (offsets[index] !== 0) {
+          const offset = `translateX(${offsets[index]}px)`;
+          name.style.setProperty('transform', offset);
+        }
+      });
 
       // Our own writes are queued for the observer too, and reacting to them
       // would move the tags we have just measured all over again.

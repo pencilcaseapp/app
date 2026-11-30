@@ -164,7 +164,12 @@ export async function openDocument(
     hasJoined = true;
   }
 
-  const assetUrls = await getSignedAssetUrls(document.id);
+  // The doc route redirects whoever just joined and opens the document
+  // again, so nothing is drawn for the first of the two.
+  const assetUrls = hasJoined ? {} : await getSignedAssetUrls(document.id);
+  const preview = hasJoined
+    ? null
+    : await getDocumentPreview(document.id, assetUrls);
 
   return [null, {
     title: document.title,
@@ -174,7 +179,7 @@ export async function openDocument(
     deleted: document.deletedAt !== null,
     readOnly: isReadOnlyFor(document, viewer),
     hasJoined,
-    preview: await getDocumentPreview(document.id, assetUrls),
+    preview,
     assetUrls,
   }];
 }
@@ -406,7 +411,11 @@ export async function inviteCollaborator(
 ): Promise<InviteCollaboratorResult> {
   const { documentId, user, access } = input;
   const email = normalizeEmail(input.email);
-  const document = await getDocumentForViewer(documentId, user);
+  const [document, hasInvitesLeft, invitee] = await Promise.all([
+    getDocumentForViewer(documentId, user),
+    canInvite(user.id),
+    getUserByEmail(email),
+  ]);
 
   if (!document || document.userId !== user.id || document.deletedAt) {
     return [InviteCollaboratorError.PermissionDenied];
@@ -420,11 +429,10 @@ export async function inviteCollaborator(
     return [InviteCollaboratorError.Owner];
   }
 
-  if (!await canInvite(user.id)) {
+  if (!hasInvitesLeft) {
     return [InviteCollaboratorError.TooManyInvites];
   }
 
-  const invitee = await getUserByEmail(email);
   const invite = await insertInvite({
     documentId: document.id,
     email,
@@ -1419,13 +1427,12 @@ export async function openAsset(
   assetId: string,
   viewer?: DocumentViewer,
 ): Promise<OpenAssetResult> {
-  const asset = await getDocumentAsset(assetId);
+  const [asset, access] = await Promise.all([
+    getDocumentAsset(assetId),
+    getLiveAccess(documentId, viewer),
+  ]);
 
-  if (
-    !asset
-    || asset.documentId !== documentId
-    || !await getLiveAccess(documentId, viewer)
-  ) {
+  if (!asset || asset.documentId !== documentId || !access) {
     return [OpenAssetError.NotFound];
   }
 
