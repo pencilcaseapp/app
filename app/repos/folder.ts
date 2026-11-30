@@ -3,12 +3,15 @@ import { validate as isUuid } from 'uuid';
 import { db, type Executor } from '~/db';
 import { folders } from '~/db/schema';
 
-export async function createFolder(input: { userId: string; name: string }) {
+export async function createFolder(
+  input: { userId: string; name: string },
+  executor: Executor = db,
+) {
   if (!isUuid(input.userId)) {
     return undefined;
   }
 
-  const [folder] = await db.insert(folders).values(input).returning();
+  const [folder] = await executor.insert(folders).values(input).returning();
 
   return folder;
 }
@@ -48,12 +51,15 @@ export async function renameFolder(input: {
  * Deletes one of the user's folders, undefined when it is not theirs. Its
  * documents stay and go back to no folder (`ON DELETE SET NULL`).
  */
-export async function deleteFolder(input: { id: string; userId: string }) {
+export async function deleteFolder(
+  input: { id: string; userId: string },
+  executor: Executor = db,
+) {
   if (!isUuid(input.id) || !isUuid(input.userId)) {
     return undefined;
   }
 
-  const [folder] = await db.delete(folders)
+  const [folder] = await executor.delete(folders)
     .where(and(eq(folders.id, input.id), eq(folders.userId, input.userId)))
     .returning({ id: folders.id });
 

@@ -1313,8 +1313,17 @@ describe('createFolder', () => {
     expect(createFolderRowMock).toHaveBeenCalledWith({
       userId: userFixture.id,
       name: 'Work',
-    });
+    }, 'tx');
     expect(result).toStrictEqual({ ...folder, count: 0 });
+  });
+
+  it('counts the folder in the daily stats', async () => {
+    createFolderRowMock.mockResolvedValueOnce({ id: randomUUID() });
+
+    await createFolder(userFixture, 'Work');
+
+    expect(incrementDailyStatMock)
+      .toHaveBeenCalledWith('foldersCreated', 1, 'tx');
   });
 });
 
@@ -1408,13 +1417,16 @@ describe('deleteFolder', () => {
 
     expect(await deleteFolder(userFixture, id)).toBe(true);
     expect(deleteFolderRowMock)
-      .toHaveBeenCalledWith({ id, userId: userFixture.id });
+      .toHaveBeenCalledWith({ id, userId: userFixture.id }, 'tx');
+    expect(incrementDailyStatMock)
+      .toHaveBeenCalledWith('foldersDeleted', 1, 'tx');
   });
 
   it('returns false for a folder that is not the user\'s', async () => {
     deleteFolderRowMock.mockResolvedValueOnce(undefined);
 
     expect(await deleteFolder(userFixture, randomUUID())).toBe(false);
+    expect(incrementDailyStatMock).not.toHaveBeenCalled();
   });
 });
 
