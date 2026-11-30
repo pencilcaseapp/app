@@ -1,7 +1,14 @@
 import { useEffect, useRef, useState, type FC } from 'react';
-import { href, useFetcher, useNavigate, useParams } from 'react-router';
+import {
+  href,
+  useFetcher,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router';
 import { AuthenticityTokenInput } from 'remix-utils/csrf/react';
 import { DELETED_DOCUMENT_RETENTION_DAYS } from '~/constants/document';
+import { SearchParamNavigation } from '~/constants/search-params';
 import { useLeavingDocument } from '~/contexts/leaving-document';
 import type { action as deleteAction } from '~/routes/doc-delete';
 import { Button } from '~/ui/button/button';
@@ -102,6 +109,8 @@ const DeleteDocumentDialogContent: FC<
   const fetcher = useFetcher<typeof deleteAction>();
   const navigate = useNavigate();
   const params = useParams();
+  const [searchParams] = useSearchParams();
+  const folder = searchParams.get(SearchParamNavigation.Folder);
   const handledRef = useRef(fetcher.data);
   const [isClosing, setIsClosing] = useState(false);
   const { setLeavingDocument } = useLeavingDocument();
@@ -130,8 +139,14 @@ const DeleteDocumentDialogContent: FC<
       return;
     }
 
-    // The start page opens the most recently edited document instead.
-    void Promise.resolve(navigate(href('/'), { replace: true })).then(close);
+    // The start page opens the most recently edited document instead,
+    // from the folder this tab shows.
+    const startPageSearch = new URLSearchParams();
+    if (folder) {
+      startPageSearch.set(SearchParamNavigation.Folder, folder);
+    }
+    const startPage = { pathname: href('/'), search: `${startPageSearch}` };
+    void Promise.resolve(navigate(startPage, { replace: true })).then(close);
   }, [
     fetcher.state,
     fetcher.data,
@@ -139,6 +154,7 @@ const DeleteDocumentDialogContent: FC<
     onDeleted,
     navigate,
     params.id,
+    folder,
     setLeavingDocument,
   ]);
 
