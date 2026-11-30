@@ -1,8 +1,10 @@
 import { href, redirect, type MiddlewareFunction } from 'react-router';
 import type { Route } from './+types/startpage';
 import { userSessionContext } from '~/contexts/user-session';
-import { getDocumentList } from '~/services/document';
+import { getRecentDocument } from '~/services/document';
 import { authMiddleware } from '~/middleware/auth';
+import { getFolderSearchParam } from '~/utils/document-folder';
+import { readUserPrefs } from '~/utils/user-prefs-cookie';
 
 export const middleware: MiddlewareFunction[] = [
   authMiddleware,
@@ -12,11 +14,13 @@ export const middleware: MiddlewareFunction[] = [
 // on the document it opens.
 export async function loader({ request, context }: Route.LoaderArgs) {
   const user = context.get(userSessionContext);
-  const documentList = await getDocumentList(user.id);
+  const prefs = await readUserPrefs(request);
+  const folder = getFolderSearchParam(request.url) ?? prefs.folder;
+  const document = await getRecentDocument(user.id, folder);
   const { search } = new URL(request.url);
 
-  if (documentList.length > 0) {
-    return redirect(href('/doc/:id', { id: documentList[0].id }) + search);
+  if (document) {
+    return redirect(href('/doc/:id', { id: document.id }) + search);
   }
 
   return redirect(href('/new'));

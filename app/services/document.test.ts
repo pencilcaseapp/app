@@ -20,6 +20,7 @@ import {
   deleteFolder,
   getSharedDocumentList,
   getLatestDocumentId,
+  getRecentDocument,
   CreateDocumentError,
   deleteDocument,
   DeleteDocumentError,
@@ -1300,6 +1301,64 @@ describe('getDocumentNavigation', () => {
 
     expect(navigation.folder).toBe('all');
     expect(navigation.documents.map(({ id }) => id)).toStrictEqual(['own']);
+  });
+});
+
+describe('getRecentDocument', () => {
+  it('opens the latest document of a folder of the user\'s own', async () => {
+    const folder = randomUUID();
+    getDocumentListMock.mockResolvedValueOnce([
+      { id: 'filed', userId: userFixture.id },
+    ]);
+
+    const document = await getRecentDocument(userFixture.id, folder);
+
+    expect(document?.id).toBe('filed');
+    expect(getDocumentListMock).toHaveBeenCalledOnce();
+    expect(getDocumentListMock).toHaveBeenCalledWith(userFixture.id, folder);
+  });
+
+  it('opens the latest shared document in the shared folder', async () => {
+    getSharedDocumentListMock.mockResolvedValueOnce([
+      { id: 'shared', userId: otherUserId },
+    ]);
+    getDeletedUserIdsMock.mockResolvedValueOnce([]);
+
+    const document = await getRecentDocument(userFixture.id, 'shared');
+
+    expect(document?.id).toBe('shared');
+    expect(getDocumentListMock).not.toHaveBeenCalled();
+  });
+
+  it('falls back to all documents for an empty folder', async () => {
+    getDocumentListMock
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ id: 'latest', userId: userFixture.id }]);
+    getDeletedUserIdsMock.mockResolvedValueOnce([]);
+
+    const document = await getRecentDocument(userFixture.id, randomUUID());
+
+    expect(document?.id).toBe('latest');
+    expect(getDocumentListMock).toHaveBeenLastCalledWith(userFixture.id);
+  });
+
+  it('never opens a deleted document', async () => {
+    getDocumentListMock.mockResolvedValueOnce([
+      { id: 'latest', userId: userFixture.id },
+    ]);
+    getDeletedUserIdsMock.mockResolvedValueOnce([]);
+
+    const document = await getRecentDocument(userFixture.id, 'deleted');
+
+    expect(document?.id).toBe('latest');
+    expect(getDeletedDocumentListMock).not.toHaveBeenCalled();
+  });
+
+  it('returns nothing for a user without documents', async () => {
+    getDocumentListMock.mockResolvedValueOnce([]);
+    getDeletedUserIdsMock.mockResolvedValueOnce([]);
+
+    expect(await getRecentDocument(userFixture.id, 'all')).toBeUndefined();
   });
 });
 
