@@ -67,10 +67,3 @@ export const useEmitToast = () => {
     [add],
   );
 };
-
-/** Closes a toast by the id `useEmitToast` gave it. */
-export const useCloseToast = () => {
-  const { close } = Toast.useToastManager();
-
-  return close;
-};

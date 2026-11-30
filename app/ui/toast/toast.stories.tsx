@@ -1,6 +1,6 @@
 import { Toast as BaseToast } from '@base-ui/react/toast';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useCloseToast, useEmitToast } from '~/hooks/use-toast';
+import { useEmitToast } from '~/hooks/use-toast';
 import { Button } from '../button/button';
 import { Toast, type ToastVariant } from './toast';
 import { ToastAction } from './toast-action';
@@ -80,17 +80,12 @@ export const ToastEmitted: Story = {
 
 const ActionToastTrigger = () => {
   const emitToast = useEmitToast();
-  const closeToast = useCloseToast();
 
-  const emit = () => {
-    const toastId = emitToast({
-      type: 'success',
-      title: 'Moved to “Work”',
-      actionArea: (
-        <ToastAction onClick={() => closeToast(toastId)}>Undo</ToastAction>
-      ),
-    });
-  };
+  const emit = () => emitToast({
+    type: 'success',
+    title: 'Moved to “Work”',
+    actionArea: <ToastAction>Undo</ToastAction>,
+  });
 
   return <Button onClick={emit}>Move</Button>;
 };

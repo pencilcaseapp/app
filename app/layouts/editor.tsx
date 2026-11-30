@@ -72,7 +72,7 @@ import {
   isDocumentFolder,
   shortenFolderName,
 } from '~/utils/document-folder';
-import { useCloseToast, useEmitToast } from '~/hooks/use-toast';
+import { useEmitToast } from '~/hooks/use-toast';
 import {
   keepFolderMiddleware,
   openFolderMiddleware,
@@ -275,7 +275,6 @@ function EditorSidebar({
   const submit = useSubmit();
   const fetchers = useFetchers();
   const emitToast = useEmitToast();
-  const closeToast = useCloseToast();
   const csrfToken = useAuthenticityToken();
   const listRef = useRef<HTMLUListElement>(null);
   // The row a pin or unpin moved, whose new menu trigger takes the focus
@@ -549,18 +548,13 @@ function EditorSidebar({
 
     postMove(item, folderId);
 
-    const toastId = emitToast({
+    emitToast({
       type: 'success',
       title: folderId
         ? folderCopies.moved(folderName(folderId))
         : folderCopies.removed(folderName(fromFolderId)),
       actionArea: (
-        <ToastAction
-          onClick={() => {
-            postMove(item, fromFolderId);
-            closeToast(toastId);
-          }}
-        >
+        <ToastAction onClick={() => postMove(item, fromFolderId)}>
           {folderCopies.undo}
         </ToastAction>
       ),

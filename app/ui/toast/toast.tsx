@@ -1,5 +1,6 @@
 import { Toast as BaseToast } from '@base-ui/react/toast';
 import classNames from 'classnames';
+import { createContext } from 'react';
 import type { FC, ReactNode } from 'react';
 import { Icon } from '../icon/icon';
 import type { IconName } from '../icon/icons';
@@ -36,6 +37,9 @@ const textColorMapping: {
 
 const toVariant = (type: string | undefined): ToastVariant =>
   type && type in iconMapping ? type as ToastVariant : 'info';
+
+/** The id of the toast around an action area, for `ToastAction`. */
+export const ToastIdContext = createContext<string | undefined>(undefined);
 
 /** The text colour of a toast of the given `type`. */
 export const toastTextColor = (type: string | undefined) =>
@@ -105,7 +109,7 @@ export const Toast: FC<ToastProps> = ({ className, toast }) => {
               // wrapping.
               <div className="flex min-w-0 grow items-center justify-center gap-3">
                 {title}
-                {actionArea}
+                <ToastIdContext value={toast.id}>{actionArea}</ToastIdContext>
               </div>
             )
           : title}
