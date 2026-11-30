@@ -6,9 +6,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - **Simplicity over complexity.** We are a small team and everyone has to
   maintain and understand this code. Favour the readable, obvious solution
-  over the clever one: no nested ternaries or an `await` wrapped in
-  parentheses to reach into its result; use an `if` and a named variable
-  instead, even when it takes a few more lines.
+  over the clever one. A simple ternary is fine, in JSX too. Once the
+  conditions pile up (a ternary nested in another, a condition with
+  several parts), an `if` with a named variable is easier to follow, even
+  when it takes a few more lines. The same goes for an `await` wrapped in
+  parentheses to reach into its result.
 - **Thin loaders and actions.** Loaders and actions control the route and
   nothing more. Push business logic into `app/services/`, data access into
   `app/repos/` and third-party APIs into `app/clients/` (see **Layering**

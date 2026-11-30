@@ -144,7 +144,8 @@ describe('getSubscriptions', () => {
     const canceled = await createTestSubscription(user.id, {
       status: 'canceled',
     });
-    await createTestSubscription((await createTestUser()).id);
+    const otherUser = await createTestUser();
+    await createTestSubscription(otherUser.id);
 
     const all = await getSubscriptions(user.id);
     const renewing = await getSubscriptions(user.id, {

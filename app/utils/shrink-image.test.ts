@@ -49,7 +49,8 @@ describe('shrinkImage', () => {
         type: type === 'image/webp' ? 'image/png' : type,
       }));
 
-    expect((await shrinkImage(photo())).type).toBe('image/jpeg');
+    const shrunk = await shrinkImage(photo());
+    expect(shrunk.type).toBe('image/jpeg');
   });
 
   it('keeps a PNG, which the server scales better', async () => {

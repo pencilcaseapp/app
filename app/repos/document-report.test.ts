@@ -102,8 +102,9 @@ describe('deleteDocumentReportsCreatedBefore', () => {
       = await deleteDocumentReportsCreatedBefore(new Date('2021-01-01'));
 
     expect(deletedCount).toBeGreaterThanOrEqual(1);
-    const ids = (await db.select({ id: documentReports.id })
-      .from(documentReports)).map(row => row.id);
+    const rows = await db.select({ id: documentReports.id })
+      .from(documentReports);
+    const ids = rows.map(row => row.id);
     expect(ids).not.toContain(old.id);
     expect(ids).toContain(recent.id);
   });

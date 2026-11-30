@@ -17,7 +17,8 @@ describe('processImage', () => {
     const image = await processImage(input);
 
     expect(image).toMatchObject({ width: 400, height: 300 });
-    expect((await sharp(image!.data).metadata()).format).toBe('webp');
+    const metadata = await sharp(image!.data).metadata();
+    expect(metadata.format).toBe('webp');
   });
 
   it('scales a wide image down to 1600 pixels', async () => {

@@ -122,7 +122,8 @@ describe('deleteAccount', () => {
     const [error] = await deleteAccount(user);
 
     expect(error).toBe(DeleteAccountError.CancelSubscriptionFailed);
-    expect((await getUser(user.id))?.deletedAt).toBeNull();
+    const storedUser = await getUser(user.id);
+    expect(storedUser?.deletedAt).toBeNull();
     const [stored] = await db.select().from(sessions)
       .where(eq(sessions.id, session.id));
     expect(stored.expiresAt.getTime()).toBeGreaterThan(Date.now());
@@ -164,7 +165,8 @@ describe('deleteAccount', () => {
     const [error] = await deleteAccount({ ...user, deletedAt });
 
     expect(error).toBeNull();
-    expect((await getUser(user.id))?.deletedAt).toStrictEqual(deletedAt);
+    const stored = await getUser(user.id);
+    expect(stored?.deletedAt).toStrictEqual(deletedAt);
     expect(enqueueJobMock).toHaveBeenCalledTimes(1);
   });
 });

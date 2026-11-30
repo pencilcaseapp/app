@@ -107,8 +107,8 @@ describe('insertQueuedEmailLog', () => {
     await markEmailLogSent({ id: claimed!.id, providerMessageId: 'msg_1' });
 
     expect(await insertQueuedEmailLog(input)).toBeUndefined();
-    expect((await getEmailLog(claimed!.id))?.status)
-      .toBe(EmailLogStatus.Sent);
+    const log = await getEmailLog(claimed!.id);
+    expect(log?.status).toBe(EmailLogStatus.Sent);
   });
 });
 
@@ -116,7 +116,8 @@ describe('getEmailLog', () => {
   it('reads a log back', async () => {
     const claimed = await claimEmailLog(logInput());
 
-    expect((await getEmailLog(claimed!.id))?.id).toBe(claimed!.id);
+    const log = await getEmailLog(claimed!.id);
+    expect(log?.id).toBe(claimed!.id);
   });
 
   it('returns undefined for an id that is not a UUID', async () => {

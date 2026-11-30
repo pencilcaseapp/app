@@ -31,7 +31,8 @@ describe('Tooltip', () => {
     );
 
     await user.hover(screen.getByRole('button'));
-    expect((await screen.findAllByText('Helpful tip')).length).toBeGreaterThan(0);
+    const tips = await screen.findAllByText('Helpful tip');
+    expect(tips.length).toBeGreaterThan(0);
   });
 
   test('sets aria-describedby on trigger when tooltip is open', async () => {
@@ -56,6 +57,7 @@ describe('Tooltip', () => {
     );
 
     await user.hover(screen.getByRole('button'));
-    expect((await screen.findAllByTestId('custom')).length).toBeGreaterThan(0);
+    const tips = await screen.findAllByTestId('custom');
+    expect(tips.length).toBeGreaterThan(0);
   });
 });
