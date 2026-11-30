@@ -60,6 +60,8 @@ import {
   type DocumentShareState,
 } from '~/constants/document';
 import { CreateFolderDialog } from '~/components/create-folder-dialog/create-folder-dialog';
+import { FolderMenu } from '~/components/folder-menu/folder-menu';
+import { RENAME_FOLDER_FETCHER_PREFIX } from '~/components/rename-folder-dialog/rename-folder-dialog';
 import { FolderSwitch, type FolderSwitchItem } from '~/ui/folder-switch/folder-switch';
 import { useIsMobile } from '~/hooks/use-is-mobile';
 import { isNativeAppRequest } from '~/utils/native-app';
@@ -339,16 +341,38 @@ function EditorSidebar({
   const checkoutUrl = documentMatch?.params.id
     ? href('/doc/:id/checkout', { id: documentMatch.params.id })
     : href('/upgrade');
-  // A folder just created is listed before the loader lists it, so the
-  // switch can show it while the navigation still loads.
-  const listedFolders = createdFolder
-    && !folders.some(({ id }) => id === createdFolder.id)
-    ? [...folders, createdFolder].sort(
-        (a, b) => a.name.localeCompare(b.name, undefined, {
+  // A folder just created is listed before the loader lists it, and a
+  // folder being renamed carries its new name, so the switch shows both
+  // while the navigation still loads.
+  const isCreatedFolderListed = !createdFolder
+    || folders.some(({ id }) => id === createdFolder.id);
+  const newFolderNames = new Map<string, string>();
+  fetchers.forEach((fetcher) => {
+    const name = fetcher.formData?.get('name');
+
+    if (
+      fetcher.key.startsWith(RENAME_FOLDER_FETCHER_PREFIX)
+      && typeof name === 'string'
+    ) {
+      newFolderNames.set(
+        fetcher.key.slice(RENAME_FOLDER_FETCHER_PREFIX.length),
+        name.trim(),
+      );
+    }
+  });
+  const listedFolders = isCreatedFolderListed && newFolderNames.size === 0
+    ? folders
+    : [...folders, ...(isCreatedFolderListed ? [] : [createdFolder])]
+        .map(folder => ({
+          ...folder,
+          name: newFolderNames.get(folder.id) ?? folder.name,
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, {
           sensitivity: 'base',
-        }),
-      )
-    : folders;
+        }));
+  const openFolder = listedFolders.find(
+    ({ id }) => id === (pendingFolder ?? folder),
+  );
   const folderLabel = isDocumentFolder(folder)
     ? FOLDER_LABELS[folder]
     : listedFolders.find(({ id }) => id === folder)?.name;
@@ -479,6 +503,7 @@ function EditorSidebar({
                 value={pendingFolder ?? folder}
                 onValueChange={folder => void switchFolder(folder)}
                 onNewFolder={() => setIsCreateFolderOpen(true)}
+                actionArea={openFolder && <FolderMenu folder={openFolder} />}
               >
                 <CreateFolderDialog
                   open={isCreateFolderOpen}

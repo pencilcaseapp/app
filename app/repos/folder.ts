@@ -1,4 +1,4 @@
-import { asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { validate as isUuid } from 'uuid';
 import { db, type Executor } from '~/db';
 import { folders } from '~/db/schema';
@@ -9,6 +9,24 @@ export async function createFolder(input: { userId: string; name: string }) {
   }
 
   const [folder] = await db.insert(folders).values(input).returning();
+
+  return folder;
+}
+
+/** Renames one of the user's folders, undefined when it is not theirs. */
+export async function renameFolder(input: {
+  id: string;
+  userId: string;
+  name: string;
+}) {
+  if (!isUuid(input.id) || !isUuid(input.userId)) {
+    return undefined;
+  }
+
+  const [folder] = await db.update(folders)
+    .set({ name: input.name, updatedAt: new Date() })
+    .where(and(eq(folders.id, input.id), eq(folders.userId, input.userId)))
+    .returning();
 
   return folder;
 }

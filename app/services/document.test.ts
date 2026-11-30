@@ -16,6 +16,7 @@ import {
   getDocumentList,
   getDocumentNavigation,
   createFolder,
+  renameFolder,
   getSharedDocumentList,
   getLatestDocumentId,
   CreateDocumentError,
@@ -187,9 +188,11 @@ vi.mock('~/repos/document-report', () => ({
 const countEmailLogsByUserMock = vi.fn();
 const getUserFoldersMock = vi.fn().mockResolvedValue([]);
 const createFolderRowMock = vi.fn();
+const renameFolderRowMock = vi.fn();
 vi.mock('~/repos/folder', () => ({
   getUserFolders: (...args: unknown[]) => getUserFoldersMock(...args),
   createFolder: (...args: unknown[]) => createFolderRowMock(...args),
+  renameFolder: (...args: unknown[]) => renameFolderRowMock(...args),
 }));
 
 vi.mock('~/repos/email-log', () => ({
@@ -1253,6 +1256,29 @@ describe('createFolder', () => {
       name: 'Work',
     });
     expect(result).toStrictEqual(folder);
+  });
+});
+
+describe('renameFolder', () => {
+  it('renames the user\'s folder to the trimmed name', async () => {
+    const folder = { id: randomUUID(), name: 'Clients' };
+    renameFolderRowMock.mockResolvedValueOnce({ ...folder, extra: true });
+
+    const result = await renameFolder(userFixture, folder.id, ' Clients  ');
+
+    expect(renameFolderRowMock).toHaveBeenCalledWith({
+      id: folder.id,
+      userId: userFixture.id,
+      name: 'Clients',
+    });
+    expect(result).toStrictEqual(folder);
+  });
+
+  it('returns nothing for a folder that is not the user\'s', async () => {
+    renameFolderRowMock.mockResolvedValueOnce(undefined);
+
+    expect(await renameFolder(userFixture, randomUUID(), 'Clients'))
+      .toBeUndefined();
   });
 });
 
