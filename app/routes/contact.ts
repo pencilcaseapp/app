@@ -7,6 +7,8 @@ import type { Route } from './+types/contact';
 const email = z.string().trim().pipe(z.email().max(254));
 const name = z.string().trim().min(1).max(200).regex(/^[^\r\n]*$/);
 
+const MIN_FILL_TIME_MS = 3000;
+
 /**
  * The website's three forms, told apart by `form`: a message to us, a
  * cancellation (§ 312k BGB) and a withdrawal (§ 356a BGB). Both laws
@@ -34,6 +36,16 @@ export const contactFormSchema = z.discriminatedUnion('form', [
 ]);
 
 /**
+ * Spam bots fill every field, the hidden `website` too, and post at once
+ * or without running the website's script, which adds `elapsed`.
+ */
+function isSpam(formData: FormData) {
+  const elapsed = Number(formData.get('elapsed'));
+
+  return Boolean(formData.get('website')) || !(elapsed >= MIN_FILL_TIME_MS);
+}
+
+/**
  * The website's forms, posted straight from the visitor's browser so the
  * app's Bunny Shield rate limits them per visitor. No session and no
  * CSRF token are involved: the website only needs to read the answer,
@@ -55,6 +67,13 @@ export async function action({ request }: Route.ActionArgs) {
   }
 
   const { data } = form;
+
+  // A bot gets the answer of a sent message, so it learns nothing. A
+  // cancellation or withdrawal the law asks us to confirm is never
+  // dropped quietly, so only the message form is checked.
+  if (data.form === 'message' && isSpam(formData)) {
+    return Response.json({ sent: true }, { headers });
+  }
 
   if (data.form === 'message') {
     await sendContactMessage({ email: data.email, message: data.message });

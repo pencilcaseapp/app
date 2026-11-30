@@ -38,6 +38,8 @@ test('mails the message and lets the website read the answer', async () => {
   const response = await callAction({
     email: ' sam@example.com ',
     message: ' Hello \n',
+    website: '',
+    elapsed: '3000',
   });
 
   expect(response.status).toBe(200);
@@ -48,6 +50,23 @@ test('mails the message and lets the website read the answer', async () => {
     email: 'sam@example.com',
     message: 'Hello',
   });
+});
+
+test.each<Record<string, string>>([
+  { website: 'https://spam.example', elapsed: '20000' },
+  { website: '', elapsed: '2999' },
+  { website: '' },
+  { website: '', elapsed: 'soon' },
+])('pretends to send spam ($website, $elapsed)', async (fields) => {
+  const response = await callAction({
+    email: 'bot@example.com',
+    message: 'Cheap watches',
+    ...fields,
+  });
+
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ sent: true });
+  expect(sendContactMessage).not.toHaveBeenCalled();
 });
 
 test.each([
@@ -106,11 +125,13 @@ test('drops the reason of an ordinary cancellation', async () => {
   });
 });
 
-test('confirms a withdrawal', async () => {
+test('confirms a withdrawal however fast it was sent', async () => {
   const response = await callAction({
     form: 'withdrawal',
     name: 'Sam Doe',
     email: 'sam@example.com',
+    website: 'https://example.com',
+    elapsed: '100',
   });
 
   expect(await response.json()).toEqual({ sent: true });
