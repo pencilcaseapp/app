@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { userSessionContext } from '~/contexts/user-session';
 import { authMiddleware } from '~/middleware/auth';
 import { pinDocument, unpinDocument } from '~/services/document';
-import { validateForm } from '~/utils/form';
+import { validateResourceForm } from '~/utils/form';
 import type { Route } from './+types/doc-pin';
 
 export const middleware: MiddlewareFunction[] = [
@@ -21,13 +21,9 @@ const formSchema = z.object({
  */
 export async function action({ request, params, context }: Route.ActionArgs) {
   const user = context.get(userSessionContext);
-  const form = await validateForm(request, formSchema);
+  const form = await validateResourceForm(request, formSchema);
 
-  if (!form.ok) {
-    throw data('Bad Request', { status: 400 });
-  }
-
-  if (!form.data.pinned) {
+  if (!form.pinned) {
     await unpinDocument(params.id, user.id);
 
     return { ok: true as const, pinned: false };

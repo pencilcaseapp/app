@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useMedia } from 'react-use';
+import { useIsTouchDevice } from '~/hooks/use-is-touch-device';
 
 const opensKeyboard = (element: Element | null): element is HTMLElement =>
   element instanceof HTMLElement
@@ -15,7 +15,7 @@ const opensKeyboard = (element: Element | null): element is HTMLElement =>
  * where it was and nothing goes wrong.
  */
 export const useBlurInBackground = () => {
-  const isTouchDevice = useMedia('(pointer: coarse) and (hover: none)', false);
+  const isTouchDevice = useIsTouchDevice();
 
   useEffect(() => {
     if (!isTouchDevice) {

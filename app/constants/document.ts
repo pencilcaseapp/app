@@ -1,3 +1,5 @@
+import { DAY_MS } from '~/constants/time';
+
 /** How long a deleted document can be restored before it is purged. */
 export const DELETED_DOCUMENT_RETENTION_DAYS = 30;
 
@@ -61,7 +63,7 @@ export const DEFAULT_DOCUMENT_LINK_ACCESS: DocumentLinkAccess = 'view';
  */
 export const DOCUMENT_INVITE_LIMIT = 50;
 
-export const DOCUMENT_INVITE_WINDOW_MS = 24 * 60 * 60 * 1000;
+export const DOCUMENT_INVITE_WINDOW_MS = DAY_MS;
 
 export const documentInviteCopies = {
   alreadyInvited: 'This address is invited already',
@@ -111,7 +113,7 @@ export const MAX_DOCUMENT_REPORT_DETAILS_LENGTH = 2000;
  */
 export const DOCUMENT_REPORT_LIMIT = 10;
 
-export const DOCUMENT_REPORT_WINDOW_MS = 24 * 60 * 60 * 1000;
+export const DOCUMENT_REPORT_WINDOW_MS = DAY_MS;
 
 /** How long a report is kept before the nightly job deletes it. */
 export const DOCUMENT_REPORT_RETENTION_DAYS = 365;

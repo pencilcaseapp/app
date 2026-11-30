@@ -13,6 +13,7 @@ import {
   markEmailLogSent,
   markEmailLogSkipped,
 } from '~/repos/email-log';
+import { normalizeEmail } from '~/utils/email';
 
 export type EmailData = {
   name?: string;
@@ -136,7 +137,7 @@ const testEmailTlds = ['.test', '.invalid', '.example', '.localhost'];
  * token is configured.
  */
 export function isTestEmailAddress(email: string) {
-  const address = email.trim().toLowerCase();
+  const address = normalizeEmail(email);
   const atIndex = address.lastIndexOf('@');
 
   if (atIndex === -1) {

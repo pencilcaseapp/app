@@ -1,8 +1,9 @@
 import type { JobDefinition } from '../job';
 import { DELETED_DOCUMENT_RETENTION_DAYS } from '~/constants/document';
 import { purgeDeletedDocuments as purge } from '~/services/document';
+import { DAY_MS } from '~/constants/time';
 
-const RETENTION = DELETED_DOCUMENT_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+const RETENTION = DELETED_DOCUMENT_RETENTION_DAYS * DAY_MS;
 
 /**
  * Makes good on what the delete dialog promises: a document stays in

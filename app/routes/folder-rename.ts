@@ -3,7 +3,7 @@ import { folderFormSchema } from '~/components/create-folder-dialog/create-folde
 import { userSessionContext } from '~/contexts/user-session';
 import { authMiddleware } from '~/middleware/auth';
 import { renameFolder } from '~/services/document';
-import { validateForm } from '~/utils/form';
+import { validateResourceForm } from '~/utils/form';
 import type { Route } from './+types/folder-rename';
 
 export const middleware: MiddlewareFunction[] = [
@@ -17,13 +17,9 @@ export const middleware: MiddlewareFunction[] = [
  */
 export async function action({ request, params, context }: Route.ActionArgs) {
   const user = context.get(userSessionContext);
-  const form = await validateForm(request, folderFormSchema);
+  const form = await validateResourceForm(request, folderFormSchema);
 
-  if (!form.ok) {
-    throw data('Bad Request', { status: 400 });
-  }
-
-  const folder = await renameFolder(user, params.id, form.data.name);
+  const folder = await renameFolder(user, params.id, form.name);
 
   if (!folder) {
     throw data('Not Found', { status: 404 });

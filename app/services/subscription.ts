@@ -418,6 +418,9 @@ async function syncCreemSubscription(creemSubscription: CreemSubscription) {
   const creemCustomerId
     = typeof customer === 'string' ? customer : customer.id;
 
+  // Creem sends the product as an id when it leaves the details out.
+  const productDetails = typeof product === 'string' ? undefined : product;
+
   const creemCustomerIdToLink
     = await customerIdLinkableTo(user, creemCustomerId);
 
@@ -436,16 +439,9 @@ async function syncCreemSubscription(creemSubscription: CreemSubscription) {
       canceledAt: creemSubscription.canceled_at
         ? new Date(creemSubscription.canceled_at)
         : null,
-      priceAmount:
-        typeof product === 'string' ? undefined : product.price ?? undefined,
-      priceCurrency:
-        typeof product === 'string'
-          ? undefined
-          : product.currency ?? undefined,
-      billingPeriod:
-        typeof product === 'string'
-          ? undefined
-          : product.billing_period ?? undefined,
+      priceAmount: productDetails?.price ?? undefined,
+      priceCurrency: productDetails?.currency ?? undefined,
+      billingPeriod: productDetails?.billing_period ?? undefined,
       creemUpdatedAt: parseDate(creemSubscription.updated_at),
     }, tx);
 

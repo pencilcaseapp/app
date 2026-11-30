@@ -4,7 +4,7 @@ import { DOCUMENT_LINK_ACCESS } from '~/constants/document';
 import { userSessionContext } from '~/contexts/user-session';
 import { authMiddleware } from '~/middleware/auth';
 import { changeLinkAccess } from '~/services/document';
-import { validateForm } from '~/utils/form';
+import { validateResourceForm } from '~/utils/form';
 import type { Route } from './+types/doc-link-access';
 
 export const middleware: MiddlewareFunction[] = [
@@ -21,16 +21,12 @@ const formSchema = z.object({
  */
 export async function action({ request, params, context }: Route.ActionArgs) {
   const user = context.get(userSessionContext);
-  const form = await validateForm(request, formSchema);
-
-  if (!form.ok) {
-    throw data('Bad Request', { status: 400 });
-  }
+  const form = await validateResourceForm(request, formSchema);
 
   const [error, result] = await changeLinkAccess({
     documentId: params.id,
     userId: user.id,
-    linkAccess: form.data.linkAccess,
+    linkAccess: form.linkAccess,
   });
 
   if (error !== null) {

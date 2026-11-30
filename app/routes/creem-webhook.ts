@@ -4,6 +4,7 @@ import {
   HandleCreemWebhookError,
 } from '~/services/subscription';
 import type { Route } from './+types/creem-webhook';
+import { assertNever } from '~/utils/assert-never';
 
 export async function action({ request }: Route.ActionArgs) {
   if (request.method !== 'POST') {
@@ -29,8 +30,7 @@ export async function action({ request }: Route.ActionArgs) {
     }
 
     default: {
-      const exhaustiveCheck: never = error;
-      throw new Error(`Unhandled error: ${exhaustiveCheck}`);
+      assertNever(error);
     }
   }
 }

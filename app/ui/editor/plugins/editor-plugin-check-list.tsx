@@ -1,7 +1,7 @@
 import { CheckListPlugin } from '@lexical/react/LexicalCheckListPlugin';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { useEffect } from 'react';
-import { useMedia } from 'react-use';
+import { useIsTouchDevice } from '~/hooks/use-is-touch-device';
 
 /**
  * Lexical's check list, minus the focus it hands the list items on touch
@@ -22,7 +22,7 @@ import { useMedia } from 'react-use';
  */
 export const EditorPluginCheckList: React.FC = () => {
   const [editor] = useLexicalComposerContext();
-  const isTouchDevice = useMedia('(pointer: coarse) and (hover: none)', false);
+  const isTouchDevice = useIsTouchDevice();
 
   useEffect(() => {
     if (!isTouchDevice) {

@@ -1,5 +1,6 @@
-import { and, eq, gt, inArray, lt } from 'drizzle-orm';
+import { and, eq, gt, lt } from 'drizzle-orm';
 import { validate as isUuid } from 'uuid';
+import { deleteInBatches } from '~/db/delete-in-batches';
 import { db } from '~/db';
 import { documentReports } from '~/db/schema';
 import type { DocumentReportReason } from '~/constants/document';
@@ -44,31 +45,13 @@ export async function countDocumentReportsByUser(input: {
   );
 }
 
-const DELETE_BATCH_SIZE = 1000;
-
 /**
  * Deletes in batches, like the e-mail logs, so a backlog never turns into
  * one long-running statement.
  */
-export async function deleteDocumentReportsCreatedBefore(before: Date) {
-  let deletedCount = 0;
-
-  while (true) {
-    const batch = db
-      .select({ id: documentReports.id })
-      .from(documentReports)
-      .where(lt(documentReports.createdAt, before))
-      .limit(DELETE_BATCH_SIZE);
-
-    const deleted = await db
-      .delete(documentReports)
-      .where(inArray(documentReports.id, batch))
-      .returning({ id: documentReports.id });
-
-    deletedCount += deleted.length;
-
-    if (deleted.length < DELETE_BATCH_SIZE) {
-      return deletedCount;
-    }
-  }
+export function deleteDocumentReportsCreatedBefore(before: Date) {
+  return deleteInBatches(
+    documentReports,
+    lt(documentReports.createdAt, before),
+  );
 }

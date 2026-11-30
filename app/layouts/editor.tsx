@@ -4,7 +4,6 @@ import {
   matchPath,
   NavLink,
   Outlet,
-  useFetchers,
   useLocation,
   useSearchParams,
   useSubmit,
@@ -36,6 +35,7 @@ import {
   type NavigationFolder,
 } from '~/services/document';
 import { useSidebarContext } from '~/ui/sidebar-context/use-sidebar-context';
+import { usePendingFetcherValues } from '~/hooks/use-pending-fetcher-values';
 import { useStableOrder } from '~/hooks/use-stable-order';
 import { useLiveTitles } from '~/hooks/use-live-titles';
 import {
@@ -273,7 +273,6 @@ function EditorSidebar({
   const isMobile = useIsMobile();
   const [, setSearchParams] = useSearchParams();
   const submit = useSubmit();
-  const fetchers = useFetchers();
   const emitToast = useEmitToast();
   const csrfToken = useAuthenticityToken();
   const listRef = useRef<HTMLUListElement>(null);
@@ -290,19 +289,10 @@ function EditorSidebar({
   // action and the navigation it reloads, and leaves the folder it was
   // listed in. Taking it out of its folder posts an empty folder. A move
   // that fails ends without a new folder, which puts the row back.
+  const pendingMoves = usePendingFetcherValues(MOVE_FETCHER_PREFIX, 'folderId');
   const movedFolderIds = new Map<string, string | null>();
-  fetchers.forEach((fetcher) => {
-    const folderId = fetcher.formData?.get('folderId');
-
-    if (
-      fetcher.key.startsWith(MOVE_FETCHER_PREFIX)
-      && typeof folderId === 'string'
-    ) {
-      movedFolderIds.set(
-        fetcher.key.slice(MOVE_FETCHER_PREFIX.length),
-        folderId || null,
-      );
-    }
+  pendingMoves.forEach((folderId, id) => {
+    movedFolderIds.set(id, folderId || null);
   });
   // The rows moved out of the open folder, as they were listed, in their
   // new folder. Once the move is stored the navigation no longer lists
@@ -358,17 +348,13 @@ function EditorSidebar({
     : stableNavigation.filter(item => getFolderId(item) === folder);
   // A row moves the moment it is pinned or unpinned, ahead of the action
   // and the navigation it reloads. A pin still on its way is the newest.
+  const pendingPins = usePendingFetcherValues(PIN_FETCHER_PREFIX, 'pinned');
   const pinnedTimes = new Map(shownNavigation.map(item => [
     item.id,
     item.pinnedAt?.getTime() ?? null,
   ]));
-  fetchers.forEach((fetcher) => {
-    const pinned = fetcher.formData?.get('pinned');
-
-    if (fetcher.key.startsWith(PIN_FETCHER_PREFIX) && pinned) {
-      const id = fetcher.key.slice(PIN_FETCHER_PREFIX.length);
-      pinnedTimes.set(id, pinned === 'true' ? Number.MAX_SAFE_INTEGER : null);
-    }
+  pendingPins.forEach((pinned, id) => {
+    pinnedTimes.set(id, pinned === 'true' ? Number.MAX_SAFE_INTEGER : null);
   });
   const isPinned = (item: NavigationItemData) =>
     pinnedTimes.get(item.id) != null;
@@ -412,19 +398,11 @@ function EditorSidebar({
   if (createdFolder && isCreatedFolderListed) {
     setCreatedFolder(undefined);
   }
+  const pendingRenames
+    = usePendingFetcherValues(RENAME_FOLDER_FETCHER_PREFIX, 'name');
   const newFolderNames = new Map<string, string>();
-  fetchers.forEach((fetcher) => {
-    const name = fetcher.formData?.get('name');
-
-    if (
-      fetcher.key.startsWith(RENAME_FOLDER_FETCHER_PREFIX)
-      && typeof name === 'string'
-    ) {
-      newFolderNames.set(
-        fetcher.key.slice(RENAME_FOLDER_FETCHER_PREFIX.length),
-        name.trim(),
-      );
-    }
+  pendingRenames.forEach((name, id) => {
+    newFolderNames.set(id, name.trim());
   });
   const listedFolders = isCreatedFolderListed && newFolderNames.size === 0
     ? folders

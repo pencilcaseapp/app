@@ -1,5 +1,10 @@
-import { and, eq, gt, inArray, isNull, lt, or, sql, type InferSelectModel } from 'drizzle-orm';
+import { and, eq, gt, isNull, lt, or, sql, type InferSelectModel } from 'drizzle-orm';
 import { validate as isUuid } from 'uuid';
+import {
+  CODE_REQUEST_LIMIT,
+  CODE_REQUEST_WINDOW_MS,
+} from '~/constants/code';
+import { deleteInBatches } from '~/db/delete-in-batches';
 import { db, type Executor } from '~/db';
 import { emailChangeRequests } from '~/db/schema';
 
@@ -130,7 +135,7 @@ export async function canRequestEmailChange(
   userId: string,
   canonicalEmail: string,
 ) {
-  const fifteenMinutesAgo = Date.now() - 15 * 60 * 1000;
+  const windowStart = Date.now() - CODE_REQUEST_WINDOW_MS;
 
   const count = await db.$count(
     emailChangeRequests,
@@ -139,40 +144,22 @@ export async function canRequestEmailChange(
         eq(emailChangeRequests.userId, userId),
         eq(emailChangeRequests.canonicalEmail, canonicalEmail),
       ),
-      gt(emailChangeRequests.createdAt, new Date(fifteenMinutesAgo)),
+      gt(emailChangeRequests.createdAt, new Date(windowStart)),
     ),
   );
 
-  return count < 3;
+  return count < CODE_REQUEST_LIMIT;
 }
-
-const DELETE_BATCH_SIZE = 1000;
 
 /**
  * Deletes in batches, like the OTPs, so a backlog never turns into one
  * long-running statement.
  */
-export async function deleteEmailChangeRequestsExpiredBefore(before: Date) {
-  let deletedCount = 0;
-
-  while (true) {
-    const batch = db
-      .select({ id: emailChangeRequests.id })
-      .from(emailChangeRequests)
-      .where(lt(emailChangeRequests.expiresAt, before))
-      .limit(DELETE_BATCH_SIZE);
-
-    const deleted = await db
-      .delete(emailChangeRequests)
-      .where(inArray(emailChangeRequests.id, batch))
-      .returning({ id: emailChangeRequests.id });
-
-    deletedCount += deleted.length;
-
-    if (deleted.length < DELETE_BATCH_SIZE) {
-      return deletedCount;
-    }
-  }
+export function deleteEmailChangeRequestsExpiredBefore(before: Date) {
+  return deleteInBatches(
+    emailChangeRequests,
+    lt(emailChangeRequests.expiresAt, before),
+  );
 }
 
 /** Deletes the user's requests, for the purge of a deleted account. */

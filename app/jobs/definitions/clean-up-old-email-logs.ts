@@ -1,7 +1,8 @@
 import type { JobDefinition } from '../job';
 import { deleteEmailLogsCreatedBefore } from '~/repos/email-log';
+import { DAY_MS } from '~/constants/time';
 
-const KEEP_EMAIL_LOGS_FOR = 365 * 24 * 60 * 60 * 1000;
+const KEEP_EMAIL_LOGS_FOR = 365 * DAY_MS;
 
 export const cleanUpOldEmailLogs: JobDefinition = {
   name: 'clean-up-old-email-logs',

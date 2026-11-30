@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { optionalUserSessionContext } from '~/contexts/user-session';
 import { MAX_ASSET_UPLOAD_BYTES } from '~/constants/asset';
 import { addImage, AddImageError } from '~/services/document';
-import { validateForm } from '~/utils/form';
+import { validateResourceForm } from '~/utils/form';
 import type { Route } from './+types/doc-assets';
 
 const formSchema = z.object({
@@ -25,16 +25,12 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   }
 
   const user = context.get(optionalUserSessionContext);
-  const form = await validateForm(request, formSchema);
-
-  if (!form.ok) {
-    throw data('Bad Request', { status: 400 });
-  }
+  const form = await validateResourceForm(request, formSchema);
 
   const [error, image] = await addImage({
     documentId: params.id,
     viewer: user ?? undefined,
-    file: form.data.file,
+    file: form.file,
   });
 
   switch (error) {

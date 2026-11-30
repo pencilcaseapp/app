@@ -5,6 +5,7 @@ import { createDocument } from '~/services/document';
 import { SearchParamNavigation } from '~/constants/search-params';
 import { getFolderSearchParam } from '~/utils/document-folder';
 import type { Route } from './+types/new';
+import { withSearchParams } from '~/utils/url';
 
 export const middleware: MiddlewareFunction[] = [
   authMiddleware,
@@ -25,9 +26,13 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     return redirect(href('/upgrade'));
   }
 
-  const search = folder
-    ? `?${new URLSearchParams({ [SearchParamNavigation.Folder]: folder })}`
-    : '';
+  const documentUrl = href('/doc/:id', { id: document.id });
 
-  return redirect(href('/doc/:id', { id: document.id }) + search);
+  if (!folder) {
+    return redirect(documentUrl);
+  }
+
+  return redirect(withSearchParams(documentUrl, {
+    [SearchParamNavigation.Folder]: folder,
+  }));
 }

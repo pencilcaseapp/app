@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { userSessionContext } from '~/contexts/user-session';
 import { authMiddleware } from '~/middleware/auth';
 import { moveDocument } from '~/services/document';
-import { validateForm } from '~/utils/form';
+import { validateResourceForm } from '~/utils/form';
 import type { Route } from './+types/doc-move';
 
 export const middleware: MiddlewareFunction[] = [
@@ -23,16 +23,12 @@ const formSchema = z.object({
  */
 export async function action({ request, params, context }: Route.ActionArgs) {
   const user = context.get(userSessionContext);
-  const form = await validateForm(request, formSchema);
-
-  if (!form.ok) {
-    throw data('Bad Request', { status: 400 });
-  }
+  const form = await validateResourceForm(request, formSchema);
 
   const [error] = await moveDocument(
     params.id,
     user,
-    form.data.folderId || null,
+    form.folderId || null,
   );
 
   // Answered rather than thrown: the sidebar takes the row back on its
