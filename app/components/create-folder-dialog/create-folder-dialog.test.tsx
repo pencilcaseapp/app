@@ -23,7 +23,6 @@ function renderDialog({
       <CreateFolderDialog
         open={open}
         onOpenChange={setOpen}
-        folderNames={['Work']}
         onCreated={onCreated}
       />
     );
@@ -65,19 +64,6 @@ describe('CreateFolderDialog', () => {
     expect(action).not.toHaveBeenCalled();
   });
 
-  test('refuses a name the user already has', async () => {
-    const user = userEvent.setup();
-    const action = vi.fn();
-    renderDialog({ action });
-
-    await user.type(await screen.findByLabelText('Name'), 'work');
-    await submit(user);
-
-    expect(await screen.findByText(folderCopies.nameTaken))
-      .toBeInTheDocument();
-    expect(action).not.toHaveBeenCalled();
-  });
-
   test('creates the folder, reports it and closes', async () => {
     const user = userEvent.setup();
     const onCreated = vi.fn();
@@ -100,19 +86,5 @@ describe('CreateFolderDialog', () => {
     await vi.waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
-  });
-
-  test('stays open and says so when the server refuses the name', async () => {
-    const user = userEvent.setup();
-    renderDialog({
-      action: async () => ({ ok: false, error: folderCopies.nameTaken }),
-    });
-
-    await user.type(await screen.findByLabelText('Name'), 'Clients');
-    await submit(user);
-
-    expect(await screen.findByRole('alert'))
-      .toHaveTextContent(folderCopies.nameTaken);
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 });

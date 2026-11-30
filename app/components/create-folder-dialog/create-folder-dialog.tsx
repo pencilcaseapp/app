@@ -16,20 +16,16 @@ import { ResponsiveDialogContentInner } from '~/ui/responsive-dialog/responsive-
 import { SIDEBAR_DRAWER_MAX_HEIGHT } from '~/ui/sidebar/sidebar';
 import { Typography } from '~/ui/typography/typography';
 
-const folderNameSchema = z.string()
-  .trim()
-  .min(1, folderCopies.nameRequired)
-  .max(MAX_FOLDER_NAME_LENGTH, folderCopies.nameTooLong);
-
 export const folderFormSchema = z.object({
-  name: folderNameSchema,
+  name: z.string()
+    .trim()
+    .min(1, folderCopies.nameRequired)
+    .max(MAX_FOLDER_NAME_LENGTH, folderCopies.nameTooLong),
 });
 
 export interface CreateFolderDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The names of the user's folders, none of which a new one may take. */
-  folderNames: string[];
   /** The folder is created, right before the dialog closes. */
   onCreated: (folderId: string) => void;
 }
@@ -43,7 +39,6 @@ export interface CreateFolderDialogProps {
 export const CreateFolderDialog: FC<CreateFolderDialogProps> = ({
   open,
   onOpenChange,
-  folderNames,
   onCreated,
 }) => {
   const [closings, setClosings] = useState(0);
@@ -65,7 +60,6 @@ export const CreateFolderDialog: FC<CreateFolderDialogProps> = ({
         <CreateFolderForm
           // Starts afresh each time it opens.
           key={closings}
-          folderNames={folderNames}
           onCreated={(folderId) => {
             onCreated(folderId);
             onOpenChange(false);
@@ -77,22 +71,16 @@ export const CreateFolderDialog: FC<CreateFolderDialogProps> = ({
 };
 
 const CreateFolderForm: FC<
-  Pick<CreateFolderDialogProps, 'folderNames' | 'onCreated'>
-> = ({ folderNames, onCreated }) => {
+  Pick<CreateFolderDialogProps, 'onCreated'>
+> = ({ onCreated }) => {
   const fetcher = useFetcher<typeof createFolderAction>();
   const handledRef = useRef(fetcher.data);
-  const takenNames = new Set(folderNames.map(name => name.toLowerCase()));
   const form = useAppForm({
     defaultValues: {
       name: '',
     },
     validators: {
-      onSubmit: z.object({
-        name: folderNameSchema.refine(
-          name => !takenNames.has(name.toLowerCase()),
-          folderCopies.nameTaken,
-        ),
-      }),
+      onSubmit: folderFormSchema,
     },
   }, { fetcher });
 
@@ -104,8 +92,6 @@ const CreateFolderForm: FC<
     handledRef.current = fetcher.data;
     onCreated(fetcher.data.folder.id);
   }, [fetcher.data, onCreated]);
-
-  const error = fetcher.data && !fetcher.data.ok ? fetcher.data.error : null;
 
   return (
     <ResponsiveDialogContentInner
@@ -144,17 +130,6 @@ const CreateFolderForm: FC<
               />
             )}
           </form.AppField>
-          {error && (
-            <Typography
-              as="p"
-              variant="bodyTiny"
-              textColorLight="red-500"
-              textColorDark="red-500"
-              role="alert"
-            >
-              {error}
-            </Typography>
-          )}
         </div>
       </ControlledForm>
     </ResponsiveDialogContentInner>

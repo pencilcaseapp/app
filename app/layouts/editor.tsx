@@ -468,7 +468,6 @@ function EditorSidebar({
                 <CreateFolderDialog
                   open={isCreateFolderOpen}
                   onOpenChange={setIsCreateFolderOpen}
-                  folderNames={folders.map(({ name }) => name)}
                   onCreated={folderId => void switchFolder(folderId)}
                 />
               </FolderSwitch>

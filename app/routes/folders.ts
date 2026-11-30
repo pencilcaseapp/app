@@ -1,6 +1,5 @@
 import { data, type MiddlewareFunction } from 'react-router';
 import { folderFormSchema } from '~/components/create-folder-dialog/create-folder-dialog';
-import { folderCopies } from '~/constants/document';
 import { userSessionContext } from '~/contexts/user-session';
 import { authMiddleware } from '~/middleware/auth';
 import { createFolder } from '~/services/document';
@@ -24,11 +23,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     throw data('Bad Request', { status: 400 });
   }
 
-  const [error, folder] = await createFolder(user, form.data.name);
-
-  if (error !== null) {
-    return { ok: false as const, error: folderCopies.nameTaken };
-  }
+  const folder = await createFolder(user, form.data.name);
 
   return { ok: true as const, folder };
 }

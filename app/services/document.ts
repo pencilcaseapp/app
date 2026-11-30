@@ -901,38 +901,21 @@ export async function getDocumentNavigation(
   };
 }
 
-export enum CreateFolderError {
-  NameTaken,
-}
-
-export type CreateFolderResult
-  = [CreateFolderError] | [null, NavigationFolder];
-
 /**
- * Creates a folder of the user's own. Names are told apart regardless
- * of case, so two folders never look the same in the switch.
+ * Creates a folder of the user's own. Names need not be unique, the id
+ * tells folders apart.
  */
 export async function createFolder(
   user: { id: string },
   name: string,
-): Promise<CreateFolderResult> {
-  const trimmedName = name.trim();
-  const folders = await getUserFolders(user.id);
-  const isTaken = folders.some(
-    folder => folder.name.toLowerCase() === trimmedName.toLowerCase(),
-  );
-
-  if (isTaken) {
-    return [CreateFolderError.NameTaken];
-  }
-
-  const folder = await createFolderRow({ userId: user.id, name: trimmedName });
+): Promise<NavigationFolder> {
+  const folder = await createFolderRow({ userId: user.id, name: name.trim() });
 
   if (!folder) {
     throw new Error('Could not create the folder');
   }
 
-  return [null, { id: folder.id, name: folder.name }];
+  return { id: folder.id, name: folder.name };
 }
 
 function isOwnedBy(document: DocumentAccessInfo, viewer?: DocumentViewer) {

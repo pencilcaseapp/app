@@ -2,9 +2,7 @@
 
 import { RouterContextProvider } from 'react-router';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { folderCopies } from '~/constants/document';
 import { userSessionContext } from '~/contexts/user-session';
-import { CreateFolderError } from '~/services/document';
 import { userFixture } from '~/test/fixtures/user';
 import { action } from './folders';
 import type { Route } from './+types/folders';
@@ -45,19 +43,12 @@ function callAction(name: string) {
 
 test('creates the folder and answers with it', async () => {
   const folder = { id: '0b7a6c1e-3f0d-4e8a-9b52-6d1f2c3a4b5c', name: 'Work' };
-  createFolderMock.mockResolvedValue([null, folder]);
+  createFolderMock.mockResolvedValue(folder);
 
   const result = await callAction('Work');
 
   expect(createFolderMock).toHaveBeenCalledWith(userFixture, 'Work');
   expect(result).toStrictEqual({ ok: true, folder });
-});
-
-test('says so when the name is taken', async () => {
-  createFolderMock.mockResolvedValue([CreateFolderError.NameTaken]);
-
-  expect(await callAction('Work'))
-    .toStrictEqual({ ok: false, error: folderCopies.nameTaken });
 });
 
 test('responds with 400 to an empty name', async () => {

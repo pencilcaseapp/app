@@ -16,7 +16,6 @@ import {
   getDocumentList,
   getDocumentNavigation,
   createFolder,
-  CreateFolderError,
   getSharedDocumentList,
   getLatestDocumentId,
   CreateDocumentError,
@@ -1253,18 +1252,7 @@ describe('createFolder', () => {
       userId: userFixture.id,
       name: 'Work',
     });
-    expect(result).toStrictEqual([null, folder]);
-  });
-
-  it('refuses a name the user already has, whatever its case', async () => {
-    getUserFoldersMock.mockResolvedValueOnce([
-      { id: randomUUID(), name: 'Work' },
-    ]);
-
-    const result = await createFolder(userFixture, 'work');
-
-    expect(result).toStrictEqual([CreateFolderError.NameTaken]);
-    expect(createFolderRowMock).not.toHaveBeenCalled();
+    expect(result).toStrictEqual(folder);
   });
 });
 
