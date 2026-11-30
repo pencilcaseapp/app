@@ -19,24 +19,18 @@ describe('createFolder', () => {
 });
 
 describe('getUserFolders', () => {
-  it('lists only the user\'s folders, oldest first', async () => {
+  it('lists only the user\'s folders, alphabetically', async () => {
     const user = await createTestUser();
     const other = await createTestUser();
-    const newer = await createTestFolder({
-      userId: user.id,
-      name: 'Newer',
-      createdAt: new Date(Date.now() - 1000),
-    });
-    const older = await createTestFolder({
-      userId: user.id,
-      name: 'Older',
-      createdAt: new Date(Date.now() - 60_000),
-    });
+    const igel = await createTestFolder({ userId: user.id, name: 'Igel' });
+    const hase = await createTestFolder({ userId: user.id, name: 'hase' });
+    const fuchs = await createTestFolder({ userId: user.id, name: 'Fuchs' });
     await createTestFolder({ userId: other.id });
 
     expect(await getUserFolders(user.id)).toStrictEqual([
-      { id: older.id, name: 'Older' },
-      { id: newer.id, name: 'Newer' },
+      { id: fuchs.id, name: 'Fuchs' },
+      { id: hase.id, name: 'hase' },
+      { id: igel.id, name: 'Igel' },
     ]);
   });
 

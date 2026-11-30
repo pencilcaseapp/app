@@ -1,4 +1,4 @@
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
 import { validate as isUuid } from 'uuid';
 import { db, type Executor } from '~/db';
 import { folders } from '~/db/schema';
@@ -13,7 +13,7 @@ export async function createFolder(input: { userId: string; name: string }) {
   return folder;
 }
 
-/** The user's folders, oldest first, so a new one goes to the end. */
+/** The user's folders in alphabetical order, regardless of case. */
 export async function getUserFolders(userId: string) {
   if (!isUuid(userId)) {
     return [];
@@ -23,7 +23,11 @@ export async function getUserFolders(userId: string) {
     .select({ id: folders.id, name: folders.name })
     .from(folders)
     .where(eq(folders.userId, userId))
-    .orderBy(asc(folders.createdAt), asc(folders.id));
+    .orderBy(
+      asc(sql`lower(${folders.name})`),
+      asc(folders.createdAt),
+      asc(folders.id),
+    );
 }
 
 export async function deleteUserFolders(
