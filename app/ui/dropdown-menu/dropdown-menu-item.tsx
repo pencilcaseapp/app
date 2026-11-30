@@ -88,7 +88,7 @@ export const DropdownMenuItem = <C extends React.ElementType = 'a'>({
   }
 
   const classes = classNames([
-    'grow text-inherit!',
+    'min-w-0 grow text-inherit!',
     isLoading && 'opacity-0 pointer-events-none',
   ]);
 
