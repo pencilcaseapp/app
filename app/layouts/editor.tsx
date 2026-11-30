@@ -382,9 +382,14 @@ function EditorSidebar({
     : href('/upgrade');
   // A folder just created is listed before the loader lists it, and a
   // folder being renamed carries its new name, so the switch shows both
-  // while the navigation still loads.
+  // while the navigation still loads. Once the loader lists the new
+  // folder it is the loader's alone, which then drops it when the folder
+  // is deleted.
   const isCreatedFolderListed = !createdFolder
     || folders.some(({ id }) => id === createdFolder.id);
+  if (createdFolder && isCreatedFolderListed) {
+    setCreatedFolder(undefined);
+  }
   const newFolderNames = new Map<string, string>();
   fetchers.forEach((fetcher) => {
     const name = fetcher.formData?.get('name');
