@@ -17,19 +17,26 @@ vi.mock('react-router', async () => {
   };
 });
 
-const getDocumentListMock = vi.fn();
+const getRecentDocumentMock = vi.fn();
 vi.mock('~/services/document', async () => ({
-  getDocumentList: (userId: string) => getDocumentListMock(userId),
+  getRecentDocument: (userId: string, folder: string) =>
+    getRecentDocumentMock(userId, folder),
+}));
+
+const readUserPrefsMock = vi.fn();
+vi.mock('~/utils/user-prefs-cookie', async () => ({
+  readUserPrefs: () => readUserPrefsMock(),
 }));
 
 beforeEach(() => {
   vi.clearAllMocks();
+  readUserPrefsMock.mockResolvedValue({ sidebarOpen: true, folder: 'all' });
 });
 
 test('redirects to new doc if user session exists but no documents', async () => {
   const context = new RouterContextProvider();
   context.set(userSessionContext, userFixture);
-  getDocumentListMock.mockResolvedValue([]);
+  getRecentDocumentMock.mockResolvedValue(undefined);
 
   await renderRoute('/', {
     params: {},
@@ -39,34 +46,44 @@ test('redirects to new doc if user session exists but no documents', async () =>
   expect(redirectMock).toHaveBeenCalledWith('/new');
 });
 
-test('redirects to last updated doc if user session exists', async () => {
+test('redirects to the recent doc of the folder last opened', async () => {
   const context = new RouterContextProvider();
   context.set(userSessionContext, userFixture);
-  getDocumentListMock.mockResolvedValue([
-    {
-      ...documentFixture,
-      id: 'doc-1',
-    },
-    {
-      ...documentFixture,
-      id: 'doc-2',
-    },
-  ]);
+  const folder = '9b2f0a4e-3c1d-4f5e-8a7b-6c5d4e3f2a1b';
+  readUserPrefsMock.mockResolvedValue({ sidebarOpen: true, folder });
+  getRecentDocumentMock.mockResolvedValue({ ...documentFixture, id: 'doc-1' });
 
   await renderRoute('/', {
     params: {},
     context,
   });
 
+  expect(getRecentDocumentMock).toHaveBeenCalledWith(userFixture.id, folder);
   expect(redirectMock).toHaveBeenCalledWith(
     href('/doc/:id', { id: 'doc-1' }),
   );
 });
 
+test('prefers the folder its URL names over the cookie', async () => {
+  const context = new RouterContextProvider();
+  context.set(userSessionContext, userFixture);
+  getRecentDocumentMock.mockResolvedValue({ ...documentFixture, id: 'doc-1' });
+
+  await renderRoute('/', {
+    params: {},
+    context,
+    searchParams: { folder: 'shared' },
+  });
+
+  expect(getRecentDocumentMock)
+    .toHaveBeenCalledWith(userFixture.id, 'shared');
+  expect(redirectMock).toHaveBeenCalledWith('/doc/doc-1?folder=shared');
+});
+
 test('hands its search params on to the document it opens', async () => {
   const context = new RouterContextProvider();
   context.set(userSessionContext, userFixture);
-  getDocumentListMock.mockResolvedValue([{ ...documentFixture, id: 'doc-1' }]);
+  getRecentDocumentMock.mockResolvedValue({ ...documentFixture, id: 'doc-1' });
 
   await renderRoute('/', {
     params: {},
