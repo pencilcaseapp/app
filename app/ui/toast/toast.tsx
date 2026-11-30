@@ -74,8 +74,9 @@ export const Toast: FC<ToastProps> = ({ className, toast }) => {
         />
         {toast.actionProps
           ? (
-              // The action follows the title, the two centred together.
-              <div className="flex grow flex-wrap items-center justify-center">
+              // The action follows the title on one row, the two centred
+              // together, and a long title is cut short instead of wrapping.
+              <div className="flex min-w-0 grow items-center justify-center">
                 <BaseToast.Title
                   render={(
                     <Typography
@@ -85,7 +86,7 @@ export const Toast: FC<ToastProps> = ({ className, toast }) => {
                       textAlign="center"
                       textColorLight={textColor}
                       textColorDark={textColor}
-                      className="break-words"
+                      className="min-w-0 truncate"
                     />
                   )}
                 />
@@ -98,7 +99,7 @@ export const Toast: FC<ToastProps> = ({ className, toast }) => {
                       textColorLight={textColor}
                       textColorDark={textColor}
                       className={classNames([
-                        'relative ml-3 cursor-pointer underline',
+                        'relative ml-3 shrink-0 cursor-pointer underline',
                         'underline-offset-2 before:absolute before:-inset-3',
                       ])}
                     />

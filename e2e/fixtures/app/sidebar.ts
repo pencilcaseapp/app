@@ -47,7 +47,7 @@ export class Sidebar {
     await this.folderSwitch.click();
     await this.page.getByRole('option', { name: 'New folder' }).click();
 
-    const dialog = this.page.getByRole('dialog');
+    const dialog = this.page.getByRole('dialog', { name: 'New folder' });
     await dialog.getByLabel('Name').fill(name);
     await dialog.getByRole('button', { name: 'Create folder' }).click();
     await expect(this.folderSwitch).toHaveText(new RegExp(`^${name}`));
@@ -63,7 +63,7 @@ export class Sidebar {
       .click();
     await this.page.getByRole('menuitem', { name: 'Delete folder' }).click();
 
-    const dialog = this.page.getByRole('dialog');
+    const dialog = this.page.getByRole('dialog', { name: 'Delete folder' });
     await expect(dialog).toContainText(`“${name}” will be deleted.`);
     await dialog.getByRole('button', { name: 'Delete folder' }).click();
     await expect(dialog).toBeHidden();
@@ -86,7 +86,7 @@ export class Sidebar {
     await this.openDocumentMenu(title);
     await this.page.getByRole('menuitem', { name: 'Delete' }).click();
 
-    const dialog = this.page.getByRole('dialog');
+    const dialog = this.page.getByRole('dialog', { name: 'Delete document' });
     await expect(dialog).toContainText(`“${title}” will be`);
 
     const deleted = waitForPost(this.page, '/delete', '/leave');
