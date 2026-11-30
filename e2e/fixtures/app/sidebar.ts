@@ -31,10 +31,14 @@ export class Sidebar {
       return;
     }
 
-    await trigger.click();
-    await this.page
-      .getByRole('option', { name: new RegExp(`^${folder}`) })
-      .click();
+    // A tab that has just loaded can close the list again before the
+    // option is clicked, so the switch is opened until the click lands.
+    const option = this.page
+      .getByRole('option', { name: new RegExp(`^${folder}`) });
+    await expect(async () => {
+      await trigger.click();
+      await option.click({ timeout: 2000 });
+    }).toPass();
     await expect(this.page.locator('nav [aria-busy=true]')).toHaveCount(0);
   }
 
