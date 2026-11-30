@@ -184,6 +184,7 @@ const FolderSwitchSelect = <Value extends string>({
                 menuShellClasses,
                 menuSurfaceClasses.solid,
                 'w-(--anchor-width) origin-top-left outline-0',
+                'max-h-(--available-height) overflow-y-auto',
                 'data-open:animate-scale-in data-closed:animate-scale-out',
               )}
             >
