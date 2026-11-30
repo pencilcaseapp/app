@@ -3,7 +3,7 @@ import {
   lt,
   type InferSelectModel,
 } from 'drizzle-orm';
-import { deleteInBatches } from '~/db/delete-in-batches';
+import { deleteInBatches } from '~/utils/delete-in-batches';
 import { db } from '~/db';
 import { creemWebhookEvents } from '~/db/schema';
 

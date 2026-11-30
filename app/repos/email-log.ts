@@ -8,7 +8,7 @@ import {
   type InferSelectModel,
 } from 'drizzle-orm';
 import { validate as isUuid } from 'uuid';
-import { deleteInBatches } from '~/db/delete-in-batches';
+import { deleteInBatches } from '~/utils/delete-in-batches';
 import { db, type Executor } from '~/db';
 import { emailLogs } from '~/db/schema';
 import { EmailLogStatus, type EmailTemplate } from '~/constants/email';

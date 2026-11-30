@@ -1,6 +1,6 @@
 import { and, asc, eq, getColumns, gt, inArray, isNotNull, isNull, lt, ne, sql, type InferSelectModel } from 'drizzle-orm';
 import { validate as isUuid } from 'uuid';
-import { deleteInBatches } from '~/db/delete-in-batches';
+import { deleteInBatches } from '~/utils/delete-in-batches';
 import { db, type Executor } from '~/db';
 import { users } from '~/db/schema';
 import { sessions } from '~/db/schema';

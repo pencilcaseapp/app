@@ -1,6 +1,6 @@
 import { and, eq, gt, lt } from 'drizzle-orm';
 import { validate as isUuid } from 'uuid';
-import { deleteInBatches } from '~/db/delete-in-batches';
+import { deleteInBatches } from '~/utils/delete-in-batches';
 import { db } from '~/db';
 import { documentReports } from '~/db/schema';
 import type { DocumentReportReason } from '~/constants/document';

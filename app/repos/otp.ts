@@ -4,7 +4,7 @@ import {
   CODE_REQUEST_LIMIT,
   CODE_REQUEST_WINDOW_MS,
 } from '~/constants/code';
-import { deleteInBatches } from '~/db/delete-in-batches';
+import { deleteInBatches } from '~/utils/delete-in-batches';
 import { db, type Executor } from '~/db';
 import { otps } from '~/db/schema';
 
