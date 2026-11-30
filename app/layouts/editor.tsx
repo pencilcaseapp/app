@@ -552,18 +552,16 @@ function EditorSidebar({
       title: folderId
         ? folderCopies.moved(folderName(folderId))
         : folderCopies.removed(folderName(fromFolderId)),
-      data: {
-        actionArea: (
-          <ToastAction
-            onClick={() => {
-              postMove(item, fromFolderId);
-              closeToast(toastId);
-            }}
-          >
-            {folderCopies.undo}
-          </ToastAction>
-        ),
-      },
+      actionArea: (
+        <ToastAction
+          onClick={() => {
+            postMove(item, fromFolderId);
+            closeToast(toastId);
+          }}
+        >
+          {folderCopies.undo}
+        </ToastAction>
+      ),
     });
   };
 

@@ -1,5 +1,5 @@
-import { Toast } from '@base-ui/react/toast';
-import { useEffect, useRef } from 'react';
+import { Toast, type ToastManagerAddOptions } from '@base-ui/react/toast';
+import { useCallback, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router';
 import { SearchParamToast } from '~/constants/search-params';
 import type { ToastData } from '~/ui/toast/toast';
@@ -48,13 +48,24 @@ export const useToast = () => {
 };
 
 /**
+ * What `useEmitToast` takes: Base UI's own fields, with ours next to them
+ * instead of inside its `data`.
+ */
+export type EmitToastOptions
+  = Omit<ToastManagerAddOptions<ToastData>, 'data'> & ToastData;
+
+/**
  * Emits a toast from a component, for feedback that stays on the page
- * instead of travelling through a redirect.
+ * instead of travelling through a redirect. Returns the toast's id.
  */
 export const useEmitToast = () => {
   const { add } = Toast.useToastManager<ToastData>();
 
-  return add;
+  return useCallback(
+    ({ actionArea, ...options }: EmitToastOptions) =>
+      add({ ...options, data: { actionArea } }),
+    [add],
+  );
 };
 
 /** Closes a toast by the id `useEmitToast` gave it. */
