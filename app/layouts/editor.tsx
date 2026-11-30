@@ -368,7 +368,11 @@ function EditorSidebar({
   };
 
   const renderItem = (item: NavigationItemData) => {
-    const label = liveTitles.get(item.id) ?? item.label;
+    // The row being deleted keeps the title it had when Delete was chosen:
+    // leaving the open document takes its live title along.
+    const label = deletingItem?.id === item.id
+      ? deletingItem.label
+      : liveTitles.get(item.id) ?? item.label;
 
     return (
       // A row that is pinned or unpinned is drawn anew in its new place
@@ -399,7 +403,7 @@ function EditorSidebar({
                       trigger.focus({ preventScroll: true });
                     }
                   }}
-                  onDeleteOpen={() => setDeletingItem(item)}
+                  onDeleteOpen={() => setDeletingItem({ ...item, label })}
                   onDeleteClosed={() => setDeletingItem(undefined)}
                 />
               )}

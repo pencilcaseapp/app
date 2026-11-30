@@ -39,6 +39,9 @@ export const DocumentRowMenu: FC<DocumentRowMenuProps> = ({
   const isMobile = useIsMobile();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  // The sheet keeps the document as it was when Delete was chosen, so its
+  // copy stays put while the delete leaves the document and reloads.
+  const [documentToDelete, setDocumentToDelete] = useState(document);
 
   return (
     <DropdownMenu open={isMenuOpen} onOpenChange={setIsMenuOpen}>
@@ -59,6 +62,7 @@ export const DocumentRowMenu: FC<DocumentRowMenuProps> = ({
                 event.preventDefault();
               }
               onDeleteOpen();
+              setDocumentToDelete(document);
               setIsDeleteOpen(true);
             }}
             color="danger"
@@ -69,7 +73,7 @@ export const DocumentRowMenu: FC<DocumentRowMenuProps> = ({
         </DropdownMenuContent>
       </DropdownMenuPortal>
       <DeleteDocumentDialog
-        document={document}
+        document={documentToDelete}
         open={isDeleteOpen}
         onOpenChange={setIsDeleteOpen}
         onDeleted={() => setIsMenuOpen(false)}
