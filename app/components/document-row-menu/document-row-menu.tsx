@@ -1,3 +1,4 @@
+import classNames from 'classnames';
 import { useState } from 'react';
 import type { FC, Ref } from 'react';
 import { useIsMobile } from '~/hooks/use-is-mobile';
@@ -95,6 +96,15 @@ export const DocumentRowMenu: FC<DocumentRowMenuProps> = ({
                       as="button"
                       icon="space"
                       title={folder.name}
+                      aria-current={folder.id === folderId ? 'true' : undefined}
+                      // The folder it is in is marked like the open folder
+                      // in the folder switch: lighter in the dropdown, and
+                      // darker in the dark sheet.
+                      className={classNames(
+                        'aria-[current]:bg-pca-grey-100',
+                        'dark:aria-[current]:bg-pca-grey-700/50',
+                        'max-sm:dark:aria-[current]:bg-pca-grey-800',
+                      )}
                       onSelect={() => {
                         if (folder.id !== folderId) {
                           onMove(folder.id);
