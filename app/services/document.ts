@@ -72,6 +72,7 @@ import {
 import { countEmailLogsByUser } from '~/repos/email-log';
 import {
   createFolder as createFolderRow,
+  deleteFolder as deleteFolderRow,
   getUserFolder,
   getUserFolders,
   renameFolder as renameFolderRow,
@@ -954,6 +955,14 @@ export async function renameFolder(
   });
 
   return folder && { id: folder.id, name: folder.name };
+}
+
+/**
+ * Deletes one of the user's folders, false when it is not theirs. The
+ * documents in it are not deleted, they go back to All Docs.
+ */
+export async function deleteFolder(user: { id: string }, folderId: string) {
+  return !!await deleteFolderRow({ id: folderId, userId: user.id });
 }
 
 function isOwnedBy(document: DocumentAccessInfo, viewer?: DocumentViewer) {

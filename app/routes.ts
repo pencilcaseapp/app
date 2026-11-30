@@ -44,6 +44,7 @@ export default [
   ]),
   route('folders', 'routes/folders.ts'),
   route('folders/:id/rename', 'routes/folder-rename.ts'),
+  route('folders/:id/delete', 'routes/folder-delete.ts'),
   route('signout', 'routes/signout.ts'),
   route('account/delete', 'routes/account-delete.ts'),
   route('upgrade', 'routes/upgrade.ts'),

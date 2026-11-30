@@ -271,6 +271,17 @@ test.describe('folders', () => {
       await expect(otherTab.document(heading))
         .toBeVisible({ timeout: 3000 });
     }).toPass();
+
+    // Deleting the folder keeps the document, back in All Docs, which
+    // the tab and the next one opened without a folder list, though the
+    // cookie held the folder.
+    await otherTab.openFolder(folder);
+    await userA.sidebar.deleteFolder(folder);
+    await expect(userA.page).toHaveURL(/\?folder=all$/);
+    await expect(userA.sidebar.document(heading)).toBeVisible();
+    const nextTab = new Sidebar(await userA.page.context().newPage());
+    await nextTab.page.goto(url);
+    await expect(nextTab.page).toHaveURL(`${url}?folder=all`);
   });
 });
 

@@ -328,6 +328,9 @@ function EditorSidebar({
   const [isLimitDialogOpen, setIsLimitDialogOpen] = useState(false);
   const [isCreateFolderOpen, setIsCreateFolderOpen] = useState(false);
   const [createdFolder, setCreatedFolder] = useState<NavigationFolder>();
+  // The folder being deleted keeps its menu until the delete sheet is
+  // gone: the sheet lives in the menu, and goes when the menu does.
+  const [deletingFolder, setDeletingFolder] = useState<NavigationFolder>();
   // Settings lives under the open document, so the entry only exists
   // while one is open (the only editor page — `/new` always redirects).
   const documentMatch = matchPath(
@@ -380,6 +383,7 @@ function EditorSidebar({
   const openFolder = listedFolders.find(
     ({ id }) => id === (pendingFolder ?? folder),
   );
+  const menuFolder = openFolder ?? deletingFolder;
   const folderLabel = isDocumentFolder(folder)
     ? FOLDER_LABELS[folder]
     : listedFolders.find(({ id }) => id === folder)?.name;
@@ -509,7 +513,18 @@ function EditorSidebar({
                 value={pendingFolder ?? folder}
                 onValueChange={folder => void switchFolder(folder)}
                 onNewFolder={() => setIsCreateFolderOpen(true)}
-                actionArea={openFolder && <FolderMenu folder={openFolder} />}
+                actionArea={menuFolder && (
+                  // Out of sight once the deleted folder has left, while
+                  // its sheet still closes.
+                  <div className={openFolder ? 'contents' : 'invisible'}>
+                    <FolderMenu
+                      folder={menuFolder}
+                      onDeleteOpen={() => setDeletingFolder(openFolder)}
+                      onDeleted={() => switchFolder('all')}
+                      onDeleteClosed={() => setDeletingFolder(undefined)}
+                    />
+                  </div>
+                )}
               >
                 <CreateFolderDialog
                   open={isCreateFolderOpen}

@@ -49,6 +49,22 @@ export class Sidebar {
     await expect(this.page.locator('nav [aria-busy=true]')).toHaveCount(0);
   }
 
+  /**
+   * Deletes the folder the switch shows through its menu and the
+   * confirmation, which switches to All Docs.
+   */
+  async deleteFolder(name: string): Promise<void> {
+    await this.page.getByRole('button', { name: `Options for ${name}` })
+      .click();
+    await this.page.getByRole('menuitem', { name: 'Delete folder' }).click();
+
+    const dialog = this.page.getByRole('dialog');
+    await expect(dialog).toContainText(`“${name}” will be deleted.`);
+    await dialog.getByRole('button', { name: 'Delete folder' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(this.folderSwitch).toHaveText(/^All Docs/);
+  }
+
   /** Creates a document through the sidebar and waits until it is open. */
   async createDocument(): Promise<void> {
     const from = this.page.url();
