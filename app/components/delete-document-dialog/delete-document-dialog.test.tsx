@@ -1,7 +1,11 @@
 import { render, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { createRoutesStub, type ActionFunctionArgs } from 'react-router';
+import {
+  createRoutesStub,
+  useLocation,
+  type ActionFunctionArgs,
+} from 'react-router';
 import { AuthenticityTokenProvider } from 'remix-utils/csrf/react';
 import { LeavingDocumentProvider } from '~/contexts/leaving-document';
 import { setViewportWidth } from '~/utils/testing';
@@ -39,12 +43,19 @@ const DialogHarness: FC<
   );
 };
 
+const StartPage = () => {
+  const { search } = useLocation();
+
+  return <p>{`Start page${search}`}</p>;
+};
+
 function renderDialog({
   open = true,
   shared = false,
   isOwner = true,
   action = async () => ({ ok: true, id: documentId }),
   openDocumentId = documentId,
+  openSearch = '',
   leaveAction = async () => ({ ok: true, id: documentId }),
 }: {
   open?: boolean;
@@ -52,12 +63,13 @@ function renderDialog({
   isOwner?: boolean;
   action?: (args: ActionFunctionArgs) => unknown;
   openDocumentId?: string;
+  openSearch?: string;
   leaveAction?: (args: ActionFunctionArgs) => unknown;
 } = {}) {
   const Stub = createRoutesStub([
     {
       path: '/',
-      Component: () => <p>Start page</p>,
+      Component: StartPage,
     },
     {
       path: '/doc/:id',
@@ -87,7 +99,7 @@ function renderDialog({
     },
   ]);
 
-  const element = <Stub initialEntries={[`/doc/${openDocumentId}`]} />;
+  const element = <Stub initialEntries={[`/doc/${openDocumentId}${openSearch}`]} />;
 
   return { ...render(element), element };
 }
@@ -223,6 +235,16 @@ describe('DeleteDocumentDialog', () => {
     await user.click(screen.getByRole('button', { name: 'Delete' }));
 
     expect(await screen.findByText('Start page')).toBeInTheDocument();
+  });
+
+  test('takes the folder of the tab to the start page', async () => {
+    const user = userEvent.setup();
+    renderDialog({ openSearch: '?folder=shared&toastSuccess=Saved' });
+
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+
+    expect(await screen.findByText('Start page?folder=shared'))
+      .toBeInTheDocument();
   });
 
   test('stays on the open document when deleting another one', async () => {
