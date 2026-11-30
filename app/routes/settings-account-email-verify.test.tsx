@@ -29,16 +29,13 @@ vi.mock('react-router', async (importOriginal) => {
   };
 });
 
-const getValidEmailChangeRequestMock = vi.fn();
-vi.mock('~/repos/email-change-request', () => ({
-  getValidEmailChangeRequest: (...args: unknown[]) =>
-    getValidEmailChangeRequestMock(...args),
-}));
-
+const getPendingEmailChangeMock = vi.fn();
 const initEmailChangeMock = vi.fn();
 const verifyEmailChangeMock = vi.fn();
 vi.mock('~/services/email-change', async importOriginal => ({
   ...await importOriginal<typeof import('~/services/email-change')>(),
+  getPendingEmailChange: (...args: unknown[]) =>
+    getPendingEmailChangeMock(...args),
   initEmailChange: (...args: unknown[]) => initEmailChangeMock(...args),
   verifyEmailChange: (...args: unknown[]) => verifyEmailChangeMock(...args),
 }));
@@ -86,7 +83,7 @@ async function enterCode(person: ReturnType<typeof userEvent.setup>) {
 }
 
 beforeEach(() => {
-  getValidEmailChangeRequestMock.mockResolvedValue(request);
+  getPendingEmailChangeMock.mockResolvedValue(request);
 });
 
 afterEach(() => {
@@ -106,26 +103,13 @@ describe('the verify e-mail change route', () => {
   });
 
   test('send the user back to the address step without a request', async () => {
-    getValidEmailChangeRequestMock.mockResolvedValue(undefined);
+    getPendingEmailChangeMock.mockResolvedValue(undefined);
 
     await renderVerify();
 
     await vi.waitFor(() => {
       expect(redirectMock).toHaveBeenCalledWith(
         `${emailUrl}?toastDanger=The+code+has+expired.+Please+request+a+new+one.`,
-      );
-    });
-  });
-
-  test('refuse the request of another user', async () => {
-    getValidEmailChangeRequestMock
-      .mockResolvedValue({ ...request, userId: 'someone-else' });
-
-    await renderVerify();
-
-    await vi.waitFor(() => {
-      expect(redirectMock).toHaveBeenCalledWith(
-        expect.stringContaining(`${emailUrl}?toastDanger=`),
       );
     });
   });

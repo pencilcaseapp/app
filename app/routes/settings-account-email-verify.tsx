@@ -9,8 +9,8 @@ import { userSessionContext } from '~/contexts/user-session';
 import { useAppForm } from '~/hooks/use-app-form';
 import { useIsMobile } from '~/hooks/use-is-mobile';
 import { authMiddleware } from '~/middleware/auth';
-import { getValidEmailChangeRequest } from '~/repos/email-change-request';
 import {
+  getPendingEmailChange,
   initEmailChange,
   InitEmailChangeError,
   verifyEmailChange,
@@ -51,9 +51,9 @@ function redirectWithDanger(url: string, message: string) {
 export async function loader({ params, context }: Route.LoaderArgs) {
   const user = context.get(userSessionContext);
   const { accountUrl, emailUrl } = getUrls(params.id);
-  const request = await getValidEmailChangeRequest(params.requestId);
+  const request = await getPendingEmailChange(user, params.requestId);
 
-  if (!request || request.userId !== user.id) {
+  if (!request) {
     return redirectWithDanger(emailUrl, emailChangeCopies.expired);
   }
 
@@ -109,9 +109,9 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     }
 
     case 'resend': {
-      const pending = await getValidEmailChangeRequest(params.requestId);
+      const pending = await getPendingEmailChange(user, params.requestId);
 
-      if (!pending || pending.userId !== user.id) {
+      if (!pending) {
         return redirectWithDanger(emailUrl, emailChangeCopies.expired);
       }
 

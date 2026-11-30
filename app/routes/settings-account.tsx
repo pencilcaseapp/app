@@ -10,8 +10,8 @@ import { authMiddleware } from '~/middleware/auth';
 import { useAppForm } from '~/hooks/use-app-form';
 import { useEmitToast } from '~/hooks/use-toast';
 import { DELETED_ACCOUNT_RETENTION_DAYS } from '~/constants/account';
-import { updateUser } from '~/repos/user';
 import { getAccountRestoreDeadline } from '~/services/account';
+import { updateProfile } from '~/services/auth';
 import { DangerZone } from '~/ui/danger-zone/danger-zone';
 import { Button } from '~/ui/button/button';
 import { Icon } from '~/ui/icon/icon';
@@ -51,7 +51,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     return form.formState;
   }
 
-  await updateUser(user.id, {
+  await updateProfile(user.id, {
     name: form.data.name,
     newsletter: form.data.newsletter,
   });

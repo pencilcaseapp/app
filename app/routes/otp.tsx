@@ -6,18 +6,17 @@ import { Typography } from '~/ui/typography/typography';
 import { commonCopies } from '~/constants/common-copies';
 import type { Route } from './+types/otp';
 import { returnFormError, validateForm } from '~/utils/form';
-import { createSessionCookie, initMagicCode, InitMagicCodeError, verifyMagicCode, VerifyMagicCodeError } from '~/services/auth';
+import { createSessionCookie, getPendingMagicCode, initMagicCode, InitMagicCodeError, verifyMagicCode, VerifyMagicCodeError } from '~/services/auth';
 import { href, redirect, Link as ReactRouterLink } from 'react-router';
 import { accountCopies } from '~/constants/account';
 import { SearchParamAuth, SearchParamToast } from '~/constants/search-params';
 import { addSearchParams, getNormalizedReturnUrl, getOptionalSearchParam, getRequiredSearchParam, withSearchParams } from '~/utils/url';
 import { Link } from '~/ui/link/link';
-import { getValidOtp } from '~/repos/otp';
 import { assertNever } from '~/utils/assert-never';
 
 export async function loader({ request, params: { otpId } }: Route.ActionArgs) {
   const email = getRequiredSearchParam(request, SearchParamAuth.Email);
-  const otp = await getValidOtp(otpId);
+  const otp = await getPendingMagicCode(otpId);
   const returnUrl = getNormalizedReturnUrl(
     getOptionalSearchParam(request, SearchParamAuth.ReturnUrl),
   );

@@ -83,6 +83,20 @@ export async function initEmailChange(
   return [null, { request }];
 }
 
+/**
+ * The request behind the code page while its code can be entered. One
+ * that is gone, spent or somebody else's is not there.
+ */
+export async function getPendingEmailChange(user: User, requestId: string) {
+  const change = await getValidEmailChangeRequest(requestId);
+
+  if (!change || change.userId !== user.id) {
+    return undefined;
+  }
+
+  return change;
+}
+
 export enum VerifyEmailChangeError {
   Expired,
   Invalid,
@@ -105,9 +119,9 @@ export async function verifyEmailChange(
   code: string,
   request: Request,
 ): Promise<VerifyEmailChangeResult> {
-  const change = await getValidEmailChangeRequest(requestId);
+  const change = await getPendingEmailChange(user, requestId);
 
-  if (!change || change.userId !== user.id) {
+  if (!change) {
     return [VerifyEmailChangeError.Expired];
   }
 

@@ -77,6 +77,11 @@ export async function initMagicCode(
   return [null, { otp }];
 }
 
+/** The sign-in code of the page asking for it, while it can be entered. */
+export function getPendingMagicCode(otpId: string) {
+  return getValidOtp(otpId);
+}
+
 export enum VerifyMagicCodeError {
   Expired,
   Invalid,
@@ -218,6 +223,14 @@ export async function signOutOtherSessions(
   }
 
   await expireOtherUserSessions(userId, hashUserSessionToken(token), executor);
+}
+
+export async function updateProfile(
+  userId: string,
+  input: { name?: string; newsletter: boolean },
+) {
+  const { name, newsletter } = input;
+  await updateUser(userId, { name, newsletter });
 }
 
 export async function onboardUser(

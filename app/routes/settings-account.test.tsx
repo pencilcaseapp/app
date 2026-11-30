@@ -9,10 +9,11 @@ import {
 import { userFixture } from '~/test/fixtures/user';
 import { renderRoute } from '~/utils/testing';
 
-const updateUserMock = vi.fn();
+const updateProfileMock = vi.fn();
 
-vi.mock('~/repos/user', () => ({
-  updateUser: (...args: unknown[]) => updateUserMock(...args),
+vi.mock('~/services/auth', async importOriginal => ({
+  ...await importOriginal<typeof import('~/services/auth')>(),
+  updateProfile: (...args: unknown[]) => updateProfileMock(...args),
 }));
 
 const MOBILE_QUERY = '(width < 40rem)';
@@ -78,7 +79,7 @@ describe('the settings account route', () => {
     await person.click(screen.getByRole('button', { name: 'Save' }));
 
     await vi.waitFor(() => {
-      expect(updateUserMock).toHaveBeenCalledWith(user.id, {
+      expect(updateProfileMock).toHaveBeenCalledWith(user.id, {
         name: 'Grace Hopper',
         newsletter: true,
       });
@@ -91,7 +92,7 @@ describe('the settings account route', () => {
     await person.click(await screen.findByRole('button', { name: 'Save' }));
 
     await vi.waitFor(() => {
-      expect(updateUserMock).toHaveBeenCalledWith(user.id, {
+      expect(updateProfileMock).toHaveBeenCalledWith(user.id, {
         name: 'Ada Lovelace',
         newsletter: false,
       });
@@ -104,7 +105,7 @@ describe('the settings account route', () => {
     await person.click(await screen.findByRole('button', { name: 'Save' }));
 
     await vi.waitFor(() => {
-      expect(updateUserMock).toHaveBeenCalledTimes(1);
+      expect(updateProfileMock).toHaveBeenCalledTimes(1);
     });
   });
 

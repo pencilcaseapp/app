@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { emailChangeRequestFixture } from '~/test/fixtures/email-change-request';
 import { userFixture } from '~/test/fixtures/user';
 import {
+  getPendingEmailChange,
   initEmailChange,
   InitEmailChangeError,
   verifyEmailChange,
@@ -156,6 +157,30 @@ describe('initEmailChange', () => {
     expect(error).toBe(InitEmailChangeError.EmailFailed);
     expect(expireEmailChangeRequestMock)
       .toHaveBeenCalledWith(emailChangeRequestFixture.id);
+  });
+});
+
+describe('getPendingEmailChange', () => {
+  const request = { ...emailChangeRequestFixture, userId: user.id };
+
+  it('returns the request of the user', async () => {
+    getValidEmailChangeRequestMock.mockResolvedValueOnce(request);
+
+    expect(await getPendingEmailChange(user, request.id)).toBe(request);
+    expect(getValidEmailChangeRequestMock).toHaveBeenCalledWith(request.id);
+  });
+
+  it('has nothing without a valid request', async () => {
+    getValidEmailChangeRequestMock.mockResolvedValueOnce(undefined);
+
+    expect(await getPendingEmailChange(user, request.id)).toBeUndefined();
+  });
+
+  it('refuses the request of another user', async () => {
+    getValidEmailChangeRequestMock
+      .mockResolvedValueOnce({ ...request, userId: 'someone-else' });
+
+    expect(await getPendingEmailChange(user, request.id)).toBeUndefined();
   });
 });
 
