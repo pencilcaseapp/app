@@ -247,6 +247,20 @@ export const documentPins = pgTable('document_pins', {
 ]);
 
 /*
+ * A folder a user keeps documents in. It belongs to that one user and
+ * nobody else sees it.
+ */
+export const folders = pgTable('folders', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id),
+  name: text('name').notNull(),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+}, table => [
+  index('folders_user_id_idx').on(table.userId),
+]);
+
+/*
  * A report somebody sent about a document they can open but do not own,
  * kept for `DOCUMENT_REPORT_RETENTION_DAYS` as the record of what was
  * reported and what we were told; the e-mail to our inbox is only the

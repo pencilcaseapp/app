@@ -42,6 +42,7 @@ export default [
     route('otp/:otpId', 'routes/otp.tsx'),
     route('onboarding', 'routes/onboarding.tsx'),
   ]),
+  route('folders', 'routes/folders.ts'),
   route('signout', 'routes/signout.ts'),
   route('account/delete', 'routes/account-delete.ts'),
   route('upgrade', 'routes/upgrade.ts'),

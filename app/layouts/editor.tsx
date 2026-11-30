@@ -32,6 +32,7 @@ import {
   getDocumentNavigation,
   hasReachedDocumentLimit,
   type DocumentNavigation,
+  type NavigationFolder,
 } from '~/services/document';
 import { useSidebarContext } from '~/ui/sidebar-context/use-sidebar-context';
 import { useStableOrder } from '~/hooks/use-stable-order';
@@ -53,15 +54,20 @@ import { RestoreDocumentMenu } from '~/components/restore-document-menu/restore-
 import { SidebarUpgrade } from '~/components/sidebar-upgrade/sidebar-upgrade';
 import { DocumentLimitDialog } from '~/components/document-limit-dialog/document-limit-dialog';
 import { FREE_DOCUMENT_LIMIT } from '~/constants/subscription';
-import type {
-  DocumentFolder,
-  DocumentShareState,
+import {
+  folderCopies,
+  type DocumentFolder,
+  type DocumentShareState,
 } from '~/constants/document';
+import { CreateFolderDialog } from '~/components/create-folder-dialog/create-folder-dialog';
 import { FolderSwitch, type FolderSwitchItem } from '~/ui/folder-switch/folder-switch';
 import { useIsMobile } from '~/hooks/use-is-mobile';
 import { isNativeAppRequest } from '~/utils/native-app';
 import { readUserPrefs, storeUserPrefs } from '~/utils/user-prefs-cookie';
-import { getFolderSearchParam } from '~/utils/document-folder';
+import {
+  getFolderSearchParam,
+  isDocumentFolder,
+} from '~/utils/document-folder';
 import { keepFolderMiddleware } from '~/middleware/folder';
 import { SearchParamNavigation } from '~/constants/search-params';
 
@@ -93,9 +99,11 @@ function getShareState(
 }
 
 const EMPTY_NAVIGATION: DocumentNavigation = {
+  folder: 'all',
   documents: [],
   ownedCount: 0,
   counts: { all: 0, shared: 0, deleted: 0 },
+  folders: [],
 };
 
 export async function loader({ context, request }: Route.LoaderArgs) {
@@ -104,12 +112,18 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const { sidebarOpen } = prefs;
   // The URL names the folder of this tab, the cookie the one last picked
   // in any tab.
-  const folder = getFolderSearchParam(request.url) ?? prefs.folder;
+  const requestedFolder = getFolderSearchParam(request.url) ?? prefs.folder;
   // The navigation also lists the documents shared with the user, which
   // none of their free allowance is spent on, so the usage meter counts
   // the ones they created themselves instead of the entries.
-  const { documents, ownedCount: ownedDocumentCount, counts } = user
-    ? await getDocumentNavigation(user.id, folder)
+  const {
+    folder,
+    documents,
+    ownedCount: ownedDocumentCount,
+    counts,
+    folders,
+  } = user
+    ? await getDocumentNavigation(user.id, requestedFolder)
     : EMPTY_NAVIGATION;
   const navigation = documents.map(doc => ({
     id: doc.id,
@@ -125,6 +139,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     sidebarOpen,
     folder,
     folderCounts: counts,
+    folders,
     navigation,
     ownedDocumentCount,
     documentLimitReached: user
@@ -140,6 +155,7 @@ export default function LayoutEditor({
     sidebarOpen,
     folder,
     folderCounts,
+    folders,
     navigation,
     ownedDocumentCount,
     documentLimitReached,
@@ -162,6 +178,7 @@ export default function LayoutEditor({
                     <EditorSidebar
                       folder={folder}
                       folderCounts={folderCounts}
+                      folders={folders}
                       navigation={navigation}
                       ownedDocumentCount={ownedDocumentCount}
                       documentLimitReached={documentLimitReached}
@@ -190,9 +207,14 @@ type NavigationItemData = {
 };
 
 export interface EditorSidebarProps extends PropsWithChildren {
-  /** The folder the loader listed `navigation` for. */
-  folder: DocumentFolder;
+  /**
+   * The folder the loader listed `navigation` for, one of the fixed ones
+   * or the id of one of `folders`.
+   */
+  folder: string;
   folderCounts: Record<DocumentFolder, number>;
+  /** The user's own folders. */
+  folders: NavigationFolder[];
   navigation: NavigationItemData[];
   /** Documents the user created themselves, what the meter shows. */
   ownedDocumentCount: number;
@@ -223,6 +245,7 @@ const EMPTY_FOLDER_COPIES: Record<DocumentFolder, string> = {
 function EditorSidebar({
   folder,
   folderCounts,
+  folders,
   navigation,
   ownedDocumentCount,
   documentLimitReached,
@@ -268,7 +291,7 @@ function EditorSidebar({
   // The switch shows the picked folder straight away and keeps showing
   // it until the loader lists that folder. The revalidation settles a
   // moment before its data renders, so it cannot be the signal.
-  const [pendingFolder, setPendingFolder] = useState<DocumentFolder>();
+  const [pendingFolder, setPendingFolder] = useState<string>();
   if (pendingFolder === folder) {
     setPendingFolder(undefined);
   }
@@ -294,6 +317,8 @@ function EditorSidebar({
     .sort((a, b) => pinnedTimes.get(b.id)! - pinnedTimes.get(a.id)!);
   const unpinnedItems = stableNavigation.filter(item => !isPinned(item));
   const [isLimitDialogOpen, setIsLimitDialogOpen] = useState(false);
+  const [isCreateFolderOpen, setIsCreateFolderOpen] = useState(false);
+  const [createdFolder, setCreatedFolder] = useState<NavigationFolder>();
   // Settings lives under the open document, so the entry only exists
   // while one is open (the only editor page — `/new` always redirects).
   const documentMatch = matchPath(
@@ -314,7 +339,20 @@ function EditorSidebar({
   const checkoutUrl = documentMatch?.params.id
     ? href('/doc/:id/checkout', { id: documentMatch.params.id })
     : href('/upgrade');
-  const folderGroups: FolderSwitchItem<DocumentFolder>[][] = [
+  // A folder just created is listed before the loader lists it, so the
+  // switch can show it while the navigation still loads.
+  const listedFolders = createdFolder
+    && !folders.some(({ id }) => id === createdFolder.id)
+    ? [...folders, createdFolder].sort(
+        (a, b) => a.name.localeCompare(b.name, undefined, {
+          sensitivity: 'base',
+        }),
+      )
+    : folders;
+  const folderLabel = isDocumentFolder(folder)
+    ? FOLDER_LABELS[folder]
+    : listedFolders.find(({ id }) => id === folder)?.name;
+  const folderGroups: FolderSwitchItem<string>[][] = [
     [
       {
         value: 'all',
@@ -328,8 +366,6 @@ function EditorSidebar({
         icon: 'users',
         count: folderCounts.shared,
       },
-    ],
-    [
       {
         value: 'deleted',
         label: FOLDER_LABELS.deleted,
@@ -337,6 +373,13 @@ function EditorSidebar({
         count: folderCounts.deleted,
       },
     ],
+    // Nothing can be moved into a folder yet.
+    listedFolders.map(({ id, name }) => ({
+      value: id,
+      label: name,
+      icon: 'space',
+      count: 0,
+    })),
   ];
 
   useEffect(() => {
@@ -414,7 +457,7 @@ function EditorSidebar({
     );
   };
 
-  const switchFolder = async (nextFolder: DocumentFolder) => {
+  const switchFolder = async (nextFolder: string) => {
     setPendingFolder(nextFolder);
     // The URL keeps the folder for this tab, the cookie for the next
     // page that names none.
@@ -435,12 +478,31 @@ function EditorSidebar({
                 groups={folderGroups}
                 value={pendingFolder ?? folder}
                 onValueChange={folder => void switchFolder(folder)}
-              />
+                onNewFolder={() => setIsCreateFolderOpen(true)}
+              >
+                <CreateFolderDialog
+                  open={isCreateFolderOpen}
+                  onOpenChange={setIsCreateFolderOpen}
+                  onCreated={(createdFolder) => {
+                    setCreatedFolder(createdFolder);
+                    void switchFolder(createdFolder.id);
+                  }}
+                />
+              </FolderSwitch>
             </SidebarStickyHeader>
             {stableNavigation.length === 0
               ? (
                   <DocumentListEmpty icon="no-docs">
-                    {EMPTY_FOLDER_COPIES[folder]}
+                    {isDocumentFolder(folder)
+                      ? EMPTY_FOLDER_COPIES[folder]
+                      : (
+                          <>
+                            {folderCopies.empty}
+                            <span className="mt-1 block font-normal text-balance">
+                              {folderCopies.emptyHint}
+                            </span>
+                          </>
+                        )}
                   </DocumentListEmpty>
                 )
               : (
@@ -449,7 +511,7 @@ function EditorSidebar({
                     // not glide into the places of the other.
                     key={folder}
                     ref={listRef}
-                    aria-label={FOLDER_LABELS[folder]}
+                    aria-label={folderLabel}
                     aria-busy={isSwitchingFolder}
                     className="flex flex-col gap-1.5"
                   >

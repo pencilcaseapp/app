@@ -20,8 +20,12 @@ const groups: FolderSwitchItem<string>[][] = [
   [
     { value: 'all', label: 'All Docs', icon: 'space', count: 46 },
     { value: 'shared', label: 'Shared with you', icon: 'users', count: 6 },
+    { value: 'deleted', label: 'Deleted', icon: 'trash', count: 2 },
   ],
-  [{ value: 'deleted', label: 'Deleted', icon: 'trash', count: 2 }],
+  [
+    { value: 'clients', label: 'Clients', icon: 'space', count: 0 },
+    { value: 'private', label: 'Private', icon: 'space', count: 0 },
+  ],
 ];
 
 export const BasicExample: Story = {
@@ -32,6 +36,25 @@ export const BasicExample: Story = {
     return (
       <div className="w-62.5 p-3">
         <FolderSwitch groups={groups} value={value} onValueChange={setValue} />
+      </div>
+    );
+  },
+};
+
+/** With the row that opens the dialog for a new folder. */
+export const WithNewFolder: Story = {
+  render: () => {
+    // eslint-disable-next-line @eslint-react/rules-of-hooks
+    const [value, setValue] = useState('all');
+
+    return (
+      <div className="w-62.5 p-3">
+        <FolderSwitch
+          groups={groups}
+          value={value}
+          onValueChange={setValue}
+          onNewFolder={() => undefined}
+        />
       </div>
     );
   },

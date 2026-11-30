@@ -123,3 +123,12 @@ export const documentReportCopies = {
   tooManyReports: 'Too many reports. Please try again later',
   sent: 'Thanks, we received your report',
 };
+
+export const MAX_FOLDER_NAME_LENGTH = 100;
+
+export const folderCopies = {
+  nameRequired: 'Give the folder a name',
+  nameTooLong: `Keep it under ${MAX_FOLDER_NAME_LENGTH} characters`,
+  empty: 'No documents in this folder',
+  emptyHint: 'Move an existing document here or create a new one.',
+};

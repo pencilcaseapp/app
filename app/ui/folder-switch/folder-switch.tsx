@@ -36,7 +36,18 @@ export type FolderSwitchProps<Value extends string> = {
   onValueChange: (value: Value) => void;
   /** The heading of the sheet on mobile. */
   title?: string;
+  /** Offers a new folder after the list. */
+  onNewFolder?: () => void;
+  /**
+   * The dialogs the switch opens, rendered inside its sheet on mobile so
+   * they stack on it. Changing the value closes the sheet.
+   */
+  children?: ReactNode;
 };
+
+/** The select's value of the new folder row, which opens no folder. */
+const NEW_FOLDER_VALUE = 'new-folder';
+const NEW_FOLDER_LABEL = 'New folder';
 
 const FolderCount = ({ count, className }: {
   count: number;
@@ -123,76 +134,102 @@ export const FolderSwitch = <Value extends string>(
     : <FolderSwitchSelect {...props} />;
 };
 
+const selectItemClasses = classNames(
+  menuItemClasses,
+  'cursor-pointer select-none gap-2 text-sm',
+  'text-pca-grey-900 dark:text-pca-white',
+  'data-selected:bg-pca-grey-100 dark:data-selected:bg-pca-grey-700/50',
+  // Base UI highlights the open folder as soon as the list opens, so
+  // only the pointer and the keyboard mark a row.
+  'hover:bg-pca-grey-200 dark:hover:bg-pca-grey-700',
+  'focus-visible:bg-pca-grey-200',
+  'dark:focus-visible:bg-pca-grey-700',
+);
+
 const FolderSwitchSelect = <Value extends string>({
   groups,
   value,
   onValueChange,
+  onNewFolder,
+  children,
 }: FolderSwitchProps<Value>) => {
   const current = groups.flat().find(item => item.value === value);
 
   return (
-    <BaseSelect.Root
-      value={value}
-      onValueChange={next => next !== null && onValueChange(next)}
-    >
-      <BaseSelect.Trigger
-        aria-label="Folder"
-        render={current && <FolderSwitchTrigger item={current} />}
-      />
-      <BaseSelect.Portal>
-        <BaseSelect.Positioner
-          alignItemWithTrigger={false}
-          align="start"
-          sideOffset={4}
-          className="z-50"
-        >
-          <BaseSelect.Popup
-            className={classNames(
-              menuShellClasses,
-              menuSurfaceClasses.solid,
-              'w-(--anchor-width) origin-top-left outline-0',
-              'data-open:animate-scale-in data-closed:animate-scale-out',
-            )}
+    <>
+      <BaseSelect.Root<string>
+        value={value}
+        onValueChange={(next) => {
+          if (next === NEW_FOLDER_VALUE) {
+            onNewFolder?.();
+          }
+          else if (next !== null) {
+            onValueChange(next as Value);
+          }
+        }}
+      >
+        <BaseSelect.Trigger
+          aria-label="Folder"
+          render={current && <FolderSwitchTrigger item={current} />}
+        />
+        <BaseSelect.Portal>
+          <BaseSelect.Positioner
+            alignItemWithTrigger={false}
+            align="start"
+            sideOffset={4}
+            className="z-50"
           >
-            <BaseSelect.List
-              aria-label="Folders"
-              className="flex flex-col gap-0.5"
-            >
-              {withSeparators(
-                groups,
-                item => (
-                  <BaseSelect.Item
-                    key={item.value}
-                    value={item.value}
-                    className={classNames(
-                      menuItemClasses,
-                      'cursor-pointer select-none gap-2 text-sm',
-                      'text-pca-grey-900 dark:text-pca-white',
-                      // Base UI highlights the open folder as soon as the
-                      // list opens, so only the pointer and the keyboard
-                      // mark a row.
-                      'hover:bg-pca-grey-200 dark:hover:bg-pca-grey-700',
-                      'focus-visible:bg-pca-grey-200',
-                      'dark:focus-visible:bg-pca-grey-700',
-                    )}
-                  >
-                    <Icon icon={item.icon} className="size-5 shrink-0" />
-                    <BaseSelect.ItemText className="min-w-0 flex-1 truncate">
-                      {item.label}
-                    </BaseSelect.ItemText>
-                    <FolderMarker
-                      isCurrent={item.value === value}
-                      count={item.count}
-                    />
-                  </BaseSelect.Item>
-                ),
-                <BaseSelect.Separator className="my-1 h-px shrink-0 bg-pca-grey-200 dark:bg-pca-grey-700" />,
+            <BaseSelect.Popup
+              className={classNames(
+                menuShellClasses,
+                menuSurfaceClasses.solid,
+                'w-(--anchor-width) origin-top-left outline-0',
+                'max-h-(--available-height) overflow-y-auto',
+                'data-open:animate-scale-in data-closed:animate-scale-out',
               )}
-            </BaseSelect.List>
-          </BaseSelect.Popup>
-        </BaseSelect.Positioner>
-      </BaseSelect.Portal>
-    </BaseSelect.Root>
+            >
+              <BaseSelect.List
+                aria-label="Folders"
+                className="flex flex-col gap-0.5"
+              >
+                {withSeparators(
+                  groups,
+                  item => (
+                    <BaseSelect.Item
+                      key={item.value}
+                      value={item.value}
+                      className={selectItemClasses}
+                    >
+                      <Icon icon={item.icon} className="size-5 shrink-0" />
+                      <BaseSelect.ItemText className="min-w-0 flex-1 truncate">
+                        {item.label}
+                      </BaseSelect.ItemText>
+                      <FolderMarker
+                        isCurrent={item.value === value}
+                        count={item.count}
+                      />
+                    </BaseSelect.Item>
+                  ),
+                  <BaseSelect.Separator className="my-1 h-px shrink-0 bg-pca-grey-200 dark:bg-pca-grey-700" />,
+                )}
+                {onNewFolder && (
+                  <BaseSelect.Item
+                    value={NEW_FOLDER_VALUE}
+                    className={selectItemClasses}
+                  >
+                    <Icon icon="create-space" className="size-5 shrink-0" />
+                    <BaseSelect.ItemText className="min-w-0 flex-1 truncate">
+                      {NEW_FOLDER_LABEL}
+                    </BaseSelect.ItemText>
+                  </BaseSelect.Item>
+                )}
+              </BaseSelect.List>
+            </BaseSelect.Popup>
+          </BaseSelect.Positioner>
+        </BaseSelect.Portal>
+      </BaseSelect.Root>
+      {children}
+    </>
   );
 };
 
@@ -201,9 +238,18 @@ const FolderSwitchSheet = <Value extends string>({
   value,
   onValueChange,
   title = 'Folders',
+  onNewFolder,
+  children,
 }: FolderSwitchProps<Value>) => {
   const [isOpen, setIsOpen] = useState(false);
+  const [openValue, setOpenValue] = useState(value);
   const current = groups.flat().find(item => item.value === value);
+
+  // A folder opened from a dialog stacked on the sheet closes it too.
+  if (openValue !== value) {
+    setOpenValue(value);
+    setIsOpen(false);
+  }
 
   return (
     <ResponsiveDialog open={isOpen} onOpenChange={setIsOpen}>
@@ -248,9 +294,22 @@ const FolderSwitchSheet = <Value extends string>({
               ),
               <Separator className="my-1" />,
             )}
+            {onNewFolder && (
+              <button
+                type="button"
+                onClick={onNewFolder}
+                className={classNames(sheetRowClasses, 'pr-4!')}
+              >
+                <Icon icon="create-space" className="shrink-0" />
+                <span className="min-w-0 flex-1 truncate">
+                  {NEW_FOLDER_LABEL}
+                </span>
+              </button>
+            )}
           </div>
         </DrawerContentInner>
       </DrawerContent>
+      {children}
     </ResponsiveDialog>
   );
 };

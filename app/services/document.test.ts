@@ -1,5 +1,6 @@
 // @vitest-environment node
 
+import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import sharp from 'sharp';
 import {
@@ -14,6 +15,7 @@ import {
   createDocument,
   getDocumentList,
   getDocumentNavigation,
+  createFolder,
   getSharedDocumentList,
   getLatestDocumentId,
   CreateDocumentError,
@@ -183,6 +185,13 @@ vi.mock('~/repos/document-report', () => ({
 }));
 
 const countEmailLogsByUserMock = vi.fn();
+const getUserFoldersMock = vi.fn().mockResolvedValue([]);
+const createFolderRowMock = vi.fn();
+vi.mock('~/repos/folder', () => ({
+  getUserFolders: (...args: unknown[]) => getUserFoldersMock(...args),
+  createFolder: (...args: unknown[]) => createFolderRowMock(...args),
+}));
+
 vi.mock('~/repos/email-log', () => ({
   countEmailLogsByUser: (...args: unknown[]) =>
     countEmailLogsByUserMock(...args),
@@ -1195,6 +1204,55 @@ describe('getDocumentNavigation', () => {
       .toStrictEqual(['deleted']);
     expect(navigation.counts).toStrictEqual({ all: 2, shared: 0, deleted: 1 });
     expect(getDocumentListMock).not.toHaveBeenCalled();
+  });
+
+  it('opens a folder of the user\'s own, empty for now', async () => {
+    countDocumentsMock.mockResolvedValue({ owned: 2, deleted: 1 });
+    getSharedDocumentListMock.mockResolvedValue([]);
+    getDeletedUserIdsMock.mockResolvedValueOnce([]);
+    const folder = { id: randomUUID(), name: 'Work' };
+    getUserFoldersMock.mockResolvedValueOnce([folder]);
+
+    const navigation = await getDocumentNavigation(userFixture.id, folder.id);
+
+    expect(getUserFoldersMock).toHaveBeenCalledWith(userFixture.id);
+    expect(navigation.folder).toBe(folder.id);
+    expect(navigation.folders).toStrictEqual([folder]);
+    expect(navigation.documents).toStrictEqual([]);
+    expect(navigation.counts).toStrictEqual({ all: 2, shared: 0, deleted: 1 });
+    expect(getDeletedDocumentListMock).not.toHaveBeenCalled();
+  });
+
+  it('lists all documents for a folder that is not the user\'s', async () => {
+    countDocumentsMock.mockResolvedValue({ owned: 1, deleted: 0 });
+    getDocumentListMock.mockResolvedValue([
+      { id: 'own', userId: userFixture.id },
+    ]);
+    getDeletedUserIdsMock.mockResolvedValueOnce([]);
+    getUserFoldersMock.mockResolvedValueOnce([]);
+
+    const navigation = await getDocumentNavigation(
+      userFixture.id,
+      randomUUID(),
+    );
+
+    expect(navigation.folder).toBe('all');
+    expect(navigation.documents.map(({ id }) => id)).toStrictEqual(['own']);
+  });
+});
+
+describe('createFolder', () => {
+  it('creates a folder with the trimmed name', async () => {
+    const folder = { id: randomUUID(), name: 'Work' };
+    createFolderRowMock.mockResolvedValueOnce({ ...folder, extra: true });
+
+    const result = await createFolder(userFixture, '  Work ');
+
+    expect(createFolderRowMock).toHaveBeenCalledWith({
+      userId: userFixture.id,
+      name: 'Work',
+    });
+    expect(result).toStrictEqual(folder);
   });
 });
 
