@@ -17,12 +17,6 @@ import {
 import { SocketClientProvider } from '~/contexts/socket-client';
 import { DocumentListEmpty } from '~/ui/document-list-empty/document-list-empty';
 import { DocumentItem } from '~/ui/document-item/document-item';
-import { DropdownMenu } from '~/ui/dropdown-menu/dropdown-menu';
-import { DropdownMenuContent } from '~/ui/dropdown-menu/dropdown-menu-content';
-import { DropdownMenuItem } from '~/ui/dropdown-menu/dropdown-menu-item';
-import { DropdownMenuPortal } from '~/ui/dropdown-menu/dropdown-menu-portal';
-import { DropdownMenuSeparator } from '~/ui/dropdown-menu/dropdown-menu-separator';
-import { DropdownMenuTrigger } from '~/ui/dropdown-menu/dropdown-menu-trigger';
 import { Icon } from '~/ui/icon/icon';
 import { NavigationItem } from '~/ui/navigation-item/navigation-item';
 import { Separator } from '~/ui/separator/separator';
@@ -49,14 +43,12 @@ import {
 import { LeavingDocumentProvider } from '~/contexts/leaving-document';
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
   type PropsWithChildren,
 } from 'react';
-import {
-  DeleteDocumentDialog,
-  type DocumentToDelete,
-} from '~/components/delete-document-dialog/delete-document-dialog';
+import { DocumentRowMenu } from '~/components/document-row-menu/document-row-menu';
 import { RestoreDocumentMenu } from '~/components/restore-document-menu/restore-document-menu';
 import { SidebarUpgrade } from '~/components/sidebar-upgrade/sidebar-upgrade';
 import { DocumentLimitDialog } from '~/components/document-limit-dialog/document-limit-dialog';
@@ -251,8 +243,17 @@ function EditorSidebar({
   const activeDocument = useActiveDocumentTitle();
   const { closeOnNavigate } = useSidebarContext();
   const { editedDocumentId } = useEditedDocument();
+  // The row being deleted stays until its delete sheet is gone: the sheet
+  // lives in the row's menu, and goes when the row does.
+  const [deletingItem, setDeletingItem] = useState<NavigationItemData>();
+  const listedNavigation = useMemo(
+    () => deletingItem && !navigation.some(item => item.id === deletingItem.id)
+      ? [...navigation, deletingItem]
+      : navigation,
+    [navigation, deletingItem],
+  );
   const [stableNavigation, moveToTop] = useStableOrder(
-    navigation,
+    listedNavigation,
     getNavigationKey,
   );
   // The editor's title for a document runs ahead of the one the loader
@@ -292,11 +293,6 @@ function EditorSidebar({
     .filter(isPinned)
     .sort((a, b) => pinnedTimes.get(b.id)! - pinnedTimes.get(a.id)!);
   const unpinnedItems = stableNavigation.filter(item => !isPinned(item));
-  // The document stays set while the dialog animates out, so its
-  // title does not vanish from the copy mid-close.
-  const [documentToDelete, setDocumentToDelete]
-    = useState<DocumentToDelete>();
-  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isLimitDialogOpen, setIsLimitDialogOpen] = useState(false);
   // Settings lives under the open document, so the entry only exists
   // while one is open (the only editor page — `/new` always redirects).
@@ -388,48 +384,24 @@ function EditorSidebar({
           actionArea={folder === 'deleted'
             ? <RestoreDocumentMenu documentId={item.id} title={label} />
             : (
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    iconTitle="Item options"
-                    ref={(trigger) => {
-                      if (trigger && focusAfterMoveRef.current === item.id) {
-                        focusAfterMoveRef.current = undefined;
-                        trigger.focus({ preventScroll: true });
-                      }
-                    }}
-                  />
-                  <DropdownMenuPortal>
-                    <DropdownMenuContent
-                      align={isMobile ? 'end' : 'start'}
-                      sheetTitle={label}
-                    >
-                      <DropdownMenuItem
-                        as="button"
-                        onClick={() => setPinned(item)}
-                        icon="pin"
-                      >
-                        {isPinned(item) ? 'Unpin' : 'Pin'}
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        as="button"
-                        onClick={() => {
-                          setDocumentToDelete({
-                            id: item.id,
-                            title: label,
-                            shared: item.shareState !== 'private',
-                            isOwner: item.isOwner,
-                          });
-                          setIsDeleteDialogOpen(true);
-                        }}
-                        color="danger"
-                        icon="trash"
-                      >
-                        Delete
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenuPortal>
-                </DropdownMenu>
+                <DocumentRowMenu
+                  document={{
+                    id: item.id,
+                    title: label,
+                    shared: item.shareState !== 'private',
+                    isOwner: item.isOwner,
+                  }}
+                  isPinned={isPinned(item)}
+                  onPinnedChange={() => setPinned(item)}
+                  triggerRef={(trigger) => {
+                    if (trigger && focusAfterMoveRef.current === item.id) {
+                      focusAfterMoveRef.current = undefined;
+                      trigger.focus({ preventScroll: true });
+                    }
+                  }}
+                  onDeleteOpen={() => setDeletingItem(item)}
+                  onDeleteClosed={() => setDeletingItem(undefined)}
+                />
               )}
         >
           {label}
@@ -502,11 +474,6 @@ function EditorSidebar({
                     ]}
                   </ul>
                 )}
-            <DeleteDocumentDialog
-              document={documentToDelete}
-              open={isDeleteDialogOpen}
-              onOpenChange={setIsDeleteDialogOpen}
-            />
             {/* Not in the bottom area, which the slim sidebar
                     renders a second time. */}
             <DocumentLimitDialog
