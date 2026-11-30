@@ -279,6 +279,14 @@ test.describe('folders', () => {
     await userA.sidebar.deleteFolder(folder);
     await expect(userA.page).toHaveURL(/\?folder=all$/);
     await expect(userA.sidebar.document(heading)).toBeVisible();
+    // The switch no longer lists it, though this tab created it.
+    await userA.sidebar.folderSwitch.click();
+    await expect(userA.page.getByRole('option', { name: /^All Docs/ }))
+      .toBeVisible();
+    await expect(
+      userA.page.getByRole('option', { name: new RegExp(`^${folder}`) }),
+    ).toHaveCount(0);
+    await userA.page.keyboard.press('Escape');
     const nextTab = new Sidebar(await userA.page.context().newPage());
     await nextTab.page.goto(url);
     await expect(nextTab.page).toHaveURL(`${url}?folder=all`);
