@@ -1373,6 +1373,23 @@ describe('moveDocument', () => {
     expect(result).toStrictEqual([MoveDocumentError.NotFound]);
   });
 
+  it('takes the user\'s document out of its folder', async () => {
+    setDocumentFolderMock.mockResolvedValueOnce({
+      id: documentFixture.id,
+      folderId: null,
+    });
+
+    const result = await moveDocument(documentFixture.id, userFixture, null);
+
+    expect(getUserFolderMock).not.toHaveBeenCalled();
+    expect(setDocumentFolderMock).toHaveBeenCalledWith({
+      documentId: documentFixture.id,
+      ownerId: userFixture.id,
+      folderId: null,
+    });
+    expect(result).toStrictEqual([null]);
+  });
+
   it('refuses a document the user does not own', async () => {
     getUserFolderMock.mockResolvedValueOnce(folder);
     setDocumentFolderMock.mockResolvedValueOnce(undefined);

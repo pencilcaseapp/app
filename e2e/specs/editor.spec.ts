@@ -309,6 +309,12 @@ test.describe('folders', () => {
     await expect(userA.sidebar.document(title)).toHaveCount(0);
     await userA.sidebar.openFolder(second);
     await expect(userA.sidebar.document(title)).toBeVisible();
+
+    // Taken out of its folder, it is only under All Docs.
+    await userA.sidebar.removeFromFolder(title);
+    await expect(userA.sidebar.document(title)).toHaveCount(0);
+    await userA.sidebar.openFolder('All Docs');
+    await expect(userA.sidebar.document(title)).toBeVisible();
   });
 });
 

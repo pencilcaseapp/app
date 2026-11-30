@@ -967,25 +967,27 @@ export enum MoveDocumentError {
 export type MoveDocumentResult = [MoveDocumentError] | [null];
 
 /**
- * Files one of the user's own documents in one of their own folders. A
- * document shared with them stays where its owner keeps it, and a deleted
- * one cannot move.
+ * Files one of the user's own documents in one of their own folders, or
+ * takes it out of its folder with `null`. A document shared with them
+ * stays where its owner keeps it, and a deleted one cannot move.
  */
 export async function moveDocument(
   documentId: string,
   user: { id: string },
-  folderId: string,
+  folderId: string | null,
 ): Promise<MoveDocumentResult> {
-  const folder = await getUserFolder(user.id, folderId);
+  const folder = folderId === null
+    ? null
+    : await getUserFolder(user.id, folderId);
 
-  if (!folder) {
+  if (folder === undefined) {
     return [MoveDocumentError.NotFound];
   }
 
   const document = await setDocumentFolder({
     documentId,
     ownerId: user.id,
-    folderId: folder.id,
+    folderId: folder?.id ?? null,
   });
 
   return document ? [null] : [MoveDocumentError.NotFound];
