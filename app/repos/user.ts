@@ -10,23 +10,6 @@ export type UserSession = InferSelectModel<typeof sessions>;
 
 const SESSION_REFRESH_THRESHOLD_MS = 179 * 24 * 60 * 60 * 1000;
 
-export async function createUser(input: {
-  email: string;
-  name?: string;
-  newsletter?: boolean;
-  onboarded?: boolean;
-}) {
-  const { email, name, newsletter, onboarded } = input;
-  const response = await db.insert(users).values({
-    email,
-    name,
-    newsletter,
-    onboarded,
-  }).returning();
-
-  return response[0];
-}
-
 export async function getUser(id: string) {
   if (!isUuid(id)) {
     return undefined;

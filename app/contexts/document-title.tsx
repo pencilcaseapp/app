@@ -64,10 +64,7 @@ export function useDocumentTitle(
     ?? initialTitle
     ?? DEFAULT_DOCUMENT_TITLE;
 
-  return useMemo(
-    () => [title, setTitle] as const,
-    [title, setTitle],
-  );
+  return [title, setTitle] as const;
 }
 
 /**

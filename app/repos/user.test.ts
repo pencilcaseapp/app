@@ -1,36 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { createUser, createUserSession, deleteSessionsExpiredBefore, expireAllUserSessions, expireOtherUserSessions, expireUserSession, getOrCreateUserByEmail, getUser, getUserByCreemCustomerId, getUserByEmail, getAndRefreshUserSession, getDeletedUserIds, getUserIdsDeletedBefore, getUserSession, hardDeleteUser, lockUserDeletedBefore, markUserDeleted, restoreDeletedUser, updateUser } from './user';
+import { createUserSession, deleteSessionsExpiredBefore, expireAllUserSessions, expireOtherUserSessions, expireUserSession, getOrCreateUserByEmail, getUser, getUserByCreemCustomerId, getUserByEmail, getAndRefreshUserSession, getDeletedUserIds, getUserIdsDeletedBefore, getUserSession, hardDeleteUser, lockUserDeletedBefore, markUserDeleted, restoreDeletedUser, updateUser } from './user';
 import { db, transaction } from '~/db';
 import { users } from '~/db/schema';
 import { eq } from 'drizzle-orm';
 import { createExpiredUserSession, createTestUser, createValidUserSession } from '~/test/data-factories/user';
 import { faker } from '@faker-js/faker';
-
-describe('createUser', () => {
-  it('creates a user', async () => {
-    const userInput = {
-      email: faker.internet.email(),
-      name: faker.person.fullName(),
-      newsletter: faker.datatype.boolean(),
-      onboarded: faker.datatype.boolean(),
-    };
-
-    const user = await createUser(userInput);
-
-    expect(user).toStrictEqual({
-      id: expect.any(String),
-      email: user.email,
-      name: user.name,
-      newsletter: user.newsletter,
-      onboarded: user.onboarded,
-      hasSubscription: false,
-      creemCustomerId: null,
-      createdAt: expect.any(Date),
-      updatedAt: expect.any(Date),
-      deletedAt: null,
-    });
-  });
-});
 
 describe('getUser', () => {
   it('returns a user', async () => {

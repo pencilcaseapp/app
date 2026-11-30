@@ -164,23 +164,6 @@ export async function getInvitedCollaborators(documentId: string) {
     .orderBy(asc(documentCollaborators.createdAt));
 }
 
-export async function getDocumentTitle(id: string) {
-  if (!isUuid(id)) {
-    return undefined;
-  }
-
-  const doc = await db.query.documents.findFirst({
-    where: {
-      id,
-    },
-    columns: {
-      title: true,
-    },
-  });
-
-  return doc?.title ?? null;
-}
-
 /**
  * The documents the user owns or collaborates on, deleted ones left out.
  * `inviteShared` says whether anybody was invited to the document by

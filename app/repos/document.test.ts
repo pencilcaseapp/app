@@ -19,7 +19,6 @@ import {
   getDocumentAssets,
   getDocumentForViewer,
   getDocumentList,
-  getDocumentTitle,
   getInvitedCollaborators,
   getOwnedDocumentIds,
   getSharedDocumentList,
@@ -100,16 +99,6 @@ describe('getDocument', () => {
     const document = await getDocument(fixture.id);
 
     expect(document).toStrictEqual(fixture);
-  });
-});
-
-describe('getDocumentTitle', () => {
-  it('returns a document title by id', async () => {
-    const user = await createTestUser();
-    const fixture = await createDocumentWithTitle(user.id);
-    const documentTitle = await getDocumentTitle(fixture.id);
-
-    expect(documentTitle).toBe(fixture.title);
   });
 });
 

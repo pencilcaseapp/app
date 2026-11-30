@@ -70,6 +70,4 @@ export const theme = `@theme {
   --radius-xl: 12px;
 }`;
 
-export const contentWidth = 'max-w-[296px]';
-
 export const assetsUrl = 'https://docs.pencilcase.app';

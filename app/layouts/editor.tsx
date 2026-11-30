@@ -626,152 +626,150 @@ function EditorSidebar({
   };
 
   return (
-    <>
-      <Sidebar
-        content={(
-          <>
-            <SidebarStickyHeader>
-              <FolderSwitch
-                groups={folderGroups}
-                value={pendingFolder ?? folder}
-                onValueChange={folder => void switchFolder(folder)}
-                onNewFolder={() => setIsCreateFolderOpen(true)}
-                actionArea={menuFolder && (
-                  // Out of sight once the deleted folder has left, while
-                  // its sheet still closes.
-                  <div className={openFolder ? 'contents' : 'invisible'}>
-                    <FolderMenu
-                      folder={menuFolder}
-                      onDeleteOpen={() => setDeletingFolder(openFolder)}
-                      onDeleted={() => switchFolder('all')}
-                      onDeleteClosed={() => setDeletingFolder(undefined)}
-                    />
-                  </div>
-                )}
-              >
-                <CreateFolderDialog
-                  open={isCreateFolderOpen}
-                  onOpenChange={setIsCreateFolderOpen}
-                  onCreated={(createdFolder) => {
-                    setCreatedFolder(createdFolder);
-                    void switchFolder(createdFolder.id);
-                  }}
-                />
-              </FolderSwitch>
-            </SidebarStickyHeader>
-            {shownNavigation.length === 0
-              ? (
-                  <DocumentListEmpty icon="no-docs">
-                    {isDocumentFolder(folder)
-                      ? EMPTY_FOLDER_COPIES[folder]
-                      : (
-                          <>
-                            {folderCopies.empty}
-                            <span className="mt-1 block font-normal text-balance">
-                              {folderCopies.emptyHint}
-                            </span>
-                          </>
-                        )}
-                  </DocumentListEmpty>
-                )
-              : (
-                  <ul
-                    // A new list for every folder, so the rows of one do
-                    // not glide into the places of the other.
-                    key={folder}
-                    ref={listRef}
-                    aria-label={folderLabel}
-                    aria-busy={isSwitchingFolder}
-                    className="flex flex-col gap-1.5"
-                  >
-                    {/*
-                      The heading and the rule are decorative: each pinned
-                      row says so itself.
-                    */}
-                    {[
-                      pinnedItems.length > 0 && (
-                        <li
-                          key="pinned-heading"
-                          aria-hidden="true"
-                          className="flex h-8 items-center gap-2 pl-3 text-xs text-pca-grey-500"
-                        >
-                          <Icon icon="pin" className="size-4 shrink-0" />
-                          Pinned
-                        </li>
-                      ),
-                      ...pinnedItems.map(renderItem),
-                      pinnedItems.length > 0 && unpinnedItems.length > 0 && (
-                        <li key="pinned-separator" aria-hidden="true">
-                          <Separator decorative className="my-1" />
-                        </li>
-                      ),
-                      ...unpinnedItems.map(renderItem),
-                    ]}
-                  </ul>
-                )}
-            {/* Not in the bottom area, which the slim sidebar
-                    renders a second time. */}
-            <DocumentLimitDialog
-              checkoutUrl={isNativeApp ? undefined : checkoutUrl}
-              open={isLimitDialogOpen}
-              onOpenChange={setIsLimitDialogOpen}
+    <Sidebar
+      content={(
+        <>
+          <SidebarStickyHeader>
+            <FolderSwitch
+              groups={folderGroups}
+              value={pendingFolder ?? folder}
+              onValueChange={folder => void switchFolder(folder)}
+              onNewFolder={() => setIsCreateFolderOpen(true)}
+              actionArea={menuFolder && (
+                // Out of sight once the deleted folder has left, while
+                // its sheet still closes.
+                <div className={openFolder ? 'contents' : 'invisible'}>
+                  <FolderMenu
+                    folder={menuFolder}
+                    onDeleteOpen={() => setDeletingFolder(openFolder)}
+                    onDeleted={() => switchFolder('all')}
+                    onDeleteClosed={() => setDeletingFolder(undefined)}
+                  />
+                </div>
+              )}
+            >
+              <CreateFolderDialog
+                open={isCreateFolderOpen}
+                onOpenChange={setIsCreateFolderOpen}
+                onCreated={(createdFolder) => {
+                  setCreatedFolder(createdFolder);
+                  void switchFolder(createdFolder.id);
+                }}
+              />
+            </FolderSwitch>
+          </SidebarStickyHeader>
+          {shownNavigation.length === 0
+            ? (
+                <DocumentListEmpty icon="no-docs">
+                  {isDocumentFolder(folder)
+                    ? EMPTY_FOLDER_COPIES[folder]
+                    : (
+                        <>
+                          {folderCopies.empty}
+                          <span className="mt-1 block font-normal text-balance">
+                            {folderCopies.emptyHint}
+                          </span>
+                        </>
+                      )}
+                </DocumentListEmpty>
+              )
+            : (
+                <ul
+                  // A new list for every folder, so the rows of one do
+                  // not glide into the places of the other.
+                  key={folder}
+                  ref={listRef}
+                  aria-label={folderLabel}
+                  aria-busy={isSwitchingFolder}
+                  className="flex flex-col gap-1.5"
+                >
+                  {/*
+                    The heading and the rule are decorative: each pinned
+                    row says so itself.
+                  */}
+                  {[
+                    pinnedItems.length > 0 && (
+                      <li
+                        key="pinned-heading"
+                        aria-hidden="true"
+                        className="flex h-8 items-center gap-2 pl-3 text-xs text-pca-grey-500"
+                      >
+                        <Icon icon="pin" className="size-4 shrink-0" />
+                        Pinned
+                      </li>
+                    ),
+                    ...pinnedItems.map(renderItem),
+                    pinnedItems.length > 0 && unpinnedItems.length > 0 && (
+                      <li key="pinned-separator" aria-hidden="true">
+                        <Separator decorative className="my-1" />
+                      </li>
+                    ),
+                    ...unpinnedItems.map(renderItem),
+                  ]}
+                </ul>
+              )}
+          {/* Not in the bottom area, which the slim sidebar
+                  renders a second time. */}
+          <DocumentLimitDialog
+            checkoutUrl={isNativeApp ? undefined : checkoutUrl}
+            open={isLimitDialogOpen}
+            onOpenChange={setIsLimitDialogOpen}
+          />
+        </>
+      )}
+      // The upgrade area adds the meter block, the button, and the
+      // column gap on top of the footer's base height.
+      reservedFooterHeight={showUpgrade && !isNativeApp ? 223 : 123}
+      bottomArea={(
+        <>
+          {showUpgrade && !isNativeApp && (
+            <SidebarUpgrade
+              documentCount={ownedDocumentCount}
+              documentLimit={FREE_DOCUMENT_LIMIT}
+              to={upgradeUrl}
             />
-          </>
-        )}
-        // The upgrade area adds the meter block, the button, and the
-        // column gap on top of the footer's base height.
-        reservedFooterHeight={showUpgrade && !isNativeApp ? 223 : 123}
-        bottomArea={(
-          <>
-            {showUpgrade && !isNativeApp && (
-              <SidebarUpgrade
-                documentCount={ownedDocumentCount}
-                documentLimit={FREE_DOCUMENT_LIMIT}
-                to={upgradeUrl}
-              />
-            )}
-            {documentLimitReached
-              ? (
-                  <NavigationItem
-                    // The sidebar stays open on mobile, the drawer
-                    // stacks on top of it.
-                    onClick={() => setIsLimitDialogOpen(true)}
-                    title="Create Doc"
-                    icon="create-doc"
-                    as="button"
-                    type="button"
-                  />
-                )
-              : (
-                  <NavigationItem
-                    onClick={closeOnNavigate}
-                    title="Create Doc"
-                    to={href('/new')}
-                    icon="create-doc"
-                    as={NavLink}
-                  />
-                )}
-            {settingsUrl && (
-              <NavigationItem
-                // On mobile the sidebar stays open: the settings drawer
-                // stacks on top of it instead of replacing it.
-                onClick={isMobile ? undefined : closeOnNavigate}
-                title="Settings"
-                to={settingsUrl}
-                // The dialog opens over the document, so the document
-                // keeps the scroll position it is opened from.
-                preventScrollReset
-                icon="settings"
-                // A plain link, so opening the dialog does not mark the
-                // entry as the active page.
-                as={Link}
-              />
-            )}
-          </>
-        )}
-      >
-        {children}
-      </Sidebar>
-    </>
+          )}
+          {documentLimitReached
+            ? (
+                <NavigationItem
+                  // The sidebar stays open on mobile, the drawer
+                  // stacks on top of it.
+                  onClick={() => setIsLimitDialogOpen(true)}
+                  title="Create Doc"
+                  icon="create-doc"
+                  as="button"
+                  type="button"
+                />
+              )
+            : (
+                <NavigationItem
+                  onClick={closeOnNavigate}
+                  title="Create Doc"
+                  to={href('/new')}
+                  icon="create-doc"
+                  as={NavLink}
+                />
+              )}
+          {settingsUrl && (
+            <NavigationItem
+              // On mobile the sidebar stays open: the settings drawer
+              // stacks on top of it instead of replacing it.
+              onClick={isMobile ? undefined : closeOnNavigate}
+              title="Settings"
+              to={settingsUrl}
+              // The dialog opens over the document, so the document
+              // keeps the scroll position it is opened from.
+              preventScrollReset
+              icon="settings"
+              // A plain link, so opening the dialog does not mark the
+              // entry as the active page.
+              as={Link}
+            />
+          )}
+        </>
+      )}
+    >
+      {children}
+    </Sidebar>
   );
 }
