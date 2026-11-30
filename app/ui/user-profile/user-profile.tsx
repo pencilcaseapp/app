@@ -1,6 +1,7 @@
 import type { FC } from 'react';
 import { Avatar } from '~/ui/avatar/avatar';
 import { Typography } from '~/ui/typography/typography';
+import { getDisplayName } from '~/utils/display-name';
 
 export interface UserProfileProps {
   name: string | null;
@@ -8,7 +9,7 @@ export interface UserProfileProps {
 }
 
 export const UserProfile: FC<UserProfileProps> = ({ name, email }) => {
-  const displayName = name || email;
+  const displayName = getDisplayName({ name, email });
 
   return (
     <div className="flex items-center gap-4">
