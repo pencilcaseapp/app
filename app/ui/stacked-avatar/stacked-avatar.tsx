@@ -22,7 +22,7 @@ export const StackedAvatars: React.FC<StackedAvatarsProps> = ({
     <>
       {overflowCount > 0
         ? (
-            <DropdownMenu>
+            <DropdownMenu isDropdownOnMobile>
               <DropdownMenuTrigger>
                 <button type="button" className="flex h-8 items-center justify-end -space-x-1 transition-all duration-300 ease-in-out focus:outline-hidden focus:ring-2 focus:ring-pca-grey-300 rounded-3xl px-1">
                   {visibleAvatars.map(avatar => (
@@ -50,7 +50,6 @@ export const StackedAvatars: React.FC<StackedAvatarsProps> = ({
                   align="end"
                   className="flex gap-2"
                   hideWhenDetached={false}
-                  sheetTitle="People in this document"
                 >
                   {avatars.map(avatar => (
                     <DropdownMenuItem key={avatar.id ?? avatar.name} as="div" className="cursor-default pointer-events-none">

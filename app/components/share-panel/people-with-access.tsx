@@ -144,7 +144,7 @@ const InvitedPersonRow: FC<{
         <Badge variant="neutral" size="small">Invited</Badge>
       )}
       trailing={(
-        <DropdownMenu>
+        <DropdownMenu isDropdownOnMobile>
           <DropdownMenuTrigger>
             {/*
               * Same pull as the link access chooser: the trigger's own
@@ -161,7 +161,6 @@ const InvitedPersonRow: FC<{
             <DropdownMenuContent
               align="end"
               variant="solid"
-              sheetTitle={displayName}
               className="min-w-48!"
             >
               {(Object.keys(ACCESS_LABELS) as DocumentAccess[]).map(value => (

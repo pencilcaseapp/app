@@ -6,7 +6,10 @@ import { useIsMobile } from '~/hooks/use-is-mobile';
 import { ResponsiveDialog } from '../responsive-dialog/responsive-dialog';
 import { DropdownMenuSheetContext } from './dropdown-menu-sheet-context';
 
-export type DropdownMenuProps = RadixDropdownMenuProps & PropsWithChildren;
+export type DropdownMenuProps = RadixDropdownMenuProps & PropsWithChildren & {
+  /** Stays a dropdown on mobile too, where a menu is otherwise a sheet. */
+  isDropdownOnMobile?: boolean;
+};
 
 /**
  * A menu hanging off a trigger: a dropdown on larger screens and a bottom
@@ -15,11 +18,12 @@ export type DropdownMenuProps = RadixDropdownMenuProps & PropsWithChildren;
 export const DropdownMenu: FC<DropdownMenuProps> = ({
   children,
   modal = false,
+  isDropdownOnMobile = false,
   ...radixDropdownMenuProps
 }) => {
   const isMobile = useIsMobile();
 
-  if (isMobile) {
+  if (isMobile && !isDropdownOnMobile) {
     return (
       <DropdownMenuSheetRoot {...radixDropdownMenuProps}>
         {children}

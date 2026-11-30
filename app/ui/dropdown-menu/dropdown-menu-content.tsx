@@ -13,8 +13,11 @@ import { menuShellClasses, menuSurfaceClasses } from '../menu-surface/menu-surfa
 export type DropdownMenuContentProps = RadixDropdownMenuContentProps
   & PropsWithChildren & {
     variant?: DropdownMenuVariant;
-    /** The heading of the sheet the menu opens as on mobile. */
-    sheetTitle: string;
+    /**
+     * The heading of the sheet the menu opens as on mobile. Only a menu
+     * that stays a dropdown there goes without.
+     */
+    sheetTitle?: string;
   };
 
 export const DropdownMenuContent: FC<DropdownMenuContentProps> = ({
@@ -58,11 +61,11 @@ export const DropdownMenuContent: FC<DropdownMenuContentProps> = ({
 /*
  * A sheet opened from another one, like a row menu in the sidebar's,
  * stacks on it at the same height and leaves the dimming to it. One
- * opened from the page, like the top bar, fits its content and draws its
- * own backdrop: the page chrome renders inside the sidebar's drawer root,
- * so Base UI counts the sheet as nested even while that drawer is closed.
+ * opened from the page fits its content and draws its own backdrop: the
+ * page chrome renders inside the sidebar's drawer root, so Base UI counts
+ * the sheet as nested even while that drawer is closed.
  */
-const DropdownMenuSheetContent: FC<PropsWithChildren<{ title: string }>> = ({
+const DropdownMenuSheetContent: FC<PropsWithChildren<{ title?: string }>> = ({
   title,
   children,
 }) => {

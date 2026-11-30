@@ -212,20 +212,21 @@ export const WithTrailingContent: Story = {
  * command and could never be an option in a listbox.
  *
  * It opens from the same `ChoiceTrigger` the `Select` uses, so a chooser that
- * acts and a chooser that sets a form value look alike.
+ * acts and a chooser that sets a form value look alike. It stays a dropdown
+ * on mobile (`isDropdownOnMobile`) rather than opening a sheet.
  */
 export const WithChoiceTrigger: Story = {
   render: () => (
     <MemoryRouter>
       <div className="flex items-center justify-end p-6">
-        <DropdownMenu>
+        <DropdownMenu isDropdownOnMobile>
           <DropdownMenuTrigger>
             <ChoiceTrigger aria-label="Access for Sam Okafor">
               Can edit
             </ChoiceTrigger>
           </DropdownMenuTrigger>
           <DropdownMenuPortal>
-            <DropdownMenuContent align="end" variant="solid" sheetTitle="Sam Okafor">
+            <DropdownMenuContent align="end" variant="solid">
               <DropdownMenuItem as="button" onSelect={action('selected')}>
                 Can view
               </DropdownMenuItem>
