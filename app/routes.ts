@@ -22,6 +22,7 @@ export default [
   route('doc/:id/restore', 'routes/doc-restore.ts'),
   route('doc/:id/leave', 'routes/doc-leave.ts'),
   route('doc/:id/pin', 'routes/doc-pin.ts'),
+  route('doc/:id/move', 'routes/doc-move.ts'),
   route('doc/:id/report', 'routes/doc-report.ts'),
   route('doc/:id/checkout', 'routes/doc-checkout.ts'),
   route('doc/:id/share', 'routes/doc-share.ts'),

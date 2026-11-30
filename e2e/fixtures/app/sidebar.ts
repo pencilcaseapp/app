@@ -108,6 +108,18 @@ export class Sidebar {
     expect((await saved).ok()).toBeTruthy();
   }
 
+  /** Files the document in one of the user's folders through its menu. */
+  async moveDocument(title: string, folder: string): Promise<void> {
+    await this.openDocumentMenu(title);
+    await this.page.getByRole('menuitem', { name: 'Move to' }).click();
+
+    const moved = waitForPost(this.page, '/move');
+    await this.page
+      .getByRole('menuitem', { name: folder, exact: true })
+      .click();
+    expect((await moved).ok()).toBeTruthy();
+  }
+
   /** The options button of a document's row, which shows on hover. */
   documentMenuTrigger(title: string): Locator {
     return this.documentRow(title)

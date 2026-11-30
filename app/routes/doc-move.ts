@@ -1,0 +1,39 @@
+import { data, type MiddlewareFunction } from 'react-router';
+import { z } from 'zod';
+import { userSessionContext } from '~/contexts/user-session';
+import { authMiddleware } from '~/middleware/auth';
+import { moveDocument } from '~/services/document';
+import { validateForm } from '~/utils/form';
+import type { Route } from './+types/doc-move';
+
+export const middleware: MiddlewareFunction[] = [
+  authMiddleware,
+];
+
+const formSchema = z.object({
+  folderId: z.string(),
+});
+
+/**
+ * Files one of the user's documents in one of their folders. Posted to
+ * from the row menu in the sidebar, which moves the row optimistically
+ * while this runs.
+ */
+export async function action({ request, params, context }: Route.ActionArgs) {
+  const user = context.get(userSessionContext);
+  const form = await validateForm(request, formSchema);
+
+  if (!form.ok) {
+    throw data('Bad Request', { status: 400 });
+  }
+
+  const [error] = await moveDocument(params.id, user, form.data.folderId);
+
+  // Answered rather than thrown: the sidebar takes the row back on its
+  // own, where a thrown error would replace the page with the error page.
+  if (error !== null) {
+    return data({ ok: false as const }, { status: 404 });
+  }
+
+  return { ok: true as const };
+}

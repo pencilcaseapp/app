@@ -33,6 +33,7 @@ import {
   removeViewerCollaborators,
   restoreDocument,
   setCollaboratorAccess,
+  setDocumentFolder,
   setDocumentLinkAccess,
   setDocumentLinkShared,
   softDeleteDocument,
@@ -327,6 +328,7 @@ describe('getDocumentList', () => {
         linkShared: false,
         inviteShared: false,
         userId: user.id,
+        folderId: null,
         pinnedAt: null,
       },
       {
@@ -335,6 +337,7 @@ describe('getDocumentList', () => {
         linkShared: false,
         inviteShared: false,
         userId: user.id,
+        folderId: null,
         pinnedAt: null,
       },
     ]);
@@ -355,6 +358,7 @@ describe('getDocumentList', () => {
       linkShared: false,
       inviteShared: false,
       userId: collaborator.id,
+      folderId: null,
       pinnedAt: null,
     });
     expect(documents).toContainEqual({
@@ -363,6 +367,7 @@ describe('getDocumentList', () => {
       linkShared: true,
       inviteShared: false,
       userId: owner.id,
+      folderId: null,
       pinnedAt: null,
     });
   });
@@ -391,6 +396,7 @@ describe('getDocumentList', () => {
         linkShared: false,
         inviteShared: false,
         userId: user.id,
+        folderId: null,
         pinnedAt: null,
       },
     ]);
@@ -611,6 +617,83 @@ describe('getDocumentList in a folder', () => {
     await createDocumentWithTitle(user.id);
 
     expect(await getDocumentList(user.id, 'nope')).toStrictEqual([]);
+  });
+});
+
+describe('setDocumentFolder', () => {
+  it('files the owner\'s document in a folder', async () => {
+    const user = await createTestUser();
+    const folder = await createTestFolder({ userId: user.id });
+    const document = await createDocumentWithTitle(user.id);
+
+    const moved = await setDocumentFolder({
+      documentId: document.id,
+      ownerId: user.id,
+      folderId: folder.id,
+    });
+
+    expect(moved).toStrictEqual({ id: document.id, folderId: folder.id });
+    expect(await getDocument(document.id)).toMatchObject({
+      folderId: folder.id,
+      updatedAt: document.updatedAt,
+    });
+  });
+
+  it('takes the document out of its folder', async () => {
+    const user = await createTestUser();
+    const folder = await createTestFolder({ userId: user.id });
+    const document = await createDocumentInFolder(user.id, folder.id);
+
+    const moved = await setDocumentFolder({
+      documentId: document.id,
+      ownerId: user.id,
+      folderId: null,
+    });
+
+    expect(moved).toStrictEqual({ id: document.id, folderId: null });
+  });
+
+  it('leaves the document of somebody else alone', async () => {
+    const owner = await createTestUser();
+    const other = await createTestUser();
+    const folder = await createTestFolder({ userId: other.id });
+    const document = await createDocumentWithTitle(owner.id);
+
+    const moved = await setDocumentFolder({
+      documentId: document.id,
+      ownerId: other.id,
+      folderId: folder.id,
+    });
+
+    expect(moved).toBeUndefined();
+    expect(await getDocument(document.id)).toMatchObject({ folderId: null });
+  });
+
+  it('leaves a deleted document alone', async () => {
+    const user = await createTestUser();
+    const folder = await createTestFolder({ userId: user.id });
+    const document = await createDeletedDocument(user.id);
+
+    expect(await setDocumentFolder({
+      documentId: document.id,
+      ownerId: user.id,
+      folderId: folder.id,
+    })).toBeUndefined();
+  });
+
+  it('returns undefined for invalid ids', async () => {
+    const user = await createTestUser();
+
+    expect(await setDocumentFolder({
+      documentId: 'nope',
+      ownerId: user.id,
+      folderId: null,
+    })).toBeUndefined();
+    expect(await setDocumentFolder({
+      documentId: randomUUID(),
+      ownerId: user.id,
+      folderId: 'nope',
+    })).toBeUndefined();
   });
 });
 

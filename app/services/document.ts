@@ -57,6 +57,7 @@ import {
   removeViewerCollaborators,
   restoreDocument as restoreDocumentRow,
   setCollaboratorAccess,
+  setDocumentFolder,
   setDocumentLinkAccess,
   setDocumentLinkShared,
   softDeleteDocument,
@@ -819,6 +820,8 @@ export interface NavigationDocument {
   id: string;
   title: string | null;
   userId: string;
+  /** The owner's folder it is filed in, only listed for all documents. */
+  folderId?: string | null;
   linkShared?: boolean;
   inviteShared?: boolean;
   /** When the user pinned it, never set for a deleted document. */
@@ -954,6 +957,37 @@ export async function renameFolder(
   });
 
   return folder && { id: folder.id, name: folder.name };
+}
+
+export enum MoveDocumentError {
+  NotFound,
+}
+
+export type MoveDocumentResult = [MoveDocumentError] | [null];
+
+/**
+ * Files one of the user's own documents in one of their own folders. A
+ * document shared with them stays where its owner keeps it, and a deleted
+ * one cannot move.
+ */
+export async function moveDocument(
+  documentId: string,
+  user: { id: string },
+  folderId: string,
+): Promise<MoveDocumentResult> {
+  const folder = await getUserFolder(user.id, folderId);
+
+  if (!folder) {
+    return [MoveDocumentError.NotFound];
+  }
+
+  const document = await setDocumentFolder({
+    documentId,
+    ownerId: user.id,
+    folderId: folder.id,
+  });
+
+  return document ? [null] : [MoveDocumentError.NotFound];
 }
 
 function isOwnedBy(document: DocumentAccessInfo, viewer?: DocumentViewer) {
