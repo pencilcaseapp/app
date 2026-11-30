@@ -14,6 +14,7 @@ import { DropdownMenuSeparator } from '~/ui/dropdown-menu/dropdown-menu-separato
 import { DropdownMenuTrigger } from '~/ui/dropdown-menu/dropdown-menu-trigger';
 import { Icon } from '~/ui/icon/icon';
 import { Typography } from '~/ui/typography/typography';
+import { getDisplayName } from '~/utils/display-name';
 
 export interface PersonWithAccess {
   name: string | null;
@@ -97,7 +98,7 @@ const InvitedPersonRow: FC<{
   const accessFetcher = useFetcher();
   const removeFetcher = useFetcher();
   const csrfToken = useAuthenticityToken();
-  const displayName = person.name ?? person.email;
+  const displayName = getDisplayName(person);
 
   const access = accessFetcher.formData
     ? accessFetcher.formData.get('access') as DocumentAccess
@@ -196,7 +197,7 @@ const PersonRow: FC<{
   badge?: ReactNode;
   trailing: ReactNode;
 }> = ({ person, badge, trailing }) => {
-  const displayName = person.name ?? person.email;
+  const displayName = getDisplayName(person);
 
   return (
     <li className="flex min-h-11 items-center gap-3">

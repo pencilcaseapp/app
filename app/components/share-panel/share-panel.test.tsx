@@ -223,31 +223,34 @@ describe('SharePanel', () => {
     expect(screen.getByText('Owner')).toBeInTheDocument();
   });
 
-  test('falls back to the email of an owner without a name', () => {
-    const Stub = createRoutesStub([
-      {
-        path: '/doc/:id',
-        Component: () => (
-          <AuthenticityTokenProvider token="test-token">
-            <ToastProvider>
-              <SharePanel
-                documentId={documentId}
-                linkShared
-                linkAccess="view"
-                shareUrl={shareUrl}
-                owner={{ name: null, email: owner.email }}
-                defaultOpen
-              />
-            </ToastProvider>
-          </AuthenticityTokenProvider>
-        ),
-      },
-    ]);
+  test.each([null, ''])(
+    'falls back to the email of an owner whose name is %j',
+    (name) => {
+      const Stub = createRoutesStub([
+        {
+          path: '/doc/:id',
+          Component: () => (
+            <AuthenticityTokenProvider token="test-token">
+              <ToastProvider>
+                <SharePanel
+                  documentId={documentId}
+                  linkShared
+                  linkAccess="view"
+                  shareUrl={shareUrl}
+                  owner={{ name, email: owner.email }}
+                  defaultOpen
+                />
+              </ToastProvider>
+            </AuthenticityTokenProvider>
+          ),
+        },
+      ]);
 
-    render(<Stub initialEntries={[`/doc/${documentId}`]} />);
+      render(<Stub initialEntries={[`/doc/${documentId}`]} />);
 
-    expect(screen.getByText(owner.email)).toBeInTheDocument();
-  });
+      expect(screen.getByText(owner.email)).toBeInTheDocument();
+    },
+  );
 
   test('shares through the native sheet on phones', async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
