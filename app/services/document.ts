@@ -914,6 +914,29 @@ export async function getDocumentNavigation(
 }
 
 /**
+ * The document the start page opens: the one worked on last in the
+ * folder the reader was in, so they stay in it, or in all documents when
+ * that folder holds none. A deleted one is never opened from there.
+ */
+export async function getRecentDocument(userId: string, folder: string) {
+  let folderDocuments: { id: string }[] = [];
+  if (folder === 'shared') {
+    folderDocuments = await getSharedDocumentList(userId);
+  }
+  else if (!isDocumentFolder(folder)) {
+    folderDocuments = await getDocumentRows(userId, folder);
+  }
+
+  if (folderDocuments.length > 0) {
+    return folderDocuments[0];
+  }
+
+  const allDocuments = await getDocumentList(userId);
+
+  return allDocuments[0];
+}
+
+/**
  * The documents of a folder other than all documents and the shared
  * ones, which the navigation lists anyway.
  */
