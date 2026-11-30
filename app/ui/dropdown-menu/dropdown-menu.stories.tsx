@@ -15,7 +15,7 @@ import { Avatar } from '../avatar/avatar';
 import { Icon } from '../icon/icon';
 import { ChoiceTrigger } from '../choice-trigger/choice-trigger';
 
-const meta: Meta<typeof DropdownMenu> = {
+const meta: Meta<typeof DropdownMenuContent> = {
   title: 'Navigation/DropdownMenu',
   component: DropdownMenuContent,
 };
@@ -38,9 +38,9 @@ export const BasicExample: Story = {
         <DropdownMenu>
           <DropdownMenuTrigger iconTitle="Document Settings" />
           <DropdownMenuPortal>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align="end" sheetTitle="Quarterly planning notes">
               <DropdownMenuItem as="button" onClick={action('clicked')}>
-                Move to folder
+                Pin
               </DropdownMenuItem>
               <DropdownMenuItem>
                 Share
@@ -76,12 +76,12 @@ export const WithSurroundingContent: Story = {
           <DropdownMenu>
             <DropdownMenuTrigger iconTitle="Document Settings" />
             <DropdownMenuPortal>
-              <DropdownMenuContent align="end">
+              <DropdownMenuContent align="end" sheetTitle="Quarterly planning notes">
                 <DropdownMenuItem as="button" onClick={action('clicked')} icon="share">
                   Share
                 </DropdownMenuItem>
-                <DropdownMenuItem icon="space">
-                  Move to folder
+                <DropdownMenuItem icon="pin">
+                  Pin
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem color="danger" as="button" disabled>
@@ -119,12 +119,12 @@ export const SolidVariant: Story = {
           <DropdownMenu>
             <DropdownMenuTrigger iconTitle="Document Settings" />
             <DropdownMenuPortal>
-              <DropdownMenuContent align="end" variant="solid">
+              <DropdownMenuContent align="end" variant="solid" sheetTitle="Quarterly planning notes">
                 <DropdownMenuItem as="button" onClick={action('clicked')} icon="share">
                   Share
                 </DropdownMenuItem>
-                <DropdownMenuItem icon="space">
-                  Move to folder
+                <DropdownMenuItem icon="pin">
+                  Pin
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem color="danger" as="button">
@@ -152,9 +152,9 @@ export const WithCustomTrigger: Story = {
             <Avatar name="Pency Pencil" />
           </DropdownMenuTrigger>
           <DropdownMenuPortal>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align="end" sheetTitle="Quarterly planning notes">
               <DropdownMenuItem as="button" onClick={action('clicked')}>
-                Move to folder
+                Pin
               </DropdownMenuItem>
               <DropdownMenuItem>
                 Share
@@ -183,7 +183,7 @@ export const WithTrailingContent: Story = {
         <DropdownMenu>
           <DropdownMenuTrigger iconTitle="Access" />
           <DropdownMenuPortal>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align="end" sheetTitle="Quarterly planning notes">
               <DropdownMenuItem
                 as="button"
                 onClick={action('clicked')}
@@ -225,7 +225,7 @@ export const WithChoiceTrigger: Story = {
             </ChoiceTrigger>
           </DropdownMenuTrigger>
           <DropdownMenuPortal>
-            <DropdownMenuContent align="end" variant="solid">
+            <DropdownMenuContent align="end" variant="solid" sheetTitle="Sam Okafor">
               <DropdownMenuItem as="button" onSelect={action('selected')}>
                 Can view
               </DropdownMenuItem>
@@ -263,7 +263,7 @@ export const WithSubmenu: Story = {
       <DropdownMenu>
         <DropdownMenuTrigger iconTitle="Item options" />
         <DropdownMenuPortal>
-          <DropdownMenuContent align="start">
+          <DropdownMenuContent align="start" sheetTitle="Quarterly planning notes">
             <DropdownMenuItem as="button" icon="pin">Pin</DropdownMenuItem>
             <DropdownMenuSub>
               <DropdownMenuSubTrigger icon="space">

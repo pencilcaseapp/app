@@ -46,7 +46,12 @@ export const StackedAvatars: React.FC<StackedAvatarsProps> = ({
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuPortal>
-                <DropdownMenuContent align="end" className="flex gap-2" hideWhenDetached={false}>
+                <DropdownMenuContent
+                  align="end"
+                  className="flex gap-2"
+                  hideWhenDetached={false}
+                  sheetTitle="People in this document"
+                >
                   {avatars.map(avatar => (
                     <DropdownMenuItem key={avatar.id ?? avatar.name} as="div" className="cursor-default pointer-events-none">
                       <div className="flex justify-start items-center gap-0.5">

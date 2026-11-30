@@ -386,7 +386,7 @@ function EditorSidebar({
           to={item.to}
           onClick={closeOnNavigate}
           actionArea={folder === 'deleted'
-            ? <RestoreDocumentMenu documentId={item.id} />
+            ? <RestoreDocumentMenu documentId={item.id} title={label} />
             : (
                 <DropdownMenu>
                   <DropdownMenuTrigger
@@ -399,7 +399,10 @@ function EditorSidebar({
                     }}
                   />
                   <DropdownMenuPortal>
-                    <DropdownMenuContent align={isMobile ? 'end' : 'start'}>
+                    <DropdownMenuContent
+                      align={isMobile ? 'end' : 'start'}
+                      sheetTitle={label}
+                    >
                       <DropdownMenuItem
                         as="button"
                         onClick={() => setPinned(item)}

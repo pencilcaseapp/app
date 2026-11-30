@@ -13,7 +13,11 @@ function renderMenu(action: (args: ActionFunctionArgs) => unknown) {
       path: '/doc/:id',
       Component: () => (
         <AuthenticityTokenProvider token="test-token">
-          <RestoreDocumentMenu documentId={documentId} defaultOpen />
+          <RestoreDocumentMenu
+            documentId={documentId}
+            title="Grocery list"
+            defaultOpen
+          />
         </AuthenticityTokenProvider>
       ),
     },

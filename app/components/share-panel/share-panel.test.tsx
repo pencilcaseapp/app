@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createRoutesStub, type ActionFunctionArgs } from 'react-router';
@@ -121,23 +121,16 @@ function stubShare() {
  * The desktop panel is a Radix menu, and happy-dom's zero-sized layout
  * makes its popper count as detached — and hide itself — as soon as it
  * settles, which is right after the first interaction. The tests that
- * type or open a row menu therefore drive the drawer variant, and read
- * the row menu's items as `hidden` — by text, since a hidden element has
- * no accessible name — because its own popper hides the same way.
+ * type or open a row menu therefore drive the drawer variant, where the
+ * row menu opens as a sheet of its own.
  */
 function drawerPanel() {
   vi.mocked(useIsMobile).mockReturnValue(true);
 }
 
-function menuItem(name: string) {
-  const item = screen.getAllByRole('menuitem', { hidden: true })
-    .find(element => element.textContent === name);
-
-  if (!item) {
-    throw new Error(`No menu item "${name}"`);
-  }
-
-  return item;
+function sheetItem(name: string) {
+  return within(screen.getByRole('dialog', { name: 'Grace Hopper' }))
+    .getByRole('button', { name });
 }
 
 beforeEach(() => {
@@ -619,7 +612,7 @@ describe('SharePanel', () => {
     await user.click(
       screen.getByRole('button', { name: 'Access for Grace Hopper' }),
     );
-    await user.click(menuItem('Can view'));
+    await user.click(sheetItem('Can view'));
 
     await vi.waitFor(() => expect(submitted).toStrictEqual({
       url: `/doc/${documentId}/collaborators/${invitedPeople[0].id}/access`,
@@ -641,7 +634,7 @@ describe('SharePanel', () => {
     });
 
     await user.click(trigger);
-    await user.click(menuItem('Can view'));
+    await user.click(sheetItem('Can view'));
 
     await vi.waitFor(() => expect(trigger).toHaveTextContent('Can view'));
   });
@@ -662,7 +655,7 @@ describe('SharePanel', () => {
     await user.click(
       screen.getByRole('button', { name: 'Access for Grace Hopper' }),
     );
-    await user.click(menuItem('Remove access'));
+    await user.click(sheetItem('Remove access'));
 
     await vi.waitFor(() => expect(submittedUrl).toBe(
       `/doc/${documentId}/collaborators/${invitedPeople[0].id}/remove`,

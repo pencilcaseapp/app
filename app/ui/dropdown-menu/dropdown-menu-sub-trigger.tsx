@@ -8,6 +8,7 @@ import { Typography } from '../typography/typography';
 import { menuItemClasses } from '../menu-surface/menu-surface';
 import type { DropdownMenuVariant } from './dropdown-menu-variant-context';
 import { useDropdownMenuVariant } from './dropdown-menu-variant-context';
+import { useDropdownMenuSheet } from './dropdown-menu-sheet-context';
 
 export type DropdownMenuSubTriggerProps = RadixDropdownMenuSubTriggerProps & {
   icon?: IconName;
@@ -20,7 +21,7 @@ const variantClasses: Record<DropdownMenuVariant, string> = {
   solid: 'hover:bg-pca-grey-200 dark:hover:bg-pca-grey-700 focus:bg-pca-grey-200 dark:focus:bg-pca-grey-700 data-[state=open]:bg-pca-grey-200 dark:data-[state=open]:bg-pca-grey-700',
 };
 
-/** The item that opens a `DropdownMenuSubContent` to its side. */
+/** The item that opens a `DropdownMenuSubContent` beside it. */
 export const DropdownMenuSubTrigger: FC<DropdownMenuSubTriggerProps> = ({
   children,
   className,
@@ -28,6 +29,19 @@ export const DropdownMenuSubTrigger: FC<DropdownMenuSubTriggerProps> = ({
   ...radixDropdownMenuSubTriggerProps
 }) => {
   const variant = useDropdownMenuVariant();
+  const sheet = useDropdownMenuSheet();
+
+  // In the sheet the trigger is the label of the section.
+  if (sheet) {
+    return (
+      <div
+        id={sheet.subLabelId}
+        className="flex h-8 items-center pl-3 text-xs text-pca-grey-500"
+      >
+        {children}
+      </div>
+    );
+  }
 
   return (
     <SubTrigger

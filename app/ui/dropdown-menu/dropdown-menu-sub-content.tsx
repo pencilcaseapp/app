@@ -4,6 +4,7 @@ import classNames from 'classnames';
 import type { FC } from 'react';
 import type { DropdownMenuVariant } from './dropdown-menu-variant-context';
 import { DropdownMenuVariantContext } from './dropdown-menu-variant-context';
+import { DropdownMenuSheetContext, useDropdownMenuSheet } from './dropdown-menu-sheet-context';
 import { menuShellClasses, menuSurfaceClasses } from '../menu-surface/menu-surface';
 
 export type DropdownMenuSubContentProps = RadixDropdownMenuSubContentProps & {
@@ -25,6 +26,16 @@ export const DropdownMenuSubContent: FC<DropdownMenuSubContentProps> = ({
   variant = 'solid',
   ...radixDropdownMenuSubContentProps
 }) => {
+  const sheet = useDropdownMenuSheet();
+
+  if (sheet) {
+    return (
+      <DropdownMenuSheetContext value={{ ...sheet, isInSub: true }}>
+        {children}
+      </DropdownMenuSheetContext>
+    );
+  }
+
   return (
     <SubContent
       sideOffset={8}

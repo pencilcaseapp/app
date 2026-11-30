@@ -137,7 +137,7 @@ export const Default: Story = {
                             <DropdownMenu>
                               <DropdownMenuTrigger iconTitle="Item options" />
                               <DropdownMenuPortal>
-                                <DropdownMenuContent align="start">
+                                <DropdownMenuContent align="start" sheetTitle={item.label}>
                                   <DropdownMenuItem as="button" onClick={action('delete')} color="danger" icon="trash">
                                     Delete
                                   </DropdownMenuItem>

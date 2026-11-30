@@ -5,12 +5,23 @@ import type {
   DialogViewportProps,
   DrawerPopupProps,
 } from '@base-ui/react';
+import { createContext, use } from 'react';
 import type { CSSProperties, FC, PropsWithChildren } from 'react';
 import classNames from 'classnames';
 
 // While a nested drawer stacks on top, the areas of the drawer behind
 // fade out (and back in while the nested drawer is swiped).
 export const nestedFadeClassName = 'group-data-nested-drawer-open/popup:opacity-0 group-data-nested-drawer-swiping/popup:opacity-100';
+
+/*
+ * The height a drawer may grow to, for the content inside its popup. A
+ * sheet opened from there stacks on it and takes the same height.
+ */
+const DrawerPopupContext = createContext<{ maxHeight: string } | undefined>(
+  undefined,
+);
+
+export const useDrawerPopup = () => use(DrawerPopupContext);
 
 export type DrawerContentProps = {
   drawerPortalProps?: DrawerPortalProps;
@@ -82,7 +93,9 @@ export const DrawerContent: FC<DrawerContentProps>
                   the scroll position. 0px keeps it. */}
               <div className="flex min-h-0 grow flex-col group-data-nested-drawer-open/popup:h-[var(--drawer-height,0px)] group-data-nested-drawer-open/popup:grow-0 group-data-nested-drawer-open/popup:shrink-0">
                 <div className={classNames('w-12 h-1.5 bg-pca-grey-200 shrink-0 rounded-full dark:bg-pca-grey-800 mx-auto mb-4 mt-4 transition-opacity duration-300', nestedFadeClassName)} />
-                {children}
+                <DrawerPopupContext value={{ maxHeight }}>
+                  {children}
+                </DrawerPopupContext>
               </div>
             </Drawer.Popup>
           </Drawer.Viewport>
