@@ -75,4 +75,19 @@ describe('FolderSwitch', () => {
     expect(onValueChange).not.toHaveBeenCalled();
     expect(screen.getByRole('combobox')).toHaveTextContent('All Docs46');
   });
+
+  test('draws the folder menu in place of the chevrons', () => {
+    render(
+      <FolderSwitch
+        groups={groups}
+        value="all"
+        onValueChange={vi.fn()}
+        actionArea={<button type="button">Options</button>}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Options' }))
+      .toBeInTheDocument();
+    expect(screen.getByRole('combobox')).toHaveClass('pr-12!');
+  });
 });
