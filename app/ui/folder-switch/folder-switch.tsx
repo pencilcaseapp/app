@@ -149,7 +149,7 @@ export const FolderSwitch = <Value extends string>(
         ? <FolderSwitchSheet {...props} />
         : <FolderSwitchSelect {...props} />}
       {props.actionArea && (
-        <div className="absolute top-1/2 right-1 flex -translate-y-1/2">
+        <div className="absolute top-1/2 right-1 flex -translate-y-1/2 max-sm:right-0.5">
           {props.actionArea}
         </div>
       )}
