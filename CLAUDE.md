@@ -663,10 +663,17 @@ passed.
   `e2e/specs/` holds one spec per domain of the app (`editor`, `auth`,
   `settings-overview`, `settings-subscription`, …): a new test joins the
   spec of its domain, under a `test.describe` for its feature, rather than
-  starting a spec of its own. Flows go through page objects, one per
+  starting a spec of its own. A test covers one scenario and its name
+  says which (`a deleted folder is gone from the switch and from new
+  tabs`), so a failure points at the part of the feature that broke: a
+  feature with several scenarios gets one test each, not one test
+  walking through all of them. Each test sets up what it needs itself,
+  through a fresh user and a helper at the bottom of the spec when
+  several share the setup, so they stay independent and run in parallel.
+  Flows go through page objects, one per
   screen, and a domain hands its page objects out through its own `test.extend` in
   `e2e/fixtures/<domain>/test.ts` (the app-wide ones, document, sidebar
-  and share panel, ride on the base `AppUser`). Helpers go in
+  and share panel, ride on the base `AppUser`). Helpers several specs share go in
   `e2e/utils/`, the setup project in `e2e/setup/`.
 - An e2e test is the most expensive test we have (a dev server, real
   browsers, often a second user and reloads until the live server has
