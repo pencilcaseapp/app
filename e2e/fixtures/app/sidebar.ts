@@ -1,7 +1,8 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { waitForPost } from './wait-for-post';
 
-type SidebarFolder = 'All Docs' | 'Shared with you' | 'Deleted';
+/** A fixed folder, or the name of one the user made. */
+type SidebarFolder = 'All Docs' | 'Shared with you' | 'Deleted' | string;
 
 /** The navigation next to the document: its folders and row menus. */
 export class Sidebar {
@@ -34,6 +35,25 @@ export class Sidebar {
       .getByRole('option', { name: new RegExp(`^${folder}`) })
       .click();
     await expect(this.page.locator('nav [aria-busy=true]')).toHaveCount(0);
+  }
+
+  /** Makes a folder through the switch, which then lists it. */
+  async createFolder(name: string): Promise<void> {
+    await this.folderSwitch.click();
+    await this.page.getByRole('option', { name: 'New folder' }).click();
+
+    const dialog = this.page.getByRole('dialog');
+    await dialog.getByLabel('Name').fill(name);
+    await dialog.getByRole('button', { name: 'Create folder' }).click();
+    await expect(this.folderSwitch).toHaveText(new RegExp(`^${name}`));
+    await expect(this.page.locator('nav [aria-busy=true]')).toHaveCount(0);
+  }
+
+  /** Creates a document through the sidebar and waits until it is open. */
+  async createDocument(): Promise<void> {
+    const from = this.page.url();
+    await this.page.getByRole('link', { name: 'Create Doc' }).click();
+    await this.page.waitForURL(url => url.href !== from);
   }
 
   /**

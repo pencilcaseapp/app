@@ -24,7 +24,7 @@ export class SettingsDialog {
    */
   async open(): Promise<void> {
     await this.page.getByRole('link', { name: 'Settings' }).click();
-    await expect(this.page).toHaveURL(/\/settings\/account$/);
+    await expect(this.page).toHaveURL(/\/settings\/account(\?|$)/);
   }
 
   async saveAccount(): Promise<void> {

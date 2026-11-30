@@ -22,7 +22,7 @@ test.describe('signing up', () => {
     await expect(page).not.toHaveURL(/\/onboarding/);
 
     await page.getByRole('link', { name: 'Settings' }).click();
-    await expect(page).toHaveURL(/\/settings\/account$/);
+    await expect(page).toHaveURL(/\/settings\/account(\?|$)/);
     await expect(page.getByLabel('Name')).toHaveValue('Ada Lovelace');
     await expect(page.getByLabel('Subscribe to Newsletter')).toBeChecked();
   });
@@ -46,7 +46,7 @@ test.describe('signing up', () => {
     await otpPage.enterCode();
     await onboardingPage.skip();
 
-    await page.waitForURL(url);
+    await page.waitForURL(`${url}?folder=all`);
     await expect(documentPage.content)
       .toContainText('Read me after signing up');
     await expect(page.getByRole('link', { name: 'Sign In' })).toHaveCount(0);
@@ -64,7 +64,7 @@ test.describe('signing in', () => {
     await signInPage.requestCode(userA.email!);
     await otpPage.enterCode();
 
-    await page.waitForURL(url);
+    await page.waitForURL(`${url}?folder=all`);
     await expect(documentPage.content)
       .toContainText('My private notes');
   });

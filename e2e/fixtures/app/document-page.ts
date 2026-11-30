@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test';
+import { withoutSearch } from '../../utils/url';
 
 /** `/doc/:id`: the editor and what it shows of the document. */
 export class DocumentPage {
@@ -22,15 +23,15 @@ export class DocumentPage {
   }
 
   /**
-   * Creates a document through /new and returns its URL, which doubles as
-   * the share link.
+   * Creates a document through /new and returns its URL without the
+   * tab's folder, which doubles as the share link.
    */
   async create(): Promise<string> {
     await this.page.goto('/new');
     await this.page.waitForURL('**/doc/**');
     await this.waitForSynced();
 
-    return this.page.url();
+    return withoutSearch(this.page.url());
   }
 
   async open(url: string): Promise<void> {

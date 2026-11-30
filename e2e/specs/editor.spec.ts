@@ -240,6 +240,38 @@ test.describe('folders', () => {
     await otherTab.page.reload();
     await expect(otherTab.folderSwitch).toHaveText(/^All Docs/);
   });
+
+  test('a new document lands in the folder the tab shows', async ({
+    userA,
+  }) => {
+    const url = await userA.document.create();
+    const folder = `Folder ${Date.now()}`;
+    await userA.sidebar.createFolder(folder);
+
+    // A tab opened without a folder takes the one last picked into its
+    // URL, then picks All Docs, which the cookie keeps from now on.
+    const otherTab = new Sidebar(await userA.page.context().newPage());
+    await otherTab.page.goto(url);
+    await expect(otherTab.page).toHaveURL(new RegExp(`^${url}\\?folder=`));
+    await expect(otherTab.folderSwitch).toHaveText(new RegExp(`^${folder}`));
+    await otherTab.openFolder('All Docs');
+
+    // The first tab still shows the folder, so that is where it files.
+    await userA.sidebar.createDocument();
+    await userA.document.waitForSynced();
+    const heading = `In a folder ${Date.now()}`;
+    await userA.document.typeLines(heading);
+    await expect(userA.sidebar.folderSwitch)
+      .toHaveText(new RegExp(`^${folder}`));
+    await expect(userA.sidebar.document(heading)).toBeVisible();
+
+    // It is under All Docs as well.
+    await expect(async () => {
+      await otherTab.page.reload();
+      await expect(otherTab.document(heading))
+        .toBeVisible({ timeout: 3000 });
+    }).toPass();
+  });
 });
 
 test.describe('pinning', () => {

@@ -44,16 +44,18 @@ export interface DocumentViewer {
 
 export interface CreateDocumentInput {
   userId: string;
+  folderId?: string | null;
 }
 
 export async function createDocument(
   input: CreateDocumentInput,
   executor: Executor = db,
 ) {
-  const { userId } = input;
+  const { userId, folderId = null } = input;
   const [document] = await executor.insert(documents)
     .values({
       userId,
+      folderId,
     })
     .returning();
 
@@ -185,9 +187,10 @@ export async function getDocumentTitle(id: string) {
  * e-mail, which the navigation marks alongside `linkShared`: it rides
  * along as a correlated `EXISTS` so the list still costs one query
  * however long it is. `pinnedAt` is when the user pinned it, if they did.
+ * With a `folderId`, only the documents filed in that folder.
  */
-export async function getDocumentList(userId: string) {
-  if (!isUuid(userId)) {
+export async function getDocumentList(userId: string, folderId?: string) {
+  if (!isUuid(userId) || (folderId !== undefined && !isUuid(folderId))) {
     return [];
   }
 
@@ -210,6 +213,7 @@ export async function getDocumentList(userId: string) {
     .leftJoin(documentPins, isPinnedBy(userId))
     .where(and(
       isNull(documents.deletedAt),
+      folderId === undefined ? undefined : eq(documents.folderId, folderId),
       or(
         eq(documents.userId, userId),
         exists(
@@ -296,6 +300,30 @@ export async function countDocuments(userId: string) {
     .where(eq(documents.userId, userId));
 
   return { owned: row?.owned ?? 0, deleted: row?.deleted ?? 0 };
+}
+
+/**
+ * How many of the user's own documents each of their folders holds,
+ * deleted ones left out. A folder without any is not listed.
+ */
+export async function countFolderDocuments(userId: string) {
+  if (!isUuid(userId)) {
+    return new Map<string, number>();
+  }
+
+  const rows = await db.select({
+    folderId: documents.folderId,
+    count: count(),
+  })
+    .from(documents)
+    .where(and(
+      eq(documents.userId, userId),
+      isNull(documents.deletedAt),
+      isNotNull(documents.folderId),
+    ))
+    .groupBy(documents.folderId);
+
+  return new Map(rows.map(row => [row.folderId!, row.count]));
 }
 
 /**

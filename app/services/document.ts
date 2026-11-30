@@ -30,6 +30,7 @@ import {
   acceptInvite,
   connectCollaborator,
   countDocuments,
+  countFolderDocuments,
   countOwnedDocuments,
   createDocument as createDocumentRow,
   createDocumentAsset,
@@ -71,6 +72,7 @@ import {
 import { countEmailLogsByUser } from '~/repos/email-log';
 import {
   createFolder as createFolderRow,
+  getUserFolder,
   getUserFolders,
 } from '~/repos/folder';
 import {
@@ -825,6 +827,8 @@ export interface NavigationDocument {
 export interface NavigationFolder {
   id: string;
   name: string;
+  /** The user's documents filed in it, deleted ones left out. */
+  count: number;
 }
 
 export interface DocumentNavigation {
@@ -845,14 +849,21 @@ export interface DocumentNavigation {
  * holds. Only the open folder's documents are loaded: all documents
  * holds the user's own and the shared ones, so its count is the sum of
  * the two and does not need its list. `ownedCount` is what the free
- * plan's meter counts. A folder of the user's own holds no documents
- * yet.
+ * plan's meter counts. A folder of the user's own lists the user's
+ * documents filed in it.
  */
 export async function getDocumentNavigation(
   userId: string,
   requestedFolder: string,
 ): Promise<DocumentNavigation> {
-  const folders = await getUserFolders(userId);
+  const [userFolders, folderCounts] = await Promise.all([
+    getUserFolders(userId),
+    countFolderDocuments(userId),
+  ]);
+  const folders = userFolders.map(folder => ({
+    ...folder,
+    count: folderCounts.get(folder.id) ?? 0,
+  }));
   const folder = isDocumentFolder(requestedFolder)
     || folders.some(({ id }) => id === requestedFolder)
     ? requestedFolder
@@ -878,19 +889,15 @@ export async function getDocumentNavigation(
     };
   }
 
-  const [counts, shared, deleted] = await Promise.all([
+  const [counts, shared, listed] = await Promise.all([
     countDocuments(userId),
     getSharedDocumentList(userId),
-    folder === 'deleted' ? getDeletedDocumentList(userId) : [],
+    listFolderDocuments(userId, folder),
   ]);
-  const documentsByFolder: Record<string, NavigationDocument[]> = {
-    shared,
-    deleted,
-  };
 
   return {
     folder,
-    documents: documentsByFolder[folder] ?? [],
+    documents: folder === 'shared' ? shared : listed,
     ownedCount: counts.owned,
     counts: {
       all: counts.owned + shared.length,
@@ -899,6 +906,21 @@ export async function getDocumentNavigation(
     },
     folders,
   };
+}
+
+/**
+ * The documents of a folder other than all documents and the shared
+ * ones, which the navigation lists anyway.
+ */
+async function listFolderDocuments(
+  userId: string,
+  folder: string,
+): Promise<NavigationDocument[]> {
+  if (folder === 'deleted') {
+    return await getDeletedDocumentList(userId);
+  }
+
+  return isDocumentFolder(folder) ? [] : await getDocumentRows(userId, folder);
 }
 
 /**
@@ -915,7 +937,7 @@ export async function createFolder(
     throw new Error('Could not create the folder');
   }
 
-  return { id: folder.id, name: folder.name };
+  return { id: folder.id, name: folder.name, count: 0 };
 }
 
 function isOwnedBy(document: DocumentAccessInfo, viewer?: DocumentViewer) {
@@ -990,8 +1012,14 @@ export enum CreateDocumentError {
 export type CreateDocumentResult
   = [CreateDocumentError] | [null, { id: string }];
 
+/**
+ * Creates a document of the user's own, filed in `folder` when that names
+ * one of their folders. Anything else, like All Docs or a folder that is
+ * gone, leaves it in no folder, so it still shows under All Docs.
+ */
 export async function createDocument(
   user: Pick<User, 'id' | 'hasSubscription'>,
+  folder?: string,
 ): Promise<CreateDocumentResult> {
   const ownedDocumentCount = user.hasSubscription
     ? 0
@@ -1001,8 +1029,14 @@ export async function createDocument(
     return [CreateDocumentError.LimitReached];
   }
 
+  const userFolder = folder && !isDocumentFolder(folder)
+    ? await getUserFolder(user.id, folder)
+    : undefined;
   const document = await transaction(async (tx) => {
-    const row = await createDocumentRow({ userId: user.id }, tx);
+    const row = await createDocumentRow(
+      { userId: user.id, folderId: userFolder?.id ?? null },
+      tx,
+    );
     await incrementDailyStat('documentsCreated', 1, tx);
 
     return row;

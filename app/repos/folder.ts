@@ -1,4 +1,4 @@
-import { asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { validate as isUuid } from 'uuid';
 import { db, type Executor } from '~/db';
 import { folders } from '~/db/schema';
@@ -9,6 +9,19 @@ export async function createFolder(input: { userId: string; name: string }) {
   }
 
   const [folder] = await db.insert(folders).values(input).returning();
+
+  return folder;
+}
+
+export async function getUserFolder(userId: string, folderId: string) {
+  if (!isUuid(userId) || !isUuid(folderId)) {
+    return undefined;
+  }
+
+  const [folder] = await db
+    .select({ id: folders.id, name: folders.name })
+    .from(folders)
+    .where(and(eq(folders.id, folderId), eq(folders.userId, userId)));
 
   return folder;
 }

@@ -68,8 +68,15 @@ import {
   getFolderSearchParam,
   isDocumentFolder,
 } from '~/utils/document-folder';
-import { keepFolderMiddleware } from '~/middleware/folder';
+import {
+  keepFolderMiddleware,
+  openFolderMiddleware,
+} from '~/middleware/folder';
 import { SearchParamNavigation } from '~/constants/search-params';
+
+export const middleware: Route.MiddlewareFunction[] = [
+  openFolderMiddleware,
+];
 
 export const clientMiddleware: Route.ClientMiddlewareFunction[] = [
   keepFolderMiddleware,
@@ -373,12 +380,11 @@ function EditorSidebar({
         count: folderCounts.deleted,
       },
     ],
-    // Nothing can be moved into a folder yet.
-    listedFolders.map(({ id, name }) => ({
+    listedFolders.map(({ id, name, count }) => ({
       value: id,
       label: name,
       icon: 'space',
-      count: 0,
+      count,
     })),
   ];
 

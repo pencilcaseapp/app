@@ -95,8 +95,13 @@ export const documents = pgTable('documents', {
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
   deletedAt: timestamp('deleted_at'),
   userId: uuid('user_id').notNull().references(() => users.id),
+  // The owner's folder it is filed in, at most one. Deleting the folder
+  // leaves the document in All Docs.
+  folderId: uuid('folder_id')
+    .references(() => folders.id, { onDelete: 'set null' }),
 }, table => [
   index('documents_user_id_idx').on(table.userId),
+  index('documents_folder_id_idx').on(table.folderId),
 ]);
 
 export const subscriptions = pgTable('subscriptions', {
