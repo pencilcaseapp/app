@@ -138,6 +138,7 @@ const selectItemClasses = classNames(
   menuItemClasses,
   'cursor-pointer select-none gap-2 text-sm',
   'text-pca-grey-900 dark:text-pca-white',
+  'data-selected:bg-pca-grey-100 dark:data-selected:bg-pca-grey-700/50',
   // Base UI highlights the open folder as soon as the list opens, so
   // only the pointer and the keyboard mark a row.
   'hover:bg-pca-grey-200 dark:hover:bg-pca-grey-700',
