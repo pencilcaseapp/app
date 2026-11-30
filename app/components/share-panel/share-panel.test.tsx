@@ -285,7 +285,8 @@ describe('SharePanel', () => {
     renderSharePanel({
       linkShared: false,
       shareAction: async ({ request }) => {
-        submittedShared = (await request.formData()).get('linkShared');
+        const formData = await request.formData();
+        submittedShared = formData.get('linkShared');
         return { ok: true };
       },
     });
@@ -317,7 +318,8 @@ describe('SharePanel', () => {
     renderSharePanel({
       linkShared: true,
       linkAccessAction: async ({ request }) => {
-        submitted = (await request.formData()).get('linkAccess');
+        const formData = await request.formData();
+        submitted = formData.get('linkAccess');
         return { ok: true };
       },
     });
@@ -611,9 +613,10 @@ describe('SharePanel', () => {
     renderSharePanel({
       invited: invitedPeople,
       collaboratorAccessAction: async ({ request }) => {
+        const formData = await request.formData();
         submitted = {
           url: new URL(request.url).pathname,
-          access: (await request.formData()).get('access'),
+          access: formData.get('access'),
         };
         return { ok: true };
       },

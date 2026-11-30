@@ -52,7 +52,8 @@ export class SharePanel {
 
     await select.click();
     await this.page.getByRole('option', { name: label }).click();
-    expect((await saved).ok()).toBeTruthy();
+    const savedResponse = await saved;
+    expect(savedResponse.ok()).toBeTruthy();
 
     await expect(select).toHaveText(label);
     await this.close();
@@ -73,7 +74,8 @@ export class SharePanel {
       response.request().method() === 'POST'
       && response.url().includes(documentId));
     await this.linkSwitch.click();
-    expect((await saved).ok()).toBeTruthy();
+    const savedResponse = await saved;
+    expect(savedResponse.ok()).toBeTruthy();
 
     await expect(this.linkSwitch).toBeChecked({ checked: shared });
     await this.close();

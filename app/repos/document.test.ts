@@ -183,8 +183,8 @@ describe('setDocumentLinkShared', () => {
       linkShared: true,
     });
 
-    expect((await getDocumentList(user.id)).map(item => item.id))
-      .toStrictEqual([newer.id, older.id]);
+    const list = await getDocumentList(user.id);
+    expect(list.map(item => item.id)).toStrictEqual([newer.id, older.id]);
   });
 
   it('returns undefined for somebody who is not the owner', async () => {
@@ -260,7 +260,8 @@ describe('setDocumentLinkAccess', () => {
     });
 
     expect(document?.linkAccess).toBe('edit');
-    expect((await getDocument(fixture.id))?.linkAccess).toBe('edit');
+    const stored = await getDocument(fixture.id);
+    expect(stored?.linkAccess).toBe('edit');
   });
 
   it('does not count as an edit', async () => {
@@ -287,7 +288,8 @@ describe('setDocumentLinkAccess', () => {
       linkAccess: 'edit',
     })).toBeUndefined();
 
-    expect((await getDocument(fixture.id))?.linkAccess).toBe('view');
+    const stored = await getDocument(fixture.id);
+    expect(stored?.linkAccess).toBe('view');
   });
 
   it('returns undefined for somebody who is not the owner', async () => {
@@ -301,7 +303,8 @@ describe('setDocumentLinkAccess', () => {
       linkAccess: 'edit',
     })).toBeUndefined();
 
-    expect((await getDocument(fixture.id))?.linkAccess).toBe('view');
+    const stored = await getDocument(fixture.id);
+    expect(stored?.linkAccess).toBe('view');
   });
 
   it('returns undefined for an invalid id', async () => {
@@ -847,8 +850,8 @@ describe('restoreDocument', () => {
 
     const document = await getDocument(older.id);
     expect(document?.updatedAt).toStrictEqual(older.updatedAt);
-    expect((await getDocumentList(user.id)).map(item => item.id))
-      .toStrictEqual([newer.id, older.id]);
+    const list = await getDocumentList(user.id);
+    expect(list.map(item => item.id)).toStrictEqual([newer.id, older.id]);
   });
 
   it('returns undefined for somebody who is not the owner', async () => {
@@ -1708,8 +1711,8 @@ describe('getOwnedDocumentIds', () => {
     const deleted = await createDeletedDocument(user.id);
     await createDocumentWithTitle(other.id);
 
-    expect((await getOwnedDocumentIds(user.id)).sort())
-      .toStrictEqual([kept.id, deleted.id].sort());
+    const ids = await getOwnedDocumentIds(user.id);
+    expect(ids.sort()).toStrictEqual([kept.id, deleted.id].sort());
   });
 });
 
@@ -1726,8 +1729,8 @@ describe('getCollaboratingDocumentIds', () => {
       accepted: true,
     });
 
-    expect((await getCollaboratingDocumentIds(user.id)).sort())
-      .toStrictEqual([linked.id, invited.id].sort());
+    const ids = await getCollaboratingDocumentIds(user.id);
+    expect(ids.sort()).toStrictEqual([linked.id, invited.id].sort());
   });
 });
 

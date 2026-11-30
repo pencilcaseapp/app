@@ -355,10 +355,10 @@ describe('openDocument', () => {
       deletedAt: new Date(),
     }));
 
-    expect((await openDocument(documentFixture.id, viewer))[0])
-      .toBe(OpenDocumentError.NotFound);
-    expect((await openDocument(documentFixture.id))[0])
-      .toBe(OpenDocumentError.NotFound);
+    const [viewerError] = await openDocument(documentFixture.id, viewer);
+    expect(viewerError).toBe(OpenDocumentError.NotFound);
+    const [visitorError] = await openDocument(documentFixture.id);
+    expect(visitorError).toBe(OpenDocumentError.NotFound);
     expect(connectCollaboratorMock).not.toHaveBeenCalled();
   });
 

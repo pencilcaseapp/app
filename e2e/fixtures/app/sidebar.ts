@@ -26,7 +26,8 @@ export class Sidebar {
   async openFolder(folder: SidebarFolder): Promise<void> {
     const trigger = this.folderSwitch;
 
-    if ((await trigger.textContent())?.startsWith(folder)) {
+    const label = await trigger.textContent();
+    if (label?.startsWith(folder)) {
       return;
     }
 
@@ -86,7 +87,8 @@ export class Sidebar {
 
     const deleted = waitForPost(this.page, '/delete', '/leave');
     await dialog.getByRole('button', { name: 'Delete' }).click();
-    expect((await deleted).ok()).toBeTruthy();
+    const deletedResponse = await deleted;
+    expect(deletedResponse.ok()).toBeTruthy();
   }
 
   /** Restores the document from its row menu in the Deleted folder. */
@@ -96,7 +98,8 @@ export class Sidebar {
 
     const restored = waitForPost(this.page, '/restore');
     await this.page.getByRole('menuitem', { name: 'Restore' }).click();
-    expect((await restored).ok()).toBeTruthy();
+    const restoredResponse = await restored;
+    expect(restoredResponse.ok()).toBeTruthy();
   }
 
   /**
@@ -121,7 +124,8 @@ export class Sidebar {
     await this.page
       .getByRole('menuitem', { name: pinned ? 'Pin' : 'Unpin' })
       .click();
-    expect((await saved).ok()).toBeTruthy();
+    const savedResponse = await saved;
+    expect(savedResponse.ok()).toBeTruthy();
   }
 
   /** Files the document in one of the user's folders through its menu. */
@@ -133,7 +137,8 @@ export class Sidebar {
     await this.page
       .getByRole('menuitem', { name: folder, exact: true })
       .click();
-    expect((await moved).ok()).toBeTruthy();
+    const movedResponse = await moved;
+    expect(movedResponse.ok()).toBeTruthy();
   }
 
   /** Takes the document out of its folder through its menu. */
@@ -145,7 +150,8 @@ export class Sidebar {
     await this.page
       .getByRole('menuitem', { name: 'Remove from folder' })
       .click();
-    expect((await removed).ok()).toBeTruthy();
+    const removedResponse = await removed;
+    expect(removedResponse.ok()).toBeTruthy();
   }
 
   /** The options button of a document's row, which shows on hover. */

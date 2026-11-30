@@ -67,11 +67,14 @@ export const SharePanel: React.FC<SharePanelProps> = ({
 
   // Sharing puts the access back to viewing server side, so a link being
   // turned on shows that right away instead of what it allowed last time.
-  const currentLinkAccess = accessFetcher.formData
-    ? accessFetcher.formData.get('linkAccess') as DocumentLinkAccess
-    : sharing === 'true'
-      ? DEFAULT_DOCUMENT_LINK_ACCESS
-      : linkAccess;
+  let currentLinkAccess = linkAccess;
+  if (accessFetcher.formData) {
+    currentLinkAccess = accessFetcher.formData
+      .get('linkAccess') as DocumentLinkAccess;
+  }
+  else if (sharing === 'true') {
+    currentLinkAccess = DEFAULT_DOCUMENT_LINK_ACCESS;
+  }
 
   const handleToggle = (checked: boolean) => {
     fetcher.submit(

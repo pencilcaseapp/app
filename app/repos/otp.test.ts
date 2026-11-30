@@ -182,8 +182,10 @@ describe('claimOtpAttempt', () => {
     const userFixture = await createTestUser();
     const otpFixture = await createValidOtp(userFixture.id);
 
-    expect((await claimOtpAttempt(otpFixture.id, 5))?.attempts).toBe(1);
-    expect((await claimOtpAttempt(otpFixture.id, 5))?.attempts).toBe(2);
+    const first = await claimOtpAttempt(otpFixture.id, 5);
+    expect(first?.attempts).toBe(1);
+    const second = await claimOtpAttempt(otpFixture.id, 5);
+    expect(second?.attempts).toBe(2);
   });
 
   it('claims no more attempts than allowed', async () => {

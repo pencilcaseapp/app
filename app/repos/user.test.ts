@@ -297,7 +297,8 @@ describe('markUserDeleted', () => {
     const deletedAt = await markUserDeleted(user.id);
 
     expect(deletedAt).toBeInstanceOf(Date);
-    expect((await getUser(user.id))?.deletedAt).toStrictEqual(deletedAt);
+    const stored = await getUser(user.id);
+    expect(stored?.deletedAt).toStrictEqual(deletedAt);
   });
 
   it('leaves an account deleted before alone', async () => {
@@ -305,7 +306,8 @@ describe('markUserDeleted', () => {
     const first = await markUserDeleted(user.id);
 
     expect(await markUserDeleted(user.id)).toBeUndefined();
-    expect((await getUser(user.id))?.deletedAt).toStrictEqual(first);
+    const stored = await getUser(user.id);
+    expect(stored?.deletedAt).toStrictEqual(first);
   });
 });
 
@@ -315,7 +317,8 @@ describe('restoreDeletedUser', () => {
     await markUserDeleted(user.id);
 
     expect(await restoreDeletedUser(user.id)).toBe(true);
-    expect((await getUser(user.id))?.deletedAt).toBeNull();
+    const stored = await getUser(user.id);
+    expect(stored?.deletedAt).toBeNull();
   });
 
   it('says so when there was nothing to restore', async () => {
