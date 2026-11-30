@@ -39,6 +39,11 @@ export type FolderSwitchProps<Value extends string> = {
   /** Offers a new folder after the list. */
   onNewFolder?: () => void;
   /**
+   * The open folder's own menu, drawn over the trigger in place of its
+   * chevrons.
+   */
+  actionArea?: ReactNode;
+  /**
    * The dialogs the switch opens, rendered inside its sheet on mobile so
    * they stack on it. Changing the value closes the sheet.
    */
@@ -66,12 +71,15 @@ const FolderCount = ({ count, className }: {
 
 type FolderSwitchTriggerProps = ComponentPropsWithoutRef<'button'> & {
   item: FolderSwitchItem<string>;
+  /** Leaves the chevrons' place to the folder's menu. */
+  hasActionArea?: boolean;
   ref?: Ref<HTMLButtonElement>;
 };
 
 /** The open folder with its count, the same button on every screen. */
 const FolderSwitchTrigger = ({
   item,
+  hasActionArea = false,
   className,
   ref,
   ...props
@@ -85,6 +93,7 @@ const FolderSwitchTrigger = ({
       'bg-pca-grey-100 dark:bg-pca-grey-800',
       'active:bg-pca-grey-200 data-popup-open:bg-pca-grey-200',
       'dark:active:bg-pca-grey-700 dark:data-popup-open:bg-pca-grey-700',
+      hasActionArea && 'pr-12! lg:pr-10!',
       className,
     )}
     {...props}
@@ -92,7 +101,12 @@ const FolderSwitchTrigger = ({
     <Icon icon={item.icon} className="shrink-0" />
     <span className="min-w-0 flex-1 truncate">{item.label}</span>
     <FolderCount count={item.count} />
-    <Icon icon="chevronUpDown" className="size-5 shrink-0 text-pca-grey-500" />
+    {!hasActionArea && (
+      <Icon
+        icon="chevronUpDown"
+        className="size-5 shrink-0 text-pca-grey-500"
+      />
+    )}
   </button>
 );
 
@@ -129,9 +143,18 @@ export const FolderSwitch = <Value extends string>(
 ) => {
   const isMobile = useIsMobile();
 
-  return isMobile
-    ? <FolderSwitchSheet {...props} />
-    : <FolderSwitchSelect {...props} />;
+  return (
+    <div className="relative">
+      {isMobile
+        ? <FolderSwitchSheet {...props} />
+        : <FolderSwitchSelect {...props} />}
+      {props.actionArea && (
+        <div className="absolute top-1/2 right-1 flex -translate-y-1/2 max-sm:right-0.5">
+          {props.actionArea}
+        </div>
+      )}
+    </div>
+  );
 };
 
 const selectItemClasses = classNames(
@@ -151,6 +174,7 @@ const FolderSwitchSelect = <Value extends string>({
   value,
   onValueChange,
   onNewFolder,
+  actionArea,
   children,
 }: FolderSwitchProps<Value>) => {
   const current = groups.flat().find(item => item.value === value);
@@ -170,7 +194,9 @@ const FolderSwitchSelect = <Value extends string>({
       >
         <BaseSelect.Trigger
           aria-label="Folder"
-          render={current && <FolderSwitchTrigger item={current} />}
+          render={current && (
+            <FolderSwitchTrigger item={current} hasActionArea={!!actionArea} />
+          )}
         />
         <BaseSelect.Portal>
           <BaseSelect.Positioner
@@ -239,6 +265,7 @@ const FolderSwitchSheet = <Value extends string>({
   onValueChange,
   title = 'Folders',
   onNewFolder,
+  actionArea,
   children,
 }: FolderSwitchProps<Value>) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -254,7 +281,9 @@ const FolderSwitchSheet = <Value extends string>({
   return (
     <ResponsiveDialog open={isOpen} onOpenChange={setIsOpen}>
       <ResponsiveDialogTrigger
-        render={current && <FolderSwitchTrigger item={current} />}
+        render={current && (
+          <FolderSwitchTrigger item={current} hasActionArea={!!actionArea} />
+        )}
       />
       {/* Only rendered on mobile, where the dialog is a drawer. */}
       <DrawerContent isFullHeight maxHeight={SIDEBAR_DRAWER_MAX_HEIGHT}>

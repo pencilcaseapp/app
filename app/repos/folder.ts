@@ -26,6 +26,24 @@ export async function getUserFolder(userId: string, folderId: string) {
   return folder;
 }
 
+/** Renames one of the user's folders, undefined when it is not theirs. */
+export async function renameFolder(input: {
+  id: string;
+  userId: string;
+  name: string;
+}) {
+  if (!isUuid(input.id) || !isUuid(input.userId)) {
+    return undefined;
+  }
+
+  const [folder] = await db.update(folders)
+    .set({ name: input.name, updatedAt: new Date() })
+    .where(and(eq(folders.id, input.id), eq(folders.userId, input.userId)))
+    .returning();
+
+  return folder;
+}
+
 /** The user's folders in alphabetical order, regardless of case. */
 export async function getUserFolders(userId: string) {
   if (!isUuid(userId)) {

@@ -6,6 +6,7 @@ import {
   deleteUserFolders,
   getUserFolder,
   getUserFolders,
+  renameFolder,
 } from './folder';
 
 describe('createFolder', () => {
@@ -44,6 +45,45 @@ describe('getUserFolder', () => {
     const user = await createTestUser();
 
     expect(await getUserFolder(user.id, 'all')).toBeUndefined();
+  });
+});
+
+describe('renameFolder', () => {
+  it('renames the user\'s folder', async () => {
+    const user = await createTestUser();
+    const folder = await createTestFolder({ userId: user.id, name: 'Work' });
+
+    const renamed = await renameFolder({
+      id: folder.id,
+      userId: user.id,
+      name: 'Clients',
+    });
+
+    expect(renamed).toMatchObject({ id: folder.id, name: 'Clients' });
+    expect(renamed!.updatedAt.getTime())
+      .toBeGreaterThanOrEqual(folder.updatedAt.getTime());
+  });
+
+  it('leaves somebody else\'s folder alone', async () => {
+    const user = await createTestUser();
+    const other = await createTestUser();
+    const folder = await createTestFolder({ userId: other.id, name: 'Work' });
+
+    expect(await renameFolder({
+      id: folder.id,
+      userId: user.id,
+      name: 'Mine',
+    })).toBeUndefined();
+    expect(await getUserFolders(other.id)).toStrictEqual([
+      { id: folder.id, name: 'Work' },
+    ]);
+  });
+
+  it('renames nothing for an invalid id', async () => {
+    const user = await createTestUser();
+
+    expect(await renameFolder({ id: 'nope', userId: user.id, name: 'x' }))
+      .toBeUndefined();
   });
 });
 

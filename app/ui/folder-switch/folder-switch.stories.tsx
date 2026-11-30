@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
+import { Icon } from '../icon/icon';
 import { FolderSwitch } from './folder-switch';
 import type { FolderSwitchItem } from './folder-switch';
 
@@ -54,6 +55,38 @@ export const WithNewFolder: Story = {
           value={value}
           onValueChange={setValue}
           onNewFolder={() => undefined}
+        />
+      </div>
+    );
+  },
+};
+
+/**
+ * A folder of the user's own opens its menu from the trigger, in place of
+ * the chevrons.
+ */
+export const WithFolderMenu: Story = {
+  render: () => {
+    // eslint-disable-next-line @eslint-react/rules-of-hooks
+    const [value, setValue] = useState('clients');
+    const isOwnFolder = value === 'clients' || value === 'private';
+
+    return (
+      <div className="w-62.5 p-3">
+        <FolderSwitch
+          groups={groups}
+          value={value}
+          onValueChange={setValue}
+          onNewFolder={() => undefined}
+          actionArea={isOwnFolder && (
+            <button
+              type="button"
+              aria-label="Folder options"
+              className="flex size-8 items-center justify-center rounded-[10px] text-pca-grey-500 hover:bg-pca-grey-200 dark:hover:bg-pca-grey-700"
+            >
+              <Icon icon="horizontalDots" className="size-5" />
+            </button>
+          )}
         />
       </div>
     );

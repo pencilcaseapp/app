@@ -74,6 +74,7 @@ import {
   createFolder as createFolderRow,
   getUserFolder,
   getUserFolders,
+  renameFolder as renameFolderRow,
 } from '~/repos/folder';
 import {
   getDeletedUserIds,
@@ -938,6 +939,21 @@ export async function createFolder(
   }
 
   return { id: folder.id, name: folder.name, count: 0 };
+}
+
+/** Renames one of the user's folders, undefined when it is not theirs. */
+export async function renameFolder(
+  user: { id: string },
+  folderId: string,
+  name: string,
+): Promise<Pick<NavigationFolder, 'id' | 'name'> | undefined> {
+  const folder = await renameFolderRow({
+    id: folderId,
+    userId: user.id,
+    name: name.trim(),
+  });
+
+  return folder && { id: folder.id, name: folder.name };
 }
 
 function isOwnedBy(document: DocumentAccessInfo, viewer?: DocumentViewer) {
