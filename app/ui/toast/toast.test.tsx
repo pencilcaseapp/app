@@ -1,6 +1,7 @@
 import { Toast as BaseToast } from '@base-ui/react/toast';
 import { render } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { userEvent } from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
 import { Toast } from './toast';
 
 const renderToast = (type?: string) =>
@@ -26,6 +27,26 @@ describe('Toast', () => {
         getByText('Something happened').id,
       );
     });
+  });
+
+  it('renders an action after the title', async () => {
+    const onClick = vi.fn();
+    const { getByRole } = render(
+      <BaseToast.Provider>
+        <Toast
+          toast={{
+            id: 'toast-id',
+            type: 'success',
+            title: 'Moved to “Work”',
+            actionProps: { children: 'Undo', onClick },
+          }}
+        />
+      </BaseToast.Provider>,
+    );
+
+    await userEvent.click(getByRole('button', { name: 'Undo' }));
+
+    expect(onClick).toHaveBeenCalledOnce();
   });
 
   const variants = [

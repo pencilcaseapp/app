@@ -21,3 +21,12 @@ export function getFolderSearchParam(url: string | URL): string | undefined {
 
   return isNavigationFolder(folder) ? folder : undefined;
 }
+
+const MAX_TOAST_FOLDER_NAME_LENGTH = 18;
+
+/** A folder's name cut short enough to fit a toast. */
+export function shortenFolderName(name: string): string {
+  return name.length > MAX_TOAST_FOLDER_NAME_LENGTH
+    ? `${name.slice(0, MAX_TOAST_FOLDER_NAME_LENGTH - 1).trimEnd()}…`
+    : name;
+}

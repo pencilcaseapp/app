@@ -75,3 +75,21 @@ export const ToastEmitted: Story = {
     </ToastProvider>
   ),
 };
+
+/** A toast can carry one action after its title, like Undo. */
+export const ToastWithAction: Story = {
+  render: () => (
+    <BaseToast.Provider>
+      <div className="relative h-12 w-[320px]">
+        <Toast
+          toast={{
+            id: 'with-action',
+            type: 'success',
+            title: 'Moved to “Work”',
+            actionProps: { children: 'Undo' },
+          }}
+        />
+      </div>
+    </BaseToast.Provider>
+  ),
+};

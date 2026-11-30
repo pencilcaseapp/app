@@ -72,19 +72,55 @@ export const Toast: FC<ToastProps> = ({ className, toast }) => {
             variant === 'danger' && 'text-pca-red-900',
           ])}
         />
-        <BaseToast.Title
-          render={(
-            <Typography
-              as="h2"
-              variant="bodySmall"
-              fontWeight="semibold"
-              textAlign="center"
-              textColorLight={textColor}
-              textColorDark={textColor}
-              className="grow break-words"
-            />
-          )}
-        />
+        {toast.actionProps
+          ? (
+              // The action follows the title, the two centred together.
+              <div className="flex grow flex-wrap items-center justify-center">
+                <BaseToast.Title
+                  render={(
+                    <Typography
+                      as="h2"
+                      variant="bodySmall"
+                      fontWeight="semibold"
+                      textAlign="center"
+                      textColorLight={textColor}
+                      textColorDark={textColor}
+                      className="break-words"
+                    />
+                  )}
+                />
+                <BaseToast.Action
+                  render={(
+                    <Typography
+                      as="button"
+                      variant="bodySmall"
+                      fontWeight="semibold"
+                      textColorLight={textColor}
+                      textColorDark={textColor}
+                      className={classNames([
+                        'relative ml-3 cursor-pointer underline',
+                        'underline-offset-2 before:absolute before:-inset-3',
+                      ])}
+                    />
+                  )}
+                />
+              </div>
+            )
+          : (
+              <BaseToast.Title
+                render={(
+                  <Typography
+                    as="h2"
+                    variant="bodySmall"
+                    fontWeight="semibold"
+                    textAlign="center"
+                    textColorLight={textColor}
+                    textColorDark={textColor}
+                    className="grow break-words"
+                  />
+                )}
+              />
+            )}
       </BaseToast.Content>
     </BaseToast.Root>
   );

@@ -131,4 +131,7 @@ export const folderCopies = {
   nameTooLong: `Keep it under ${MAX_FOLDER_NAME_LENGTH} characters`,
   empty: 'No documents in this folder',
   emptyHint: 'Move an existing document here or create a new one.',
+  moved: (name: string) => `Moved to “${name}”`,
+  removed: (name: string) => `Removed from “${name}”`,
+  undo: 'Undo',
 };

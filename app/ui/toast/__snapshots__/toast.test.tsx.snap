@@ -2,7 +2,7 @@
 
 exports[`Toast > variant danger — matches snapshot 1`] = `
 <div
-  aria-labelledby="_r_l_"
+  aria-labelledby="_r_n_"
   aria-modal="false"
   class="toast-stack absolute inset-x-0 top-0 overflow-hidden flex max-w-[calc(100vw-1rem)] lg:max-w-lg items-center gap-3 rounded-full border py-3 pl-3 pr-8 bg-pca-red-300 border-pca-red-900"
   data-type="danger"
@@ -34,7 +34,7 @@ exports[`Toast > variant danger — matches snapshot 1`] = `
     <h2
       class="antialiased font-inter text-sm text-pca-red-900 dark:text-pca-red-900 text-center font-semibold grow break-words"
       data-type="danger"
-      id="_r_l_"
+      id="_r_n_"
     >
       Something happened
     </h2>
@@ -44,7 +44,7 @@ exports[`Toast > variant danger — matches snapshot 1`] = `
 
 exports[`Toast > variant info — matches snapshot 1`] = `
 <div
-  aria-labelledby="_r_f_"
+  aria-labelledby="_r_h_"
   aria-modal="false"
   class="toast-stack absolute inset-x-0 top-0 overflow-hidden flex max-w-[calc(100vw-1rem)] lg:max-w-lg items-center gap-3 rounded-full border py-3 pl-3 pr-8 bg-pca-blue-300 border-pca-blue-900"
   data-type="info"
@@ -76,7 +76,7 @@ exports[`Toast > variant info — matches snapshot 1`] = `
     <h2
       class="antialiased font-inter text-sm text-pca-blue-900 dark:text-pca-blue-900 text-center font-semibold grow break-words"
       data-type="info"
-      id="_r_f_"
+      id="_r_h_"
     >
       Something happened
     </h2>
@@ -86,7 +86,7 @@ exports[`Toast > variant info — matches snapshot 1`] = `
 
 exports[`Toast > variant success — matches snapshot 1`] = `
 <div
-  aria-labelledby="_r_h_"
+  aria-labelledby="_r_j_"
   aria-modal="false"
   class="toast-stack absolute inset-x-0 top-0 overflow-hidden flex max-w-[calc(100vw-1rem)] lg:max-w-lg items-center gap-3 rounded-full border py-3 pl-3 pr-8 bg-pca-green-300 border-pca-green-900"
   data-type="success"
@@ -118,7 +118,7 @@ exports[`Toast > variant success — matches snapshot 1`] = `
     <h2
       class="antialiased font-inter text-sm text-pca-green-900 dark:text-pca-green-900 text-center font-semibold grow break-words"
       data-type="success"
-      id="_r_h_"
+      id="_r_j_"
     >
       Something happened
     </h2>
@@ -128,7 +128,7 @@ exports[`Toast > variant success — matches snapshot 1`] = `
 
 exports[`Toast > variant warning — matches snapshot 1`] = `
 <div
-  aria-labelledby="_r_j_"
+  aria-labelledby="_r_l_"
   aria-modal="false"
   class="toast-stack absolute inset-x-0 top-0 overflow-hidden flex max-w-[calc(100vw-1rem)] lg:max-w-lg items-center gap-3 rounded-full border py-3 pl-3 pr-8 bg-pca-orange-300 border-pca-orange-900"
   data-type="warning"
@@ -160,7 +160,7 @@ exports[`Toast > variant warning — matches snapshot 1`] = `
     <h2
       class="antialiased font-inter text-sm text-pca-orange-900 dark:text-pca-orange-900 text-center font-semibold grow break-words"
       data-type="warning"
-      id="_r_j_"
+      id="_r_l_"
     >
       Something happened
     </h2>
