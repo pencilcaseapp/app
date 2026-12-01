@@ -509,13 +509,13 @@ function EditorSidebar({
   // Moves the document and offers to move it back to where it was.
   const moveToFolder = (
     item: NavigationItemData,
-    folderId: string | null,
+    folder: Pick<NavigationFolder, 'id' | 'name'> | null,
   ) => {
+    const folderId = folder?.id ?? null;
     const fromFolderId = getFolderId(item);
+    const fromFolderName = listedFolders
+      .find(({ id }) => id === fromFolderId)?.name ?? '';
     const index = navigation.findIndex(({ id }) => id === item.id);
-    const folderName = (id: string | null) => shortenFolderName(
-      listedFolders.find(folder => folder.id === id)?.name ?? '',
-    );
 
     if (index !== -1) {
       setMovedItems(current => new Map(current).set(item.id, {
@@ -528,9 +528,9 @@ function EditorSidebar({
 
     emitToast({
       type: 'success',
-      title: folderId
-        ? folderCopies.moved(folderName(folderId))
-        : folderCopies.removed(folderName(fromFolderId)),
+      title: folder
+        ? folderCopies.moved(shortenFolderName(folder.name))
+        : folderCopies.removed(shortenFolderName(fromFolderName)),
       actionArea: (
         <ToastAction onClick={() => postMove(item, fromFolderId)}>
           {folderCopies.undo}
@@ -579,9 +579,11 @@ function EditorSidebar({
                   onDeleteClosed={() => setDeletingItem(undefined)}
                   folders={listedFolders}
                   folderId={getFolderId(item)}
-                  onMove={folderId => moveToFolder(item, folderId)}
-                  // TODO: create a folder and move the document into it.
-                  onNewFolder={() => {}}
+                  onMove={folder => moveToFolder(item, folder)}
+                  onMoveToNewFolder={(newFolder) => {
+                    setCreatedFolder(newFolder);
+                    moveToFolder(item, newFolder);
+                  }}
                   onRemoveFromFolder={() => moveToFolder(item, null)}
                 />
               )}

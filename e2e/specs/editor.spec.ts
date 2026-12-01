@@ -340,6 +340,24 @@ test.describe('folders', () => {
     await expect(userA.sidebar.document(title)).toBeVisible();
   });
 
+  test('a document moves into a new folder made from its menu', async ({
+    userA,
+  }) => {
+    const { title, folder } = await createDocumentInFolder(userA);
+    const next = `New ${Date.now()}`;
+
+    await userA.sidebar.moveDocumentToNewFolder(title, next);
+
+    // The tab stays in the folder the document left.
+    await expect(userA.sidebar.document(title)).toHaveCount(0);
+    await expect(userA.sidebar.folderSwitch)
+      .toHaveText(new RegExp(`^${folder}`));
+    await expect(userA.page.getByRole('dialog', { name: /^Moved to “New/ }))
+      .toBeVisible();
+    await userA.sidebar.openFolder(next);
+    await expect(userA.sidebar.document(title)).toBeVisible();
+  });
+
   test('a document moved on leaves its old folder for good', async ({
     userA,
   }) => {

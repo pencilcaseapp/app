@@ -145,6 +145,20 @@ export class Sidebar {
     expect(movedResponse.ok()).toBeTruthy();
   }
 
+  /** Makes a folder from the document's menu and files it there. */
+  async moveDocumentToNewFolder(title: string, folder: string): Promise<void> {
+    await this.openDocumentMenu(title);
+    await this.page.getByRole('menuitem', { name: 'Move to' }).click();
+    await this.page.getByRole('menuitem', { name: 'New folder' }).click();
+
+    const dialog = this.page.getByRole('dialog', { name: 'New folder' });
+    await dialog.getByLabel('Name').fill(folder);
+    const moved = waitForPost(this.page, '/move');
+    await dialog.getByRole('button', { name: 'Create folder' }).click();
+    const movedResponse = await moved;
+    expect(movedResponse.ok()).toBeTruthy();
+  }
+
   /** Takes the document out of its folder through its menu. */
   async removeFromFolder(title: string): Promise<void> {
     await this.openDocumentMenu(title);
