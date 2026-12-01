@@ -98,7 +98,7 @@ const FolderSwitchTrigger = ({
       'bg-pca-grey-100 dark:bg-pca-grey-800',
       'active:bg-pca-grey-200 data-popup-open:bg-pca-grey-200',
       'dark:active:bg-pca-grey-700 dark:data-popup-open:bg-pca-grey-700',
-      'motion-safe:data-popup-open:animate-press',
+      'touch-screen:motion-safe:data-popup-open:animate-press',
       hasActionArea && 'pr-12! lg:pr-10!',
       className,
     )}
@@ -186,8 +186,9 @@ const FolderSwitchSelect = <Value extends string>({
   anchorRef,
 }: FolderSwitchProps<Value> & {
   /**
-   * What the list is placed against: the trigger shrinks while pressed,
-   * and Firefox and Safari would move the list along with it.
+   * What the list is placed against: the trigger shrinks while pressed
+   * on a touch screen, and Firefox and Safari would move the list along
+   * with it.
    */
   anchorRef: RefObject<HTMLDivElement | null>;
 }) => {

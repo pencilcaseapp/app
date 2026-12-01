@@ -127,7 +127,8 @@
   --animate-row-settle: rowSettle 0.18s ease-out;
 
   /* A button whose menu opens on press: Chrome drops `:active` as soon as
-     the menu is open, so the press plays once on opening instead. */
+     the menu is open, so on a touch screen the press plays once on opening
+     instead. */
   --animate-press: press 0.2s ease-out;
 
   @keyframes slideDownAndFadeIn {

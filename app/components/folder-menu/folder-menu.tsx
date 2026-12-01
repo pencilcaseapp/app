@@ -63,7 +63,7 @@ export const FolderMenu: FC<FolderMenuProps> = ({
                   'before:absolute before:-inset-1',
                   'transition-[background-color,color,scale] duration-150',
                   'ease-out motion-reduce:transition-none',
-                  'active:scale-[0.96] motion-reduce:active:scale-100',
+                  'press:scale-[0.96]',
                   'hover:bg-pca-grey-200 hover:text-pca-grey-900',
                   'focus-visible:bg-pca-grey-200 focus-visible:text-pca-grey-900',
                   'data-[state=open]:bg-pca-grey-200',
