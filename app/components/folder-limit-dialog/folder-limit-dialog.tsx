@@ -14,8 +14,6 @@ export interface FolderLimitDialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
-const UNLIMITED_FEATURE = 'Unlimited docs and folders';
-
 /*
  * What "New folder" opens once a free account has as many folders as
  * the plan allows, the folder counterpart of `DocumentLimitDialog`.
@@ -42,9 +40,6 @@ export const FolderLimitDialog: FC<FolderLimitDialogProps> = ({
     );
   }
 
-  const [docsFeature, ...otherFreeFeatures] = FREE_PLAN.features;
-  const [, ...otherProFeatures] = PRO_PLAN.features;
-
   return (
     <UpgradeDialog
       open={open}
@@ -58,22 +53,12 @@ export const FolderLimitDialog: FC<FolderLimitDialogProps> = ({
         <PlanComparison
           currentPlan={{
             ...FREE_PLAN,
-            features: [
-              docsFeature,
-              `${FREE_FOLDER_LIMIT} folders`,
-              ...otherFreeFeatures,
-            ],
-            missingFeatures: [
-              UNLIMITED_FEATURE,
-              'Access control for collaboration',
-            ],
             actionArea: (
               <Button disabled className="w-full">Current plan</Button>
             ),
           }}
           upgradePlan={{
             ...PRO_PLAN,
-            features: [UNLIMITED_FEATURE, ...otherProFeatures],
             actionArea: (
               <Button
                 as="a"
