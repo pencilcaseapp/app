@@ -10,15 +10,18 @@ import { emailChangeRequests } from '~/db/schema';
 
 export type EmailChangeRequest = InferSelectModel<typeof emailChangeRequests>;
 
-export async function createEmailChangeRequest(input: {
-  userId: string;
-  email: string;
-  canonicalEmail: string;
-  codeHash: string;
-}) {
+export async function createEmailChangeRequest(
+  input: {
+    userId: string;
+    email: string;
+    canonicalEmail: string;
+    codeHash: string;
+  },
+  executor: Executor = db,
+) {
   const { userId, email, canonicalEmail, codeHash } = input;
 
-  const [request] = await db.insert(emailChangeRequests).values({
+  const [request] = await executor.insert(emailChangeRequests).values({
     userId,
     email,
     canonicalEmail,
@@ -58,8 +61,11 @@ export async function expireEmailChangeRequest(id: string) {
   return request;
 }
 
-export async function expireAllValidEmailChangeRequests(userId: string) {
-  await db.update(emailChangeRequests)
+export async function expireAllValidEmailChangeRequests(
+  userId: string,
+  executor: Executor = db,
+) {
+  await executor.update(emailChangeRequests)
     .set({
       expiresAt: new Date(),
       updatedAt: new Date(),
@@ -131,13 +137,36 @@ export async function markEmailChangeRequestAsUsed(
  * making them and by the mailbox they would go to, so neither one account
  * nor several of them can flood an address with codes.
  */
+/**
+ * Makes the requests of a user and those for a mailbox wait for one
+ * another until the transaction passed in ends, so requests sent in
+ * parallel cannot all pass `canRequestEmailChange` before any of them has
+ * stored its code.
+ */
+export async function lockEmailChangeRequests(
+  userId: string,
+  canonicalEmail: string,
+  executor: Executor,
+) {
+  const userKey = `email-change:user:${userId}`;
+  const emailKey = `email-change:email:${canonicalEmail}`;
+
+  await executor.execute(
+    sql`select pg_advisory_xact_lock(hashtext(${userKey}))`,
+  );
+  await executor.execute(
+    sql`select pg_advisory_xact_lock(hashtext(${emailKey}))`,
+  );
+}
+
 export async function canRequestEmailChange(
   userId: string,
   canonicalEmail: string,
+  executor: Executor = db,
 ) {
   const windowStart = Date.now() - CODE_REQUEST_WINDOW_MS;
 
-  const count = await db.$count(
+  const count = await executor.$count(
     emailChangeRequests,
     and(
       or(

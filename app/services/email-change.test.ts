@@ -22,6 +22,7 @@ const claimEmailChangeRequestAttemptMock = vi.fn();
 vi.mock('~/repos/email-change-request', () => ({
   canRequestEmailChange: (...args: unknown[]) =>
     canRequestEmailChangeMock(...args),
+  lockEmailChangeRequests: vi.fn(),
   claimEmailChangeRequestAttempt: (...args: unknown[]) =>
     claimEmailChangeRequestAttemptMock(...args),
   createEmailChangeRequest: (...args: unknown[]) =>
@@ -112,7 +113,7 @@ describe('initEmailChange', () => {
     await initEmailChange(user, 'new@example.com');
 
     expect(expireAllValidEmailChangeRequestsMock)
-      .toHaveBeenCalledWith(user.id);
+      .toHaveBeenCalledWith(user.id, 'tx');
   });
 
   it('creates the request with a hash of the code', async () => {
@@ -125,7 +126,7 @@ describe('initEmailChange', () => {
       email: 'new@example.com',
       canonicalEmail: 'new@example.com',
       codeHash: expect.any(String),
-    });
+    }, 'tx');
 
     const { codeHash } = createEmailChangeRequestMock.mock.calls[0][0];
     expect(await argon2.verify(codeHash, code.toString())).toBe(true);

@@ -19,6 +19,7 @@ vi.mock('~/repos/otp', async (importOriginal) => {
   return {
     ...actual as object,
     canRequestNewOtp: (...args: unknown[]) => canRequestNewOtpMock(...args),
+    lockOtpRequests: vi.fn(),
     expireAllValidOtps: (...args: unknown[]) => expireAllValidOtpsMock(...args),
     createOtp: (...args: unknown[]) => createOtpMock(...args),
     getValidOtp: (...args: unknown[]) => getValidOtpMock(...args),
@@ -119,54 +120,55 @@ describe('initMagicCode', () => {
 
   describe('when the user can request a new OTP', () => {
     it('expires all existing OTPs', async () => {
-      canRequestNewOtpMock.mockResolvedValueOnce(true);
+      canRequestNewOtpMock.mockResolvedValue(true);
 
       await initMagicCode('test@example.com');
 
-      expect(expireAllValidOtpsMock).toHaveBeenCalledWith('test@example.com');
+      expect(expireAllValidOtpsMock)
+        .toHaveBeenCalledWith('test@example.com', 'tx');
     });
 
     it('creates a new OTP', async () => {
-      canRequestNewOtpMock.mockResolvedValueOnce(true);
+      canRequestNewOtpMock.mockResolvedValue(true);
       await initMagicCode('test@example.com');
 
       expect(createOtpMock).toHaveBeenCalledWith({
         email: 'test@example.com',
         canonicalEmail: 'test@example.com',
         codeHash: expect.any(String),
-      });
+      }, 'tx');
     });
 
     it('does not create a user yet', async () => {
-      canRequestNewOtpMock.mockResolvedValueOnce(true);
+      canRequestNewOtpMock.mockResolvedValue(true);
       await initMagicCode('test@example.com');
 
       expect(getOrCreateUserByEmailMock).not.toHaveBeenCalled();
     });
 
     it('normalizes the address it sends to', async () => {
-      canRequestNewOtpMock.mockResolvedValueOnce(true);
+      canRequestNewOtpMock.mockResolvedValue(true);
       await initMagicCode('  John.Smith+promo@GMAIL.com ');
 
       expect(createOtpMock).toHaveBeenCalledWith({
         email: 'john.smith+promo@gmail.com',
         canonicalEmail: 'johnsmith@gmail.com',
         codeHash: expect.any(String),
-      });
+      }, 'tx');
     });
 
     it('rate limits by the canonical mailbox', async () => {
-      canRequestNewOtpMock.mockResolvedValueOnce(true);
+      canRequestNewOtpMock.mockResolvedValue(true);
       await initMagicCode('J.o.h.n.S.m.i.t.h+x@gmail.com');
 
       expect(canRequestNewOtpMock)
-        .toHaveBeenCalledWith('johnsmith@gmail.com');
+        .toHaveBeenCalledWith('johnsmith@gmail.com', 'tx');
       expect(expireAllValidOtpsMock)
-        .toHaveBeenCalledWith('johnsmith@gmail.com');
+        .toHaveBeenCalledWith('johnsmith@gmail.com', 'tx');
     });
 
     it('creates proper code hash', async () => {
-      canRequestNewOtpMock.mockResolvedValueOnce(true);
+      canRequestNewOtpMock.mockResolvedValue(true);
       await initMagicCode('test@example.com');
 
       const codeHash = createOtpMock.mock.calls[0][0].codeHash;
@@ -175,7 +177,7 @@ describe('initMagicCode', () => {
     });
 
     it('sends an email with the magic code', async () => {
-      canRequestNewOtpMock.mockResolvedValueOnce(true);
+      canRequestNewOtpMock.mockResolvedValue(true);
       await initMagicCode('test@example.com');
 
       expect(sendEmailMagicCodeMock).toHaveBeenCalledWith({
@@ -189,7 +191,7 @@ describe('initMagicCode', () => {
     });
 
     it('expires the code and says so when the e-mail fails', async () => {
-      canRequestNewOtpMock.mockResolvedValueOnce(true);
+      canRequestNewOtpMock.mockResolvedValue(true);
       sendEmailMagicCodeMock.mockRejectedValueOnce(new Error('Outage'));
       vi.spyOn(console, 'error').mockImplementationOnce(() => {});
 
@@ -202,7 +204,7 @@ describe('initMagicCode', () => {
 
   describe('for a test account', () => {
     it('creates the OTP with the fixed code', async () => {
-      canRequestNewOtpMock.mockResolvedValueOnce(true);
+      canRequestNewOtpMock.mockResolvedValue(true);
       await initMagicCode('Claude@pencilcase.test');
 
       const codeHash = createOtpMock.mock.calls[0][0].codeHash;
@@ -211,7 +213,7 @@ describe('initMagicCode', () => {
     });
 
     it('does not send an email', async () => {
-      canRequestNewOtpMock.mockResolvedValueOnce(true);
+      canRequestNewOtpMock.mockResolvedValue(true);
       await initMagicCode('claude@pencilcase.test');
 
       expect(sendEmailMagicCodeMock).not.toHaveBeenCalled();
@@ -226,14 +228,14 @@ describe('initMagicCode', () => {
     });
 
     it('matches a listed address', async () => {
-      canRequestNewOtpMock.mockResolvedValueOnce(true);
+      canRequestNewOtpMock.mockResolvedValue(true);
       await initMagicCode('reviewer@example.com');
 
       expect(sendEmailMagicCodeMock).not.toHaveBeenCalled();
     });
 
     it('does not match a subdomain of a test domain', async () => {
-      canRequestNewOtpMock.mockResolvedValueOnce(true);
+      canRequestNewOtpMock.mockResolvedValue(true);
       await initMagicCode('claude@mail.pencilcase.test');
 
       expect(sendEmailMagicCodeMock).toHaveBeenCalled();

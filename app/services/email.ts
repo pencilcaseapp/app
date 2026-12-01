@@ -25,6 +25,8 @@ export type SendEmailInput = {
   /** Where an answer goes instead of our own sender address. */
   replyTo?: string;
   subject: string;
+  /** What the log keeps instead, for a subject that holds a code. */
+  logSubject?: string;
   email: React.ReactElement;
   template: EmailTemplate;
   /**
@@ -47,6 +49,7 @@ export async function sendEmail(input: SendEmailInput) {
     to,
     replyTo,
     subject,
+    logSubject = subject,
     email,
     template,
     idempotencyScope,
@@ -60,7 +63,7 @@ export async function sendEmail(input: SendEmailInput) {
     idempotencyKey,
     template,
     email: to.email,
-    subject,
+    subject: logSubject,
     userId,
   });
 

@@ -28,6 +28,15 @@ describe('getNormalizedReturnUrl', () => {
     expect(getNormalizedReturnUrl('/\t/evil.com')).toBe(href('/'));
   });
 
+  it.each([
+    '/..//evil.com',
+    '/.//evil.com',
+    '/doc/..//evil.com',
+    '/./\\evil.com',
+  ])('falls back to startpage for %s, which resolves to another host', (url) => {
+    expect(getNormalizedReturnUrl(url)).toBe(href('/'));
+  });
+
   it('keeps the search and hash of a safe path', () => {
     expect(getNormalizedReturnUrl('/doc/123?toastInfo=hi#top'))
       .toBe('/doc/123?toastInfo=hi#top');

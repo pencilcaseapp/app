@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { $createParagraphNode, $createTextNode, $getRoot } from 'lexical';
 import { $createHeadingNode } from '@lexical/rich-text';
+import { $createLinkNode } from '@lexical/link';
+import * as Y from 'yjs';
 import { $createListItemNode, $createListNode } from '@lexical/list';
 import { $createImageNode } from '~/ui/editor/nodes/image-node';
 import { EDITOR_NODES } from '~/ui/editor/editor-nodes';
@@ -78,4 +80,116 @@ describe('renderDocumentPreview', () => {
 
     expect(renderDocumentPreview(content)).not.toContain('example.com');
   });
+
+  describe('content written past the editor', () => {
+    test.each([
+      'img src=x onerror=alert(1)',
+      'script',
+      'style',
+      'noscript',
+      'iframe',
+    ])('fails on a heading with the tag "%s"', (tag) => {
+      const content = withNodeProperties(headingWithLink(), 'heading', {
+        __tag: tag,
+      });
+
+      expect(() => renderDocumentPreview(content)).toThrow();
+    });
+
+    test('drops a style the editor does not set', () => {
+      const content = withNodeProperties(headingWithLink(), 'text', {
+        __style: 'position: fixed; background: url(https://example.com/x)',
+      });
+
+      const html = renderDocumentPreview(content);
+
+      expect(html).not.toContain('style=');
+      expect(html).not.toContain('example.com/x');
+    });
+
+    test('keeps the indentation of a paragraph', () => {
+      const content = createHeadlessEditorState(() => {
+        const paragraph = $createParagraphNode().append($createTextNode('a'));
+        paragraph.setIndent(2);
+        $getRoot().append(paragraph);
+      }, EDITOR_NODES);
+
+      expect(renderDocumentPreview(content)).toContain(
+        'style="padding-inline-start:',
+      );
+    });
+
+    test('never links to a script', () => {
+      const content = withNodeProperties(headingWithLink(), 'link', {
+        __url: 'javascript:alert(1)',
+      });
+
+      expect(renderDocumentPreview(content)).not.toContain('javascript:');
+    });
+  });
 });
+
+function headingWithLink() {
+  return createHeadlessEditorState(() => {
+    const root = $getRoot();
+    root.clear();
+    root.append($createHeadingNode('h1').append(
+      $createTextNode('Hello'),
+      $createLinkNode('https://example.com/').append($createTextNode('link')),
+    ));
+  }, EDITOR_NODES);
+}
+
+type SharedNode = Y.XmlText | Y.Map<unknown>;
+
+/** Rewrites node properties in the Yjs state, as a client of its own could. */
+function withNodeProperties(
+  content: Uint8Array,
+  type: string,
+  properties: Record<string, string>,
+) {
+  const doc = new Y.Doc();
+  Y.applyUpdate(doc, content);
+
+  doc.transact(() => {
+    for (const node of sharedNodes(doc.get('root', Y.XmlText))) {
+      if (getProperty(node, '__type') !== type) {
+        continue;
+      }
+
+      for (const [name, value] of Object.entries(properties)) {
+        setProperty(node, name, value);
+      }
+    }
+  });
+
+  return Y.encodeStateAsUpdate(doc);
+}
+
+function sharedNodes(parent: Y.XmlText): SharedNode[] {
+  const nodes: SharedNode[] = [parent];
+
+  for (const { insert } of parent.toDelta()) {
+    if (insert instanceof Y.XmlText) {
+      nodes.push(...sharedNodes(insert));
+    }
+    else if (insert instanceof Y.Map) {
+      nodes.push(insert);
+    }
+  }
+
+  return nodes;
+}
+
+function getProperty(node: SharedNode, name: string) {
+  return node instanceof Y.Map ? node.get(name) : node.getAttribute(name);
+}
+
+function setProperty(node: SharedNode, name: string, value: string) {
+  if (node instanceof Y.Map) {
+    node.set(name, value);
+  }
+  else {
+    node.setAttribute(name, value);
+  }
+}

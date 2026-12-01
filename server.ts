@@ -27,6 +27,18 @@ if (config.environment === 'prod') {
   live.createLiveServer(server);
   stopLiveServer = live.stopLiveServer;
 
+  // No other site frames the app or learns a document's link from the
+  // Referer, and browsers keep to HTTPS and to the content types we send.
+  app.use((_request, response, next) => {
+    response.set({
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+      'Strict-Transport-Security': 'max-age=31536000',
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'DENY',
+    });
+    next();
+  });
+
   app.use(
     '/assets',
     express.static('build/client/assets', { immutable: true, maxAge: '1y' }),

@@ -48,6 +48,7 @@ export function renderDocumentPreview(
     // The Yjs changes are applied in an update of their own, which only
     // commits in a microtask; this one commits it right away.
     editor.update(() => {}, { discrete: true });
+    keepEditorMarkupOnly(root);
 
     // An image is drawn by React into the box the editor leaves for it.
     editor.getEditorState().read(() => {
@@ -80,6 +81,55 @@ export function renderDocumentPreview(
 
     return html;
   });
+}
+
+const PREVIEW_TAGS = new Set(
+  ('A B BLOCKQUOTE BR CODE DIV EM H1 H2 H3 H4 H5 H6 HR I IMG LI MARK OL P S '
+    + 'SPAN STRONG SUB SUP U UL').split(' '),
+);
+
+// Next to these, Lexical marks its elements with `data-` attributes.
+const PREVIEW_ATTRIBUTES = new Set(
+  ('alt aria-checked class contenteditable dir href rel role spellcheck '
+    + 'start style tabindex target title value').split(' '),
+);
+
+// The styles Lexical sets itself: indentation, alignment and the empty
+// image it puts after a decorator that ends the document. No value can
+// hold a URL.
+const PREVIEW_STYLE_PROPERTIES
+  = 'padding-inline-start|text-align|position|width|height|border|margin'
+    + '|padding';
+const PREVIEW_STYLE = new RegExp(
+  `^(\\s*(${PREVIEW_STYLE_PROPERTIES})\\s*:[\\w\\s.()*%,!+-]+;?)*\\s*$`,
+);
+
+/**
+ * Whoever may edit a document writes its content, and not necessarily with
+ * our editor: Lexical builds its elements from node properties that arrive
+ * over Yjs unchecked (the tag of a heading, the style of a text), and this
+ * markup goes into the page as it is. So anything but an element the editor
+ * draws fails the preview, and attributes and styles it does not set are
+ * dropped.
+ */
+function keepEditorMarkupOnly(root: HTMLElement) {
+  for (const element of root.querySelectorAll('*')) {
+    if (!PREVIEW_TAGS.has(element.tagName)) {
+      throw new Error('The document holds an element the editor never draws');
+    }
+
+    for (const name of element.getAttributeNames()) {
+      const isKnown = PREVIEW_ATTRIBUTES.has(name) || name.startsWith('data-');
+
+      if (!isKnown) {
+        element.removeAttribute(name);
+      }
+    }
+
+    if (!PREVIEW_STYLE.test(element.getAttribute('style') ?? '')) {
+      element.removeAttribute('style');
+    }
+  }
 }
 
 const emptyProvider: Provider = {

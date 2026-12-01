@@ -89,24 +89,27 @@ export class ImageNode extends DecoratorNode<JSX.Element> {
    * for a frame on every reload.
    */
   exportDOM(): DOMExportOutput {
+    // A node that arrived over Yjs holds whatever its sender wrote.
+    const width = toDimension(this.__width);
+    const height = toDimension(this.__height);
     const frame = document.createElement('div');
     frame.className = IMAGE_FRAME_CLASS_NAME;
-    frame.style.width = `${this.__width}px`;
+    frame.style.width = `${width}px`;
 
     if (!parseAssetSrc(this.__src)) {
       frame.className = classNames(
         IMAGE_FRAME_CLASS_NAME,
         IMAGE_PLACEHOLDER_CLASS_NAME,
       );
-      frame.style.aspectRatio = `${this.__width} / ${this.__height}`;
+      frame.style.aspectRatio = `${width} / ${height}`;
 
       return { element: frame };
     }
 
     const img = document.createElement('img');
     img.src = this.__src;
-    img.width = this.__width;
-    img.height = this.__height;
+    img.width = width;
+    img.height = height;
     img.alt = '';
     img.loading = 'lazy';
     img.className = IMAGE_CLASS_NAME;

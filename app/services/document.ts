@@ -119,8 +119,8 @@ export interface OpenDocument {
    */
   preview: string | null;
   /**
-   * The signed CDN URL of each of the document's own images by its `src`,
-   * so the editor loads what the preview already did; empty without a CDN.
+   * The signed CDN URL of each image the preview shows by its `src`, so
+   * the editor loads what the preview already did; empty without a CDN.
    */
   assetUrls: Record<string, string>;
 }
@@ -166,12 +166,15 @@ export async function openDocument(
 
   // The doc route redirects whoever just joined and opens the document
   // again, so nothing is drawn for the first of the two.
-  let assetUrls: Awaited<ReturnType<typeof getSignedAssetUrls>> = {};
-  let preview: Awaited<ReturnType<typeof getDocumentPreview>> | null = null;
+  let assetUrls: Record<string, string> = {};
+  let preview: string | null = null;
 
   if (!hasJoined) {
-    assetUrls = await getSignedAssetUrls(document.id);
-    preview = await getDocumentPreview(document.id, assetUrls);
+    const signedUrls = await getSignedAssetUrls(document.id);
+    const drawn = await getDocumentPreview(document.id, signedUrls);
+
+    preview = drawn.html;
+    assetUrls = drawn.assetUrls;
   }
 
   return [null, {
@@ -197,23 +200,38 @@ export async function openDocument(
  */
 async function getDocumentPreview(
   documentId: string,
-  assetUrls: Record<string, string>,
+  signedUrls: Record<string, string>,
 ) {
   const document = await getDocument(documentId);
+  const assetUrls: Record<string, string> = {};
 
   if (!document) {
-    return null;
+    return { html: null, assetUrls };
   }
 
   const content = document.content ?? createInitialDocumentContent();
 
+  // An image taken out of the document keeps its file until the purge, so
+  // only the images the content still shows get their URL handed out.
+  const resolveImageSrc = (src: string) => {
+    const signedUrl = signedUrls[src];
+
+    if (!signedUrl) {
+      return src;
+    }
+
+    assetUrls[src] = signedUrl;
+
+    return signedUrl;
+  };
+
   try {
-    return renderDocumentPreview(content, src => assetUrls[src] ?? src);
+    return { html: renderDocumentPreview(content, resolveImageSrc), assetUrls };
   }
   catch (error) {
     console.error('Could not draw the document preview', error);
 
-    return null;
+    return { html: null, assetUrls: {} };
   }
 }
 
@@ -371,13 +389,18 @@ export async function listInvitedCollaborators(
 ): Promise<InvitedCollaborator[]> {
   const collaborators = await getInvitedCollaborators(documentId);
 
-  return collaborators.map(collaborator => ({
-    id: collaborator.id,
-    name: collaborator.name,
-    email: collaborator.email,
-    access: collaborator.access,
-    pending: collaborator.acceptedAt === null,
-  }));
+  return collaborators.map((collaborator) => {
+    const pending = collaborator.acceptedAt === null;
+
+    return {
+      id: collaborator.id,
+      // Inviting an address must not tell the owner whose account it is.
+      name: pending ? null : collaborator.name,
+      email: collaborator.email,
+      access: collaborator.access,
+      pending,
+    };
+  });
 }
 
 export enum InviteCollaboratorError {
@@ -503,11 +526,27 @@ export async function changeCollaboratorAccess(
     return [ChangeCollaboratorAccessError.PermissionDenied];
   }
 
-  if (collaborator.userId) {
-    closeDocumentConnections({ documentId, userId: collaborator.userId });
-  }
+  closeCollaboratorConnections(documentId, userId, collaborator.userId);
 
   return [null, { access: collaborator.access }];
+}
+
+/**
+ * An invite nobody has opened yet is not linked to an account, so whoever
+ * holds the address may be connected without the row saying who they are:
+ * then everybody but the owner reconnects.
+ */
+function closeCollaboratorConnections(
+  documentId: string,
+  ownerId: string,
+  collaboratorUserId: string | null,
+) {
+  if (collaboratorUserId) {
+    closeDocumentConnections({ documentId, userId: collaboratorUserId });
+  }
+  else {
+    closeDocumentConnections({ documentId, keepUserId: ownerId });
+  }
 }
 
 export enum RemoveCollaboratorError {
@@ -543,9 +582,7 @@ export async function removeCollaborator(
     return [RemoveCollaboratorError.PermissionDenied];
   }
 
-  if (collaborator.userId) {
-    closeDocumentConnections({ documentId, userId: collaborator.userId });
-  }
+  closeCollaboratorConnections(documentId, userId, collaborator.userId);
 
   return [null, { id: collaborator.id }];
 }

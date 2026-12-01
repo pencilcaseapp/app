@@ -88,6 +88,13 @@ export function shouldRevalidate({
 
 export async function loader({ params, context, request }: Route.LoaderArgs) {
   const user = context.get(optionalUserSessionContext);
+  const canonicalId = params.id.toLowerCase();
+
+  // The live server only knows a document by its id in lower case.
+  if (params.id !== canonicalId) {
+    return redirect(href('/doc/:id', { id: canonicalId }));
+  }
+
   const documentUrl = href(`/doc/:id`, { id: params.id });
   const [error, document] = await openDocument(params.id, user ?? undefined);
 

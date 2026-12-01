@@ -56,12 +56,12 @@ describe('useToast', () => {
     expect(screen.getByRole('dialog')).toHaveClass(bg);
   });
 
-  it('should decode the message', async () => {
+  it('should show a message with a percent sign as it is', async () => {
     await renderUseToast({
-      [SearchParamToast.ToastInfo]: encodeURIComponent('Hello — world'),
+      [SearchParamToast.ToastInfo]: '100% — done',
     });
 
-    expect(screen.getByText('Hello — world')).toBeInTheDocument();
+    expect(screen.getByText('100% — done')).toBeInTheDocument();
   });
 
   it('should emit one toast when the effect runs twice', async () => {

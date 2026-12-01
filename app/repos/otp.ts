@@ -10,14 +10,17 @@ import { otps } from '~/db/schema';
 
 export type Otp = InferSelectModel<typeof otps>;
 
-export async function createOtp(input: {
-  email: string;
-  canonicalEmail: string;
-  codeHash: string;
-}) {
+export async function createOtp(
+  input: {
+    email: string;
+    canonicalEmail: string;
+    codeHash: string;
+  },
+  executor: Executor = db,
+) {
   const { email, canonicalEmail, codeHash } = input;
 
-  const [otp] = await db.insert(otps).values({
+  const [otp] = await executor.insert(otps).values({
     email,
     canonicalEmail,
     codeHash,
@@ -68,8 +71,11 @@ export async function expireOtp(id: string) {
   return otp;
 }
 
-export async function expireAllValidOtps(canonicalEmail: string) {
-  await db.update(otps)
+export async function expireAllValidOtps(
+  canonicalEmail: string,
+  executor: Executor = db,
+) {
+  await executor.update(otps)
     .set({
       expiresAt: new Date(),
       updatedAt: new Date(),
@@ -164,10 +170,26 @@ export async function deleteUserOtps(
   return deleted.length;
 }
 
-export async function canRequestNewOtp(canonicalEmail: string) {
+/**
+ * Makes the code requests for a mailbox wait for one another until the
+ * transaction passed in ends, so requests sent in parallel cannot all pass
+ * `canRequestNewOtp` before any of them has stored its code.
+ */
+export async function lockOtpRequests(
+  canonicalEmail: string,
+  executor: Executor,
+) {
+  const key = `otp:${canonicalEmail}`;
+  await executor.execute(sql`select pg_advisory_xact_lock(hashtext(${key}))`);
+}
+
+export async function canRequestNewOtp(
+  canonicalEmail: string,
+  executor: Executor = db,
+) {
   const windowStart = Date.now() - CODE_REQUEST_WINDOW_MS;
 
-  const count = await db.$count(
+  const count = await executor.$count(
     otps,
     and(
       eq(otps.canonicalEmail, canonicalEmail),

@@ -113,6 +113,22 @@ describe('sendEmail', () => {
     });
   });
 
+  it('logs the other subject of an e-mail whose subject holds a code', async () => {
+    await sendEmail({
+      ...input,
+      subject: 'Verification Code: 123456',
+      logSubject: 'Verification Code',
+    });
+
+    expect(claimEmailLogMock).toHaveBeenCalledWith(
+      expect.objectContaining({ subject: 'Verification Code' }),
+    );
+    expect(lettermintEmailMock.send).toHaveBeenCalledWith(
+      expect.objectContaining({ subject: 'Verification Code: 123456' }),
+      expect.anything(),
+    );
+  });
+
   it('hands a reply-to address on to Lettermint', async () => {
     await sendEmail({ ...input, replyTo: 'reporter@doe.com' });
 

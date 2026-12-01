@@ -1,4 +1,4 @@
-import { claimOtpAttempt, createOtp, canRequestNewOtp, type Otp, expireAllValidOtps, expireOtp, getValidOtp, markOtpAsUsed } from '~/repos/otp';
+import { claimOtpAttempt, createOtp, canRequestNewOtp, type Otp, expireAllValidOtps, expireOtp, getValidOtp, lockOtpRequests, markOtpAsUsed } from '~/repos/otp';
 import { incrementDailyStat } from '~/repos/daily-stat';
 import { createUserSession, expireOtherUserSessions, expireUserSession, getOrCreateUserByEmail, getAndRefreshUserSession, restoreDeletedUser, updateUser, type User } from '~/repos/user';
 import { sendEmailMagicCode } from './email-templates';
@@ -45,16 +45,26 @@ export async function initMagicCode(
     return [InitMagicCodeError.TooManyRequests];
   }
 
-  await expireAllValidOtps(canonicalEmail);
-
   const testAccountCode = getTestAccountCode(to);
   const { code, codeHash } = await createCode(testAccountCode);
 
-  const otp = await createOtp({
-    email: to,
-    canonicalEmail,
-    codeHash,
+  // Requests sent in parallel all pass the check above, so it runs again
+  // once they wait for one another.
+  const otp = await transaction(async (tx) => {
+    await lockOtpRequests(canonicalEmail, tx);
+
+    if (!await canRequestNewOtp(canonicalEmail, tx)) {
+      return undefined;
+    }
+
+    await expireAllValidOtps(canonicalEmail, tx);
+
+    return createOtp({ email: to, canonicalEmail, codeHash }, tx);
   });
+
+  if (!otp) {
+    return [InitMagicCodeError.TooManyRequests];
+  }
 
   if (!testAccountCode) {
     try {
