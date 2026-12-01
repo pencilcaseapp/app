@@ -281,7 +281,7 @@ export const WithSubmenu: Story = {
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem as="button" icon="create-space">
-                    New folder…
+                    New folder
                   </DropdownMenuItem>
                 </DropdownMenuSubContent>
               </DropdownMenuPortal>

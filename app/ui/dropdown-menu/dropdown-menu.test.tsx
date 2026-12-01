@@ -254,7 +254,7 @@ describe('DropdownMenu', () => {
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem as="button" icon="create-space">
-                New folder…
+                New folder
               </DropdownMenuItem>
             </DropdownMenuSubContent>
           </DropdownMenuPortal>
@@ -306,7 +306,7 @@ describe('DropdownMenu', () => {
         const group = within(sheet).getByRole('group', { name: 'Move to' });
         expect(within(group).getByRole('button', { name: 'Work' }))
           .toBeInTheDocument();
-        expect(within(group).getByRole('button', { name: 'New folder…' }))
+        expect(within(group).getByRole('button', { name: 'New folder' }))
           .toBeInTheDocument();
         expect(within(group).queryByRole('separator')).not.toBeInTheDocument();
         expect(within(sheet).getAllByRole('separator')).toHaveLength(2);

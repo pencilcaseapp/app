@@ -1,11 +1,13 @@
 import classNames from 'classnames';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { FC, Ref } from 'react';
+import { CreateFolderDialog } from '~/components/create-folder-dialog/create-folder-dialog';
 import { useIsMobile } from '~/hooks/use-is-mobile';
 import {
   DeleteDocumentDialog,
   type DocumentToDelete,
 } from '~/components/delete-document-dialog/delete-document-dialog';
+import type { NavigationFolder } from '~/services/document';
 import { DropdownMenu } from '~/ui/dropdown-menu/dropdown-menu';
 import { DropdownMenuContent } from '~/ui/dropdown-menu/dropdown-menu-content';
 import { DropdownMenuItem } from '~/ui/dropdown-menu/dropdown-menu-item';
@@ -31,15 +33,17 @@ export type DocumentRowMenuProps = {
   folders: { id: string; name: string }[];
   /** The folder the document is filed in. */
   folderId: string | null;
-  onMove: (folderId: string) => void;
-  onNewFolder: () => void;
+  onMove: (folder: { id: string; name: string }) => void;
+  /** A folder was created from the menu, for the document to move to. */
+  onMoveToNewFolder: (folder: NavigationFolder) => void;
   onRemoveFromFolder: () => void;
 };
 
 /*
- * The menu of a document's row in the sidebar. On mobile the delete
- * sheet stacks on the menu's own sheet, which takes rendering it inside
- * the menu, and Cancel goes back to the menu. A delete closes both.
+ * The menu of a document's row in the sidebar. On mobile the delete and
+ * new folder sheets stack on the menu's own sheet, which takes rendering
+ * them inside the menu, and Cancel goes back to the menu. A delete or a
+ * new folder closes both.
  */
 export const DocumentRowMenu: FC<DocumentRowMenuProps> = ({
   document,
@@ -51,7 +55,7 @@ export const DocumentRowMenu: FC<DocumentRowMenuProps> = ({
   folders,
   folderId,
   onMove,
-  onNewFolder,
+  onMoveToNewFolder,
   onRemoveFromFolder,
 }) => {
   const isMobile = useIsMobile();
@@ -60,6 +64,10 @@ export const DocumentRowMenu: FC<DocumentRowMenuProps> = ({
   // The sheet keeps the document as it was when Delete was chosen, so its
   // copy stays put while the delete leaves the document and reloads.
   const [documentToDelete, setDocumentToDelete] = useState(document);
+  const [isCreateFolderOpen, setIsCreateFolderOpen] = useState(false);
+  // The document moves once the dialog is gone: in a folder the move
+  // takes the row out of the list, and the dialog along with it.
+  const createdFolderRef = useRef<NavigationFolder>(undefined);
 
   return (
     <DropdownMenu open={isMenuOpen} onOpenChange={setIsMenuOpen}>
@@ -68,6 +76,13 @@ export const DocumentRowMenu: FC<DocumentRowMenuProps> = ({
         <DropdownMenuContent
           align={isMobile ? 'end' : 'start'}
           sheetTitle={document.title}
+          onCloseAutoFocus={(event) => {
+            // The menu closes as the dialog opens, and would take the
+            // focus back from the dialog's name field to its button.
+            if (isCreateFolderOpen) {
+              event.preventDefault();
+            }
+          }}
         >
           <DropdownMenuItem as="button" onClick={onPinnedChange} icon="pin">
             {isPinned ? 'Unpin' : 'Pin'}
@@ -107,7 +122,7 @@ export const DocumentRowMenu: FC<DocumentRowMenuProps> = ({
                       )}
                       onSelect={() => {
                         if (folder.id !== folderId) {
-                          onMove(folder.id);
+                          onMove(folder);
                         }
                       }}
                       trailing={folder.id === folderId && (
@@ -125,9 +140,14 @@ export const DocumentRowMenu: FC<DocumentRowMenuProps> = ({
                   <DropdownMenuItem
                     as="button"
                     icon="create-space"
-                    onSelect={onNewFolder}
+                    onSelect={(event) => {
+                      if (isMobile) {
+                        event.preventDefault();
+                      }
+                      setIsCreateFolderOpen(true);
+                    }}
                   >
-                    New folder…
+                    New folder
                   </DropdownMenuItem>
                   {folderId && (
                     <DropdownMenuItem
@@ -166,6 +186,22 @@ export const DocumentRowMenu: FC<DocumentRowMenuProps> = ({
         onOpenChange={setIsDeleteOpen}
         onDeleted={() => setIsMenuOpen(false)}
         onClosed={onDeleteClosed}
+      />
+      <CreateFolderDialog
+        open={isCreateFolderOpen}
+        onOpenChange={setIsCreateFolderOpen}
+        onCreated={(folder) => {
+          createdFolderRef.current = folder;
+          setIsMenuOpen(false);
+        }}
+        onClosed={() => {
+          const folder = createdFolderRef.current;
+          createdFolderRef.current = undefined;
+
+          if (folder) {
+            onMoveToNewFolder(folder);
+          }
+        }}
       />
     </DropdownMenu>
   );

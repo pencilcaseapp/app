@@ -29,18 +29,21 @@ export interface CreateFolderDialogProps {
   onOpenChange: (open: boolean) => void;
   /** The folder is created, right before the dialog closes. */
   onCreated: (folder: NavigationFolder) => void;
+  /** The dialog has closed and finished animating out. */
+  onClosed?: () => void;
 }
 
 /*
- * Render it inside the drawer it belongs on, the folder switch's: on
- * mobile it then opens as a drawer stacked on top of it, as tall as the
- * sidebar so the sheets behind do not resize, everywhere else as the
- * centered dialog.
+ * Render it inside the drawer it belongs on, the folder switch's or the
+ * row menu's: on mobile it then opens as a drawer stacked on top of it,
+ * as tall as the sidebar so the sheets behind do not resize, everywhere
+ * else as the centered dialog.
  */
 export const CreateFolderDialog: FC<CreateFolderDialogProps> = ({
   open,
   onOpenChange,
   onCreated,
+  onClosed,
 }) => {
   const [closings, setClosings] = useState(0);
 
@@ -51,6 +54,7 @@ export const CreateFolderDialog: FC<CreateFolderDialogProps> = ({
       onOpenChangeComplete={(nextOpen) => {
         if (!nextOpen) {
           setClosings(count => count + 1);
+          onClosed?.();
         }
       }}
     >

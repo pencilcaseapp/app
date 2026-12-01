@@ -40,6 +40,12 @@ const folders = [
   { id: '44444444-4444-4444-4444-444444444444', name: 'Personal' },
 ];
 
+const newFolder = {
+  id: '55555555-5555-5555-5555-555555555555',
+  name: 'Drafts',
+  count: 0,
+};
+
 function renderMenu({
   onPinnedChange = vi.fn(),
   isOwner = true,
@@ -49,7 +55,7 @@ function renderMenu({
   const onDeleteOpen = vi.fn();
   const onDeleteClosed = vi.fn();
   const onMove = vi.fn();
-  const onNewFolder = vi.fn();
+  const onMoveToNewFolder = vi.fn();
   const onRemoveFromFolder = vi.fn();
   const Stub = createRoutesStub([
     {
@@ -65,7 +71,7 @@ function renderMenu({
               folders={folderList}
               folderId={folderId}
               onMove={onMove}
-              onNewFolder={onNewFolder}
+              onMoveToNewFolder={onMoveToNewFolder}
               onRemoveFromFolder={onRemoveFromFolder}
             />
           </LeavingDocumentProvider>
@@ -76,6 +82,10 @@ function renderMenu({
       path: '/doc/:id/delete',
       action: async () => ({ ok: true, id: documentId }),
     },
+    {
+      path: '/folders',
+      action: async () => ({ ok: true, folder: newFolder }),
+    },
   ]);
 
   render(<Stub initialEntries={[`/doc/${otherDocumentId}`]} />);
@@ -84,7 +94,7 @@ function renderMenu({
     onDeleteOpen,
     onDeleteClosed,
     onMove,
-    onNewFolder,
+    onMoveToNewFolder,
     onRemoveFromFolder,
   };
 }
@@ -109,7 +119,7 @@ describe('DocumentRowMenu', () => {
       const user = await openMoveTo();
       await user.click(await screen.findByRole('menuitem', { name: 'Clients' }));
 
-      expect(onMove).toHaveBeenCalledExactlyOnceWith(folders[0].id);
+      expect(onMove).toHaveBeenCalledExactlyOnceWith(folders[0]);
     });
 
     test('marks the folder the document is in', async () => {
@@ -136,15 +146,61 @@ describe('DocumentRowMenu', () => {
     });
 
     test('offers a new folder without folders yet', async () => {
-      const { onNewFolder } = renderMenu({ folderList: [] });
+      renderMenu({ folderList: [] });
 
       const user = await openMoveTo();
       expect(await screen.findByText('No folders yet')).toBeInTheDocument();
       expect(screen.queryByRole('menuitem', { name: 'Remove from folder' }))
         .not.toBeInTheDocument();
-      await user.click(screen.getByRole('menuitem', { name: 'New folder…' }));
+      await user.click(screen.getByRole('menuitem', { name: 'New folder' }));
 
-      expect(onNewFolder).toHaveBeenCalledOnce();
+      expect(await screen.findByRole('dialog', { name: 'New folder' }))
+        .toBeInTheDocument();
+    });
+
+    test('moves the document into the folder it creates', async () => {
+      const { onMoveToNewFolder } = renderMenu();
+
+      const user = await openMoveTo();
+      await user.click(
+        await screen.findByRole('menuitem', { name: 'New folder' }),
+      );
+      await user.type(await screen.findByLabelText('Name'), 'Drafts');
+      await user.click(screen.getByRole('button', { name: 'Create folder' }));
+
+      await vi.waitFor(() => {
+        expect(onMoveToNewFolder).toHaveBeenCalledExactlyOnceWith(newFolder);
+      });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    test('keeps the focus in the new folder name field', async () => {
+      renderMenu();
+
+      const user = await openMoveTo();
+      await user.click(
+        await screen.findByRole('menuitem', { name: 'New folder' }),
+      );
+
+      await vi.waitFor(() => {
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      });
+      expect(screen.getByLabelText('Name')).toHaveFocus();
+    });
+
+    test('moves nothing when the new folder is cancelled', async () => {
+      const { onMoveToNewFolder } = renderMenu();
+
+      const user = await openMoveTo();
+      await user.click(
+        await screen.findByRole('menuitem', { name: 'New folder' }),
+      );
+      await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+
+      await vi.waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+      expect(onMoveToNewFolder).not.toHaveBeenCalled();
     });
 
     test('does not move a document shared with the user', async () => {
@@ -168,13 +224,13 @@ describe('DocumentRowMenu', () => {
 
       await user.click(screen.getByRole('button', { name: 'Item options' }));
       const section = screen.getByRole('group', { name: 'Move to' });
-      expect(within(section).getByRole('button', { name: 'New folder…' }))
+      expect(within(section).getByRole('button', { name: 'New folder' }))
         .toBeInTheDocument();
       await user.click(
         within(section).getByRole('button', { name: 'Personal' }),
       );
 
-      expect(onMove).toHaveBeenCalledExactlyOnceWith(folders[1].id);
+      expect(onMove).toHaveBeenCalledExactlyOnceWith(folders[1]);
     });
   });
 
@@ -227,6 +283,37 @@ describe('DocumentRowMenu', () => {
       );
 
       await vi.waitFor(() => expect(onDeleteClosed).toHaveBeenCalledOnce());
+      await vi.waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    });
+
+    test('stacks the new folder sheet on the menu sheet', async () => {
+      setViewportWidth(390);
+      const user = userEvent.setup();
+      renderMenu();
+
+      await user.click(screen.getByRole('button', { name: 'Item options' }));
+      await user.click(screen.getByRole('button', { name: 'New folder' }));
+
+      expect(await screen.findByRole('dialog', { name: 'New folder' }))
+        .toBeInTheDocument();
+      expect(screen.getByRole('dialog', { name: 'Meeting notes', hidden: true }))
+        .toBeInTheDocument();
+    });
+
+    test('closes both sheets after creating the folder', async () => {
+      setViewportWidth(390);
+      const user = userEvent.setup();
+      const { onMoveToNewFolder } = renderMenu();
+
+      await user.click(screen.getByRole('button', { name: 'Item options' }));
+      await user.click(screen.getByRole('button', { name: 'New folder' }));
+      await user.type(await screen.findByLabelText('Name'), 'Drafts');
+      await user.click(screen.getByRole('button', { name: 'Create folder' }));
+
+      await vi.waitFor(() => {
+        expect(onMoveToNewFolder).toHaveBeenCalledExactlyOnceWith(newFolder);
+      });
       await vi.waitFor(() =>
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     });
