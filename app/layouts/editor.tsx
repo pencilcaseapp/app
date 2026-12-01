@@ -31,6 +31,7 @@ import { optionalUserSessionContext } from '~/contexts/user-session';
 import {
   getDocumentNavigation,
   hasReachedDocumentLimit,
+  hasReachedFolderLimit,
   type DocumentNavigation,
   type NavigationFolder,
 } from '~/services/document';
@@ -54,6 +55,7 @@ import { DocumentRowMenu } from '~/components/document-row-menu/document-row-men
 import { RestoreDocumentMenu } from '~/components/restore-document-menu/restore-document-menu';
 import { SidebarUpgrade } from '~/components/sidebar-upgrade/sidebar-upgrade';
 import { DocumentLimitDialog } from '~/components/document-limit-dialog/document-limit-dialog';
+import { FolderLimitDialog } from '~/components/folder-limit-dialog/folder-limit-dialog';
 import { FREE_DOCUMENT_LIMIT } from '~/constants/subscription';
 import {
   folderCopies,
@@ -64,6 +66,7 @@ import { CreateFolderDialog } from '~/components/create-folder-dialog/create-fol
 import { FolderMenu } from '~/components/folder-menu/folder-menu';
 import { RENAME_FOLDER_FETCHER_PREFIX } from '~/components/rename-folder-dialog/rename-folder-dialog';
 import { FolderSwitch, type FolderSwitchItem } from '~/ui/folder-switch/folder-switch';
+import { Badge } from '~/ui/badge/badge';
 import { useIsMobile } from '~/hooks/use-is-mobile';
 import { isNativeAppRequest } from '~/utils/native-app';
 import { readUserPrefs, storeUserPrefs } from '~/utils/user-prefs-cookie';
@@ -158,6 +161,9 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     documentLimitReached: user
       ? hasReachedDocumentLimit(user, ownedDocumentCount)
       : false,
+    folderLimitReached: user
+      ? hasReachedFolderLimit(user, folders.length)
+      : false,
     isNativeApp: isNativeAppRequest(request),
   };
 }
@@ -172,6 +178,7 @@ export default function LayoutEditor({
     navigation,
     ownedDocumentCount,
     documentLimitReached,
+    folderLimitReached,
     isNativeApp,
   },
 }: Route.ComponentProps) {
@@ -195,6 +202,7 @@ export default function LayoutEditor({
                       navigation={navigation}
                       ownedDocumentCount={ownedDocumentCount}
                       documentLimitReached={documentLimitReached}
+                      folderLimitReached={folderLimitReached}
                       showUpgrade={!user.hasSubscription}
                       isNativeApp={isNativeApp}
                     >
@@ -235,6 +243,8 @@ export interface EditorSidebarProps extends PropsWithChildren {
   ownedDocumentCount: number;
   /** "Create Doc" opens the upgrade dialog instead of `/new`. */
   documentLimitReached: boolean;
+  /** "New folder" opens the upgrade dialog instead of creating one. */
+  folderLimitReached: boolean;
   showUpgrade?: boolean;
   /** The native apps sell nothing: no meter and no offer. */
   isNativeApp?: boolean;
@@ -265,6 +275,7 @@ function EditorSidebar({
   navigation,
   ownedDocumentCount,
   documentLimitReached,
+  folderLimitReached,
   showUpgrade,
   isNativeApp,
   children,
@@ -364,6 +375,7 @@ function EditorSidebar({
   const unpinnedItems = shownNavigation.filter(item => !isPinned(item));
   const [isLimitDialogOpen, setIsLimitDialogOpen] = useState(false);
   const [isCreateFolderOpen, setIsCreateFolderOpen] = useState(false);
+  const [isFolderLimitOpen, setIsFolderLimitOpen] = useState(false);
   const [createdFolder, setCreatedFolder] = useState<NavigationFolder>();
   // The folder being deleted keeps its menu until the delete sheet is
   // gone: the sheet lives in the menu, and goes when the menu does.
@@ -414,6 +426,12 @@ function EditorSidebar({
         .sort((a, b) => a.name.localeCompare(b.name, undefined, {
           sensitivity: 'base',
         }));
+  // The native apps sell nothing, so they show no Pro badge and do not
+  // count the folders the free plan has.
+  const folderCheckoutUrl = isNativeApp ? undefined : checkoutUrl;
+  const newFolderHint = showUpgrade && !isNativeApp
+    ? folderCopies.freePlanHint(listedFolders.length + 1)
+    : undefined;
   // The counts follow a move still on its way. Once the navigation lists
   // the document in its new folder there is nothing left to count.
   const movedCounts = new Map<string, number>();
@@ -585,6 +603,9 @@ function EditorSidebar({
                     moveToFolder(item, newFolder);
                   }}
                   onRemoveFromFolder={() => moveToFolder(item, null)}
+                  isFolderLimitReached={folderLimitReached}
+                  checkoutUrl={folderCheckoutUrl}
+                  newFolderHint={newFolderHint}
                 />
               )}
         >
@@ -622,7 +643,17 @@ function EditorSidebar({
                 }
                 void switchFolder(nextFolder);
               }}
-              onNewFolder={() => setIsCreateFolderOpen(true)}
+              onNewFolder={() => {
+                if (folderLimitReached) {
+                  setIsFolderLimitOpen(true);
+                }
+                else {
+                  setIsCreateFolderOpen(true);
+                }
+              }}
+              newFolderTrailing={folderLimitReached && folderCheckoutUrl && (
+                <Badge variant="pro" size="small">Pro</Badge>
+              )}
               actionArea={menuFolder && (
                 // Out of sight once the deleted folder has left, while
                 // its sheet still closes.
@@ -639,10 +670,16 @@ function EditorSidebar({
               <CreateFolderDialog
                 open={isCreateFolderOpen}
                 onOpenChange={setIsCreateFolderOpen}
+                hint={newFolderHint}
                 onCreated={(createdFolder) => {
                   setCreatedFolder(createdFolder);
                   void switchFolder(createdFolder.id);
                 }}
+              />
+              <FolderLimitDialog
+                checkoutUrl={folderCheckoutUrl}
+                open={isFolderLimitOpen}
+                onOpenChange={setIsFolderLimitOpen}
               />
             </FolderSwitch>
           </SidebarStickyHeader>

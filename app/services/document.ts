@@ -16,7 +16,10 @@ import {
   type DocumentReportReason,
 } from '~/constants/document';
 import { EmailTemplate } from '~/constants/email';
-import { FREE_DOCUMENT_LIMIT } from '~/constants/subscription';
+import {
+  FREE_DOCUMENT_LIMIT,
+  FREE_FOLDER_LIMIT,
+} from '~/constants/subscription';
 import { getConfig, type Config } from '~/config';
 import { transaction, type Transaction } from '~/db';
 import {
@@ -73,6 +76,7 @@ import {
 } from '~/repos/document-report';
 import { countEmailLogsByUser } from '~/repos/email-log';
 import {
+  countUserFolders,
   createFolder as createFolderRow,
   deleteFolder as deleteFolderRow,
   getUserFolder,
@@ -1006,13 +1010,39 @@ async function listFolderDocuments(
 }
 
 /**
+ * A free account may have `FREE_FOLDER_LIMIT` folders at a time, so
+ * deleting one frees a place again.
+ */
+export function hasReachedFolderLimit(
+  user: Pick<User, 'hasSubscription'>,
+  folderCount: number,
+) {
+  return !user.hasSubscription && folderCount >= FREE_FOLDER_LIMIT;
+}
+
+export enum CreateFolderError {
+  LimitReached,
+}
+
+export type CreateFolderResult
+  = [CreateFolderError] | [null, NavigationFolder];
+
+/**
  * Creates a folder of the user's own. Names need not be unique, the id
  * tells folders apart.
  */
 export async function createFolder(
-  user: { id: string },
+  user: Pick<User, 'id' | 'hasSubscription'>,
   name: string,
-): Promise<NavigationFolder> {
+): Promise<CreateFolderResult> {
+  const folderCount = user.hasSubscription
+    ? 0
+    : await countUserFolders(user.id);
+
+  if (hasReachedFolderLimit(user, folderCount)) {
+    return [CreateFolderError.LimitReached];
+  }
+
   const folder = await transaction(async (tx) => {
     const row = await createFolderRow(
       { userId: user.id, name: name.trim() },
@@ -1030,7 +1060,7 @@ export async function createFolder(
     throw new Error('Could not create the folder');
   }
 
-  return { id: folder.id, name: folder.name, count: 0 };
+  return [null, { id: folder.id, name: folder.name, count: 0 }];
 }
 
 /** Renames one of the user's folders, undefined when it is not theirs. */

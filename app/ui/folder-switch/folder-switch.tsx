@@ -43,6 +43,8 @@ export type FolderSwitchProps<Value extends string> = {
   title?: string;
   /** Offers a new folder after the list. */
   onNewFolder?: () => void;
+  /** Drawn at the end of the new folder row, like a plan's badge. */
+  newFolderTrailing?: ReactNode;
   /**
    * The open folder's own menu, drawn over the trigger in place of its
    * chevrons.
@@ -181,6 +183,7 @@ const FolderSwitchSelect = <Value extends string>({
   value,
   onValueChange,
   onNewFolder,
+  newFolderTrailing,
   actionArea,
   children,
   anchorRef,
@@ -263,6 +266,7 @@ const FolderSwitchSelect = <Value extends string>({
                     <BaseSelect.ItemText className="min-w-0 flex-1 truncate">
                       {NEW_FOLDER_LABEL}
                     </BaseSelect.ItemText>
+                    {newFolderTrailing}
                   </BaseSelect.Item>
                 )}
               </BaseSelect.List>
@@ -281,6 +285,7 @@ const FolderSwitchSheet = <Value extends string>({
   onValueChange,
   title = 'Folders',
   onNewFolder,
+  newFolderTrailing,
   actionArea,
   children,
 }: FolderSwitchProps<Value>) => {
@@ -349,6 +354,7 @@ const FolderSwitchSheet = <Value extends string>({
                 <span className="min-w-0 flex-1 truncate">
                   {NEW_FOLDER_LABEL}
                 </span>
+                {newFolderTrailing}
               </button>
             )}
           </div>

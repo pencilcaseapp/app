@@ -16,6 +16,7 @@ describe('Badge', () => {
     { variant: 'danger', bg: 'bg-pca-red-300' },
     { variant: 'neutral', bg: 'bg-pca-grey-200' },
     { variant: 'dark', bg: 'bg-pca-grey-900' },
+    { variant: 'pro', bg: 'bg-pca-yellow-500' },
   ] as const;
 
   it.each(variants)('variant $variant — applies the correct background class', ({ variant, bg }) => {

@@ -4,9 +4,9 @@ import { Typography, type TypographyProps } from '../typography/typography';
 
 /** `neutral` follows the page theme, `dark` keeps the dark pill in
  * both themes for surfaces that do not follow it, e.g. the yellow
- * pricing card. */
+ * pricing card. `pro` marks what needs the Pro plan. */
 export type BadgeVariant
-  = 'info' | 'success' | 'warning' | 'danger' | 'neutral' | 'dark';
+  = 'info' | 'success' | 'warning' | 'danger' | 'neutral' | 'dark' | 'pro';
 
 /** `small` is the tighter pill the share panel puts next to a name,
  * where the badge sits inline with the text rather than on its own. */
@@ -29,6 +29,7 @@ const textColorMapping: {
   danger: { light: 'red-700', dark: 'red-700' },
   neutral: { light: 'grey-900', dark: 'white' },
   dark: { light: 'white', dark: 'white' },
+  pro: { light: 'grey-900', dark: 'grey-900' },
 };
 
 export const Badge: FC<BadgeProps> = ({
@@ -51,6 +52,7 @@ export const Badge: FC<BadgeProps> = ({
         variant === 'danger' && 'bg-pca-red-300',
         variant === 'neutral' && 'bg-pca-grey-200 dark:bg-pca-grey-800',
         variant === 'dark' && 'bg-pca-grey-900',
+        variant === 'pro' && 'bg-pca-yellow-500',
         className,
       ])}
     >
