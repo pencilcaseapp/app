@@ -7,6 +7,16 @@
    keyboard handling goes by. */
 @custom-variant touch-screen (@media (pointer: coarse) and (hover: none));
 
+/* The pressed-down look of buttons, rows and cards: only on a touch screen,
+   where nothing else answers the tap, and never with reduced motion. */
+@custom-variant press {
+  @media (pointer: coarse) and (hover: none) and (prefers-reduced-motion: no-preference) {
+    &:active {
+      @slot;
+    }
+  }
+}
+
 @theme {
   --color-pca-white: oklch(1 0 0);
 

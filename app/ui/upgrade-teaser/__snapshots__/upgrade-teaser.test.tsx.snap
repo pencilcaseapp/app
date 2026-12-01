@@ -3,7 +3,7 @@
 exports[`UpgradeTeaser > matches snapshot 1`] = `
 <div>
   <a
-    class="flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 no-underline bg-pca-yellow-500 hover:bg-pca-yellow-700 active:bg-pca-yellow-700 dark:bg-pca-yellow-500 dark:hover:bg-pca-yellow-700 dark:active:bg-pca-yellow-700 transition-[background-color,scale] duration-150 ease-out active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-pca-grey-500"
+    class="flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 no-underline bg-pca-yellow-500 hover:bg-pca-yellow-700 active:bg-pca-yellow-700 dark:bg-pca-yellow-500 dark:hover:bg-pca-yellow-700 dark:active:bg-pca-yellow-700 transition-[background-color,scale] duration-150 ease-out press:scale-[0.99] motion-reduce:transition-none focus:outline-hidden focus-visible:ring-2 focus-visible:ring-pca-grey-500"
     href="#upgrade"
   >
     <span
