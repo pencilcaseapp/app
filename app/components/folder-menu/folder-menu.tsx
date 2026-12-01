@@ -64,9 +64,6 @@ export const FolderMenu: FC<FolderMenuProps> = ({
                   'transition-[background-color,color,scale] duration-150',
                   'ease-out motion-reduce:transition-none',
                   'active:scale-[0.96] motion-reduce:active:scale-100',
-                  // The menu opens on press and is placed against the
-                  // button, so Firefox and Safari would shrink it along.
-                  'data-[state=open]:active:scale-100',
                   'hover:bg-pca-grey-200 hover:text-pca-grey-900',
                   'focus-visible:bg-pca-grey-200 focus-visible:text-pca-grey-900',
                   'data-[state=open]:bg-pca-grey-200',
