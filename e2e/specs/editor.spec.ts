@@ -410,14 +410,18 @@ test.describe('folders', () => {
     await expect(userA.sidebar.document(title)).toBeVisible();
   });
 
-  test('deleting a folder keeps its documents in All Docs', async ({
+  test('deleting a folder moves its documents to Deleted', async ({
     userA,
   }) => {
-    const { title, folder } = await createDocumentInFolder(userA);
+    const { url, title, folder } = await createDocumentInFolder(userA);
 
     await userA.sidebar.deleteFolder(folder);
 
-    await expect(userA.page).toHaveURL(/\?folder=all$/);
+    // The open document went with it, so the start page opens a new one.
+    await expect(userA.page).toHaveURL(/\/doc\/[^?]+\?folder=all$/);
+    expect(userA.page.url()).not.toBe(`${url}?folder=all`);
+    await expect(userA.sidebar.document(title)).toHaveCount(0);
+    await userA.sidebar.openFolder('Deleted');
     await expect(userA.sidebar.document(title)).toBeVisible();
   });
 
@@ -517,7 +521,7 @@ async function openTab(user: AppUser, url: string): Promise<Sidebar> {
  * stored before the document is moved.
  */
 async function createDocumentInFolder(user: AppUser) {
-  await user.document.create();
+  const url = await user.document.create();
   const title = `Filed doc ${Date.now()}`;
   await user.document.typeLines(title);
   await reloadUntilListed(user, title);
@@ -528,7 +532,7 @@ async function createDocumentInFolder(user: AppUser) {
   await user.sidebar.openFolder(folder);
   await expect(user.sidebar.document(title)).toBeVisible();
 
-  return { title, folder };
+  return { url, title, folder };
 }
 
 /**

@@ -10,17 +10,23 @@ export const middleware: MiddlewareFunction[] = [
 ];
 
 /**
- * Deletes a folder of the user's own, not the documents in it. Posted to
- * from the folder's menu in the sidebar's folder switch, which switches
- * to All Docs once the answer is back.
+ * Deletes a folder of the user's own and moves its documents to Deleted.
+ * Posted to from the folder's menu in the sidebar's folder switch, which
+ * switches to All Docs once the answer is back.
  */
 export async function action({ request, params, context }: Route.ActionArgs) {
   const user = context.get(userSessionContext);
   await validateResourceForm(request, emptyFormSchema);
 
-  if (!await deleteFolder(user, params.id)) {
+  const deleted = await deleteFolder(user, params.id);
+
+  if (!deleted) {
     throw data('Not Found', { status: 404 });
   }
 
-  return { ok: true as const, id: params.id };
+  return {
+    ok: true as const,
+    id: params.id,
+    documentIds: deleted.documentIds,
+  };
 }

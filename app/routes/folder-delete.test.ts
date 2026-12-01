@@ -42,15 +42,20 @@ function callAction() {
   } as Route.ActionArgs);
 }
 
-test('deletes the folder', async () => {
-  deleteFolderMock.mockResolvedValue(true);
+test('deletes the folder and answers with its deleted documents', async () => {
+  const documentId = '5c1e2d3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f';
+  deleteFolderMock.mockResolvedValue({ documentIds: [documentId] });
 
-  expect(await callAction()).toStrictEqual({ ok: true, id: folderId });
+  expect(await callAction()).toStrictEqual({
+    ok: true,
+    id: folderId,
+    documentIds: [documentId],
+  });
   expect(deleteFolderMock).toHaveBeenCalledWith(userFixture, folderId);
 });
 
 test('responds with 404 to a folder that is not the user\'s', async () => {
-  deleteFolderMock.mockResolvedValue(false);
+  deleteFolderMock.mockResolvedValue(undefined);
 
   await expect(callAction()).rejects.toMatchObject({
     init: { status: 404 },

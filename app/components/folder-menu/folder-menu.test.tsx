@@ -3,6 +3,7 @@ import { userEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { createRoutesStub } from 'react-router';
 import { AuthenticityTokenProvider } from 'remix-utils/csrf/react';
+import { LeavingDocumentProvider } from '~/contexts/leaving-document';
 import { setViewportWidth } from '~/utils/testing';
 import { FolderMenu, type FolderMenuProps } from './folder-menu';
 
@@ -14,7 +15,9 @@ function renderMenu(props: Omit<FolderMenuProps, 'folder'> = {}) {
       path: '/',
       Component: () => (
         <AuthenticityTokenProvider token="test-token">
-          <FolderMenu folder={folder} {...props} />
+          <LeavingDocumentProvider>
+            <FolderMenu folder={folder} {...props} />
+          </LeavingDocumentProvider>
         </AuthenticityTokenProvider>
       ),
     },
@@ -24,7 +27,7 @@ function renderMenu(props: Omit<FolderMenuProps, 'folder'> = {}) {
     },
     {
       path: '/folders/:id/delete',
-      action: async () => ({ ok: true, id: folder.id }),
+      action: async () => ({ ok: true, id: folder.id, documentIds: [] }),
     },
   ]);
 
@@ -59,7 +62,8 @@ describe('FolderMenu', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Delete folder' });
     expect(dialog).toHaveAccessibleDescription(
-      '“Work” will be deleted. Its 3 documents stay in All Docs.',
+      '“Work” and its 3 documents will be deleted. You can restore them'
+      + ' from Deleted for 30 days, after that they are permanently deleted.',
     );
   });
 

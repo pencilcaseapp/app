@@ -485,6 +485,30 @@ export async function softDeleteDocument(
 }
 
 /**
+ * Soft deletes every document of the owner's in the folder, like
+ * `softDeleteDocument` does one. Documents already deleted keep the time
+ * they were deleted at.
+ */
+export async function softDeleteFolderDocuments(
+  folderId: string,
+  ownerId: string,
+  executor: Executor = db,
+) {
+  if (!isUuid(folderId) || !isUuid(ownerId)) {
+    return [];
+  }
+
+  return executor.update(documents)
+    .set({ deletedAt: sql`NOW()`, linkShared: false })
+    .where(and(
+      eq(documents.folderId, folderId),
+      eq(documents.userId, ownerId),
+      isNull(documents.deletedAt),
+    ))
+    .returning({ id: documents.id });
+}
+
+/**
  * Undoes the soft deletion. Sharing stays off — the owner has to share the
  * document again on purpose.
  */

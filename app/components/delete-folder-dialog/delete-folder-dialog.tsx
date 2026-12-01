@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type FC } from 'react';
-import { href, useFetcher } from 'react-router';
+import { href, useFetcher, useNavigate, useParams } from 'react-router';
 import { AuthenticityTokenInput } from 'remix-utils/csrf/react';
+import { DELETED_DOCUMENT_RETENTION_DAYS } from '~/constants/document';
+import { SearchParamNavigation } from '~/constants/search-params';
+import { useLeavingDocument } from '~/contexts/leaving-document';
 import type { action as deleteFolderAction } from '~/routes/folder-delete';
 import type { NavigationFolder } from '~/services/document';
 import { Button } from '~/ui/button/button';
@@ -76,13 +79,21 @@ export const DeleteFolderDialog: FC<DeleteFolderDialogProps> = ({
 };
 
 function getDeleteFolderDescription(folder: NavigationFolder) {
-  const documents = folder.count === 0
-    ? 'It has no documents.'
-    : `Its ${folder.count === 1
-      ? 'document stays'
-      : `${folder.count} documents stay`} in All Docs.`;
+  const days = DELETED_DOCUMENT_RETENTION_DAYS;
 
-  return `“${folder.name}” will be deleted. ${documents}`;
+  if (folder.count === 0) {
+    return `“${folder.name}” will be deleted. It has no documents.`;
+  }
+
+  if (folder.count === 1) {
+    return `“${folder.name}” and its document will be deleted. You can`
+      + ` restore the document from Deleted for ${days} days, after that it`
+      + ' is permanently deleted.';
+  }
+
+  return `“${folder.name}” and its ${folder.count} documents will be`
+    + ` deleted. You can restore them from Deleted for ${days} days, after`
+    + ' that they are permanently deleted.';
 }
 
 const DeleteFolderDialogContent: FC<
@@ -90,8 +101,11 @@ const DeleteFolderDialogContent: FC<
   & Pick<DeleteFolderDialogProps, 'onOpenChange' | 'onDeleted'>
 > = ({ folder, onOpenChange, onDeleted }) => {
   const fetcher = useFetcher<typeof deleteFolderAction>();
+  const navigate = useNavigate();
+  const params = useParams();
   const handledRef = useRef(fetcher.data);
   const [isClosing, setIsClosing] = useState(false);
+  const { setLeavingDocument } = useLeavingDocument();
 
   useEffect(() => {
     if (
@@ -104,8 +118,37 @@ const DeleteFolderDialogContent: FC<
     handledRef.current = fetcher.data;
     setIsClosing(true);
 
-    void Promise.resolve(onDeleted?.()).then(() => onOpenChange(false));
-  }, [fetcher.state, fetcher.data, onOpenChange, onDeleted]);
+    const isOpenDocumentDeleted = !!params.id
+      && fetcher.data.documentIds.includes(params.id);
+
+    const close = async () => {
+      await onDeleted?.();
+      setLeavingDocument(null);
+      onOpenChange(false);
+    };
+
+    if (!isOpenDocumentDeleted) {
+      void close();
+      return;
+    }
+
+    // Like deleting the open document on its own: the start page opens
+    // the most recently edited document of All Docs instead. Before the
+    // switch to All Docs, which would reload the deleted one on the way.
+    const startPageSearch = new URLSearchParams({
+      [SearchParamNavigation.Folder]: 'all',
+    });
+    const startPage = { pathname: href('/'), search: `${startPageSearch}` };
+    void Promise.resolve(navigate(startPage, { replace: true })).then(close);
+  }, [
+    fetcher.state,
+    fetcher.data,
+    onOpenChange,
+    onDeleted,
+    navigate,
+    params.id,
+    setLeavingDocument,
+  ]);
 
   return (
     <ResponsiveDialogContent
@@ -118,6 +161,9 @@ const DeleteFolderDialogContent: FC<
             method="post"
             action={href('/folders/:id/delete', { id: folder.id })}
             className="flex items-center justify-end gap-2"
+            // The open document may be one of the folder's, whose
+            // connection the server closes on the way out.
+            onSubmit={() => setLeavingDocument(params.id ?? null)}
           >
             <AuthenticityTokenInput />
             <ResponsiveDialogClose

@@ -87,6 +87,7 @@ const setDocumentLinkSharedMock = vi.fn();
 const setDocumentLinkAccessMock = vi.fn();
 const removeLinkCollaboratorsMock = vi.fn();
 const softDeleteDocumentMock = vi.fn();
+const softDeleteFolderDocumentsMock = vi.fn();
 const restoreDocumentRowMock = vi.fn();
 const countOwnedDocumentsMock = vi.fn();
 const createDocumentRowMock = vi.fn();
@@ -129,6 +130,8 @@ vi.mock('~/repos/document', () => ({
   removeLinkCollaborators: (...args: unknown[]) =>
     removeLinkCollaboratorsMock(...args),
   softDeleteDocument: (...args: unknown[]) => softDeleteDocumentMock(...args),
+  softDeleteFolderDocuments: (...args: unknown[]) =>
+    softDeleteFolderDocumentsMock(...args),
   restoreDocument: (...args: unknown[]) => restoreDocumentRowMock(...args),
   getDocumentIdsDeletedBefore: (...args: unknown[]) =>
     getDocumentIdsDeletedBeforeMock(...args),
@@ -1487,19 +1490,43 @@ describe('moveDocument', () => {
 describe('deleteFolder', () => {
   it('deletes the user\'s folder', async () => {
     const id = randomUUID();
+    softDeleteFolderDocumentsMock.mockResolvedValueOnce([]);
     deleteFolderRowMock.mockResolvedValueOnce({ id });
 
-    expect(await deleteFolder(userFixture, id)).toBe(true);
+    expect(await deleteFolder(userFixture, id))
+      .toStrictEqual({ documentIds: [] });
     expect(deleteFolderRowMock)
       .toHaveBeenCalledWith({ id, userId: userFixture.id }, 'tx');
     expect(incrementDailyStatMock)
       .toHaveBeenCalledWith('foldersDeleted', 1, 'tx');
   });
 
-  it('returns false for a folder that is not the user\'s', async () => {
+  it('deletes its documents in the same transaction', async () => {
+    const id = randomUUID();
+    const documentIds = [randomUUID(), randomUUID()];
+    softDeleteFolderDocumentsMock.mockResolvedValueOnce(
+      documentIds.map(documentId => ({ id: documentId })),
+    );
+    deleteFolderRowMock.mockResolvedValueOnce({ id });
+
+    expect(await deleteFolder(userFixture, id))
+      .toStrictEqual({ documentIds });
+    expect(softDeleteFolderDocumentsMock)
+      .toHaveBeenCalledWith(id, userFixture.id, 'tx');
+    documentIds.forEach((documentId) => {
+      expect(removeLinkCollaboratorsMock)
+        .toHaveBeenCalledWith(documentId, 'tx');
+      expect(deleteDocumentPinsMock).toHaveBeenCalledWith(documentId, 'tx');
+      expect(closeDocumentConnectionsMock)
+        .toHaveBeenCalledWith({ documentId });
+    });
+  });
+
+  it('returns undefined for a folder that is not the user\'s', async () => {
+    softDeleteFolderDocumentsMock.mockResolvedValueOnce([]);
     deleteFolderRowMock.mockResolvedValueOnce(undefined);
 
-    expect(await deleteFolder(userFixture, randomUUID())).toBe(false);
+    expect(await deleteFolder(userFixture, randomUUID())).toBeUndefined();
     expect(incrementDailyStatMock).not.toHaveBeenCalled();
   });
 });

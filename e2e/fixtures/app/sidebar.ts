@@ -64,7 +64,7 @@ export class Sidebar {
     await this.page.getByRole('menuitem', { name: 'Delete folder' }).click();
 
     const dialog = this.page.getByRole('dialog', { name: 'Delete folder' });
-    await expect(dialog).toContainText(`“${name}” will be deleted.`);
+    await expect(dialog).toContainText(`“${name}”`);
     await dialog.getByRole('button', { name: 'Delete folder' }).click();
     await expect(dialog).toBeHidden();
     await expect(this.folderSwitch).toHaveText(/^All Docs/);
