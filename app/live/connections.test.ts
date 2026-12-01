@@ -164,6 +164,13 @@ describe('registerRevocationChannel', () => {
     });
   });
 
+  it('survives a message it cannot read', () => {
+    const { subscriber } = registerChannel();
+
+    expect(() => subscriber.receive(revocationChannel, 'not json'))
+      .not.toThrow();
+  });
+
   it('ignores messages published on another channel', () => {
     const { subscriber } = registerChannel();
     const collaborator = connection(otherUserId);

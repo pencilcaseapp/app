@@ -218,6 +218,21 @@ test('sends an anonymous visitor to sign in', async () => {
   });
 });
 
+test('redirects an id in capitals to the document itself', async () => {
+  const context = new RouterContextProvider();
+  context.set(optionalUserSessionContext, userFixture);
+  openDocumentMock.mockResolvedValue(openedDocument());
+
+  await renderRoute('/doc/:id', {
+    params: { id: documentFixture.id.toUpperCase() },
+    context,
+  });
+
+  await vi.waitFor(() => {
+    expect(redirectMock).toHaveBeenCalledWith(documentUrl);
+  });
+});
+
 test('redirects a visitor who just joined to refresh the nav', async () => {
   const context = new RouterContextProvider();
   context.set(optionalUserSessionContext, userFixture);

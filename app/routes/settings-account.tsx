@@ -20,11 +20,12 @@ import { ResponsiveDialogClose } from '~/ui/responsive-dialog/responsive-dialog'
 import { Typography } from '~/ui/typography/typography';
 import { UserProfile } from '~/ui/user-profile/user-profile';
 import { formatLongDate } from '~/utils/date';
+import { accountNameSchema } from '~/utils/account-form';
 import { validateForm } from '~/utils/form';
 import type { Route } from './+types/settings-account';
 
 const formSchema = z.object({
-  name: z.string().optional(),
+  name: accountNameSchema,
   newsletter: z.boolean(),
 });
 

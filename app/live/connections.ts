@@ -33,7 +33,12 @@ export function registerRevocationChannel(
       return;
     }
 
-    closeLocalConnections(JSON.parse(message));
+    try {
+      closeLocalConnections(JSON.parse(message));
+    }
+    catch (error) {
+      console.error('Could not read a revocation message', error);
+    }
   });
 }
 

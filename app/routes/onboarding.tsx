@@ -9,6 +9,7 @@ import { useAppForm } from '~/hooks/use-app-form';
 import { ControlledForm } from '~/components/controlled-form/controlled-form';
 import { PageTitle } from '~/components/page-title/page-title';
 import { commonCopies } from '~/constants/common-copies';
+import { accountNameSchema } from '~/utils/account-form';
 import { validateForm } from '~/utils/form';
 import { onboardUser } from '~/services/auth';
 import { getNormalizedReturnUrl, getOptionalSearchParam } from '~/utils/url';
@@ -18,7 +19,7 @@ export const middleware: MiddlewareFunction[] = [
 ];
 
 const formSchema = z.object({
-  name: z.string().optional(),
+  name: accountNameSchema,
   newsletter: z.boolean(),
 });
 

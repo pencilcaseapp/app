@@ -7,6 +7,11 @@ const releases = await response.json();
 const latest = releases.find(release => release.lts).version.slice(1);
 const current = readFileSync('.nvmrc', 'utf8').trim().replace(/^v/, '');
 
+// The version goes into files, a commit message and the workflow's output.
+if (!/^\d+\.\d+\.\d+$/.test(latest)) {
+  throw new Error(`Unexpected Node.js version "${latest}"`);
+}
+
 if (latest !== current) {
   const major = latest.split('.')[0];
   const packageJson = readFileSync('package.json', 'utf8')

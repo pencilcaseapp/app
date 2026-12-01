@@ -17,6 +17,7 @@ import { createRedisExtension } from './redis';
 import { extractTitleFromYDoc } from '~/utils/yjs';
 import { createInitialDocumentContent } from '~/utils/headless';
 import { getConfig } from '~/config';
+import { MAX_LIVE_MESSAGE_BYTES } from '~/constants/live';
 import crossws from 'crossws/adapters/node';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { Server } from 'node:http';
@@ -47,6 +48,13 @@ extensions.push(new Database({
 const hocuspocus = new Hocuspocus({
   name: config.instanceId,
   onConnect: async ({ documentName, requestHeaders, connectionConfig }) => {
+    // The database reads an id in capitals as the same document, while a
+    // document here goes by its exact name: the other spelling would be a
+    // copy of its own that revoking access never reaches.
+    if (documentName !== documentName.toLowerCase()) {
+      throw new ForbiddenError();
+    }
+
     const user = await getAuthUserByCookie(requestHeaders.get('cookie'));
     const access = await getLiveAccess(documentName, user ?? undefined);
 
@@ -65,6 +73,7 @@ const hocuspocus = new Hocuspocus({
 registerLiveServer(hocuspocus);
 
 export const ws = crossws({
+  serverOptions: { maxPayload: MAX_LIVE_MESSAGE_BYTES },
   hooks: {
     open(peer) {
       const clientConnection = hocuspocus.handleConnection(

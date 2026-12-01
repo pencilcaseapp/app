@@ -452,6 +452,21 @@ describe('openDocument', () => {
     );
   });
 
+  it('hands out no URL for an image the content no longer shows', async () => {
+    cdn.config = { url: 'https://cdn.example', tokenKey: 'key' };
+    getDocumentForViewerMock.mockResolvedValue(viewerDocument());
+    getDocumentAssetsMock.mockResolvedValue([{
+      id: 'b3f1c2d4-0000-4000-8000-000000000000',
+      documentId: documentFixture.id,
+      storageKey: 'removed.webp',
+    }]);
+    getDocumentMock.mockResolvedValue({ ...documentFixture, content: null });
+
+    const [, document] = await openDocument(documentFixture.id, viewer);
+
+    expect(document?.assetUrls).toStrictEqual({});
+  });
+
   it('opens read-only for a visitor a link only lets read', async () => {
     getDocumentForViewerMock.mockResolvedValue(
       viewerDocument({ userId: otherUserId, linkShared: true }),

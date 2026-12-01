@@ -103,8 +103,8 @@ hot-reloads too. Not run through Vite's own dev server — start it with
 `npm run dev`, not `vite`.
 
 **Config — `app/config/`.** `getConfig()` switches on `process.env.ENV`
-(`development` | `test` | `prod`, defaulting to test) and returns a fully typed
-`Config`. DB URLs, secrets, ports, and cookie flags all come from here; do not
+(`development` | `test` | `prod`, defaulting to test; `npm start` sets `prod`
+itself) and returns a fully typed `Config`. DB URLs, secrets, ports, and cookie flags all come from here; do not
 read `process.env` directly outside `app/config/`. Dev and test point at the two
 different Docker Postgres ports.
 
@@ -155,7 +155,12 @@ the swap would blank every image. The preview carries
 A document nobody has written in yet previews the empty heading the live
 server seeds it with (`createInitialDocumentContent`), so a new document
 shows its placeholder from the first paint instead of drawing it once the
-socket syncs. The Y.Doc only ever comes
+socket syncs. The content is written by whoever may edit, not necessarily
+with our editor, and Lexical builds elements from node properties that
+arrive over Yjs unchecked (a heading's tag, a text's style), so
+`keepEditorMarkupOnly` fails the preview on any element the editor never
+draws and drops attributes and styles Lexical does not set: a new node
+type or attribute has to join its lists. The Y.Doc only ever comes
 from the socket — never seed it from the preview, which would duplicate
 the content on sync.
 
@@ -192,7 +197,9 @@ with backoff, an on-demand job ten times (about four hours).
 passes through the route middleware, so `onConnect` resolves the session from
 the cookie itself (`getAuthUserByCookie`) and asks `getLiveAccess`; throwing
 there rejects that one document, not the whole socket, which is shared between
-all documents a client has open. Unsharing calls `closeDocumentConnections`,
+all documents a client has open. A document name that is not lower case is
+rejected too: Postgres reads it as the same id while Hocuspocus would load a
+second copy that no revocation reaches (the doc route redirects such a URL). Unsharing calls `closeDocumentConnections`,
 which closes the live connections of everybody but the owner, so access is
 revoked immediately instead of at the next request. The client turns that into
 the permission denied screen via `useAccessRevoked` → `revalidate()`; the
