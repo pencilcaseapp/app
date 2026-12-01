@@ -34,7 +34,7 @@ export const sheetRowClasses = [
   'rounded-xl cursor-pointer text-left text-sm',
   'text-pca-grey-900 dark:text-pca-white',
   'transition-[background-color,scale] duration-150 ease-out',
-  'motion-reduce:transition-none active:scale-[0.98]',
+  'motion-reduce:transition-none press:scale-[0.98]',
   'hover:bg-pca-grey-100 dark:hover:bg-pca-grey-800',
   'focus-visible:outline-none focus-visible:bg-pca-grey-200',
   'dark:focus-visible:bg-pca-grey-800',
