@@ -93,6 +93,9 @@ const FolderSwitchTrigger = ({
       'bg-pca-grey-100 dark:bg-pca-grey-800',
       'active:bg-pca-grey-200 data-popup-open:bg-pca-grey-200',
       'dark:active:bg-pca-grey-700 dark:data-popup-open:bg-pca-grey-700',
+      // The list opens on press and is placed against the button, so
+      // Firefox and Safari would shrink it along with the press.
+      'data-popup-open:active:scale-100',
       hasActionArea && 'pr-12! lg:pr-10!',
       className,
     )}
