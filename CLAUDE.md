@@ -618,7 +618,10 @@ need JS (the sidebar slide in `app/ui/sidebar/sidebar-menu.tsx`, presence).
 Never leave `transition-all` on an element whose `transform` is animated by
 Motion or by a keyframe — the CSS transition and the animation fight over the
 property and the result reads as a bounce. Gate JS-driven motion on
-`useReducedMotion()`. Sidebar stacking: the sidebar itself is `z-20`, the sticky
+`useReducedMotion()`. Whatever presses down when tapped (a button, a
+row, a card) shrinks through the `press:` variant (`press:scale-[0.96]`),
+never `active:`: it only applies on a touch screen without reduced motion,
+because with a mouse the press reads as too much. Sidebar stacking: the sidebar itself is `z-20`, the sticky
 group header and the sticky bottom area are `z-10`. Above them the overlays
 stack in a fixed order: topbar, dropdowns and the dialog and drawer layers at
 `z-50`, tooltips at `z-60`, and the toast viewport at `z-70` so a toast stays

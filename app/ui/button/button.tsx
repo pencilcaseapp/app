@@ -157,7 +157,7 @@ export function Button<C extends React.ElementType = 'button'>(
 
   const classes = classNames([
     'relative overflow-hidden',
-    'active:scale-[0.96] motion-reduce:active:scale-100',
+    'press:scale-[0.96]',
     'flex items-center justify-center',
     'gap-2',
     isOnlyIcon ? iconOnlyClasses : baseShapeClasses,
