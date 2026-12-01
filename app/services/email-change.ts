@@ -8,6 +8,7 @@ import {
   expireAllValidEmailChangeRequests,
   expireEmailChangeRequest,
   getValidEmailChangeRequest,
+  lockEmailChangeRequests,
   markEmailChangeRequestAsUsed,
   type EmailChangeRequest,
 } from '~/repos/email-change-request';
@@ -53,16 +54,28 @@ export async function initEmailChange(
     return [InitEmailChangeError.TooManyRequests];
   }
 
-  await expireAllValidEmailChangeRequests(user.id);
-
   const { code, codeHash } = await createCode();
 
-  const request = await createEmailChangeRequest({
-    userId: user.id,
-    email,
-    canonicalEmail,
-    codeHash,
+  // Requests sent in parallel all pass the check above, so it runs again
+  // once they wait for one another.
+  const request = await transaction(async (tx) => {
+    await lockEmailChangeRequests(user.id, canonicalEmail, tx);
+
+    if (!await canRequestEmailChange(user.id, canonicalEmail, tx)) {
+      return undefined;
+    }
+
+    await expireAllValidEmailChangeRequests(user.id, tx);
+
+    return createEmailChangeRequest(
+      { userId: user.id, email, canonicalEmail, codeHash },
+      tx,
+    );
   });
+
+  if (!request) {
+    return [InitEmailChangeError.TooManyRequests];
+  }
 
   try {
     await sendEmailChangeCode({

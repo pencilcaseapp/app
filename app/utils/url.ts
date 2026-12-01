@@ -54,11 +54,15 @@ export function getNormalizedReturnUrl(returnUrl?: string | null): string {
   }
 
   // Browsers read `/\evil.com` and `/\t/evil.com` as another host, like
-  // `//evil.com`, so only a path that stays on our origin is kept.
+  // `//evil.com`, so only a path that stays on our origin is kept. A path
+  // like `/..//evil.com` stays on it and still comes out as `//evil.com`.
   const base = 'http://localhost';
   const url = new URL(returnUrl, base);
+  const path = `${url.pathname}${url.search}${url.hash}`;
 
-  return url.origin === base
-    ? `${url.pathname}${url.search}${url.hash}`
-    : href('/');
+  if (url.origin !== base || path.startsWith('//')) {
+    return href('/');
+  }
+
+  return path;
 }

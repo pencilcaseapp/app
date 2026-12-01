@@ -34,15 +34,15 @@ export const useToast = () => {
     emittedRef.current = messages;
 
     if (successMessage) {
-      add({ type: 'success', title: decodeURIComponent(successMessage) });
+      add({ type: 'success', title: successMessage });
     }
 
     if (infoMessage) {
-      add({ type: 'info', title: decodeURIComponent(infoMessage) });
+      add({ type: 'info', title: infoMessage });
     }
 
     if (dangerMessage) {
-      add({ type: 'danger', title: decodeURIComponent(dangerMessage) });
+      add({ type: 'danger', title: dangerMessage });
     }
   }, [add, successMessage, infoMessage, dangerMessage]);
 };

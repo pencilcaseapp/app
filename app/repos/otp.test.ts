@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { deleteOtpsExpiredBefore, expireAllValidOtps, canRequestNewOtp, createOtp, expireOtp, getOtp, getValidOtp, markOtpAsUsed, claimOtpAttempt } from './otp';
+import { deleteOtpsExpiredBefore, expireAllValidOtps, canRequestNewOtp, createOtp, expireOtp, getOtp, getValidOtp, lockOtpRequests, markOtpAsUsed, claimOtpAttempt } from './otp';
+import { transaction } from '~/db';
+import { CODE_REQUEST_LIMIT } from '~/constants/code';
 import { createTestUser } from '~/test/data-factories/user';
 import { createExpiredOtp, createValidOtp, createUsedOtp } from '~/test/data-factories/otp';
 import { getCanonicalEmail } from '~/utils/email';
@@ -295,5 +297,28 @@ describe('canRequestNewOtp', () => {
     const canRequest = await canRequestNewOtp('johnrate@gmail.com');
 
     expect(canRequest).toBe(false);
+  });
+});
+
+describe('lockOtpRequests', () => {
+  it('holds requests sent in parallel to the limit', async () => {
+    const email = faker.internet.email().toLowerCase();
+    const canonicalEmail = getCanonicalEmail(email);
+
+    const requestCode = () => transaction(async (tx) => {
+      await lockOtpRequests(canonicalEmail, tx);
+
+      if (!await canRequestNewOtp(canonicalEmail, tx)) {
+        return undefined;
+      }
+
+      return createOtp({ email, canonicalEmail, codeHash: 'hash' }, tx);
+    });
+
+    const otps = await Promise.all(
+      Array.from({ length: CODE_REQUEST_LIMIT * 3 }, requestCode),
+    );
+
+    expect(otps.filter(Boolean)).toHaveLength(CODE_REQUEST_LIMIT);
   });
 });
