@@ -445,6 +445,23 @@ test.describe('folders', () => {
     const nextTab = await openTab(userA, url);
     await expect(nextTab.page).toHaveURL(`${url}?folder=all`);
   });
+
+  test('a free account past its folders is offered the upgrade', async ({
+    userA,
+  }) => {
+    await userA.document.create();
+    await userA.sidebar.createFolder(`First ${Date.now()}`);
+    await userA.sidebar.createFolder(`Second ${Date.now()}`);
+
+    await userA.sidebar.folderSwitch.click();
+    await userA.page.getByRole('option', { name: 'New folder Pro' }).click();
+
+    const dialog = userA.page.getByRole('dialog', { name: 'Upgrade to Pro' });
+    await expect(dialog.getByRole('heading', { name: 'Need more folders?' }))
+      .toBeVisible();
+    await expect(dialog.getByRole('link', { name: 'Upgrade to Pro' }))
+      .toHaveAttribute('href', /\/checkout$/);
+  });
 });
 
 test.describe('pinning', () => {

@@ -22,6 +22,7 @@ import {
   getLatestDocumentId,
   getRecentDocument,
   CreateDocumentError,
+  CreateFolderError,
   deleteDocument,
   DeleteDocumentError,
   getLiveAccess,
@@ -57,7 +58,10 @@ import {
 } from '~/constants/document';
 import type { Config } from '~/config';
 import { EmailTemplate } from '~/constants/email';
-import { FREE_DOCUMENT_LIMIT } from '~/constants/subscription';
+import {
+  FREE_DOCUMENT_LIMIT,
+  FREE_FOLDER_LIMIT,
+} from '~/constants/subscription';
 import { documentFixture } from '~/test/fixtures/document';
 import { userFixture } from '~/test/fixtures/user';
 import { createHeadlessEditorState } from '~/utils/headless';
@@ -201,12 +205,14 @@ const countEmailLogsByUserMock = vi.fn();
 const getUserFoldersMock = vi.fn().mockResolvedValue([]);
 const getUserFolderMock = vi.fn();
 const createFolderRowMock = vi.fn();
+const countUserFoldersMock = vi.fn().mockResolvedValue(0);
 const renameFolderRowMock = vi.fn();
 const deleteFolderRowMock = vi.fn();
 vi.mock('~/repos/folder', () => ({
   getUserFolder: (...args: unknown[]) => getUserFolderMock(...args),
   getUserFolders: (...args: unknown[]) => getUserFoldersMock(...args),
   createFolder: (...args: unknown[]) => createFolderRowMock(...args),
+  countUserFolders: (...args: unknown[]) => countUserFoldersMock(...args),
   renameFolder: (...args: unknown[]) => renameFolderRowMock(...args),
   deleteFolder: (...args: unknown[]) => deleteFolderRowMock(...args),
 }));
@@ -1391,7 +1397,45 @@ describe('createFolder', () => {
       userId: userFixture.id,
       name: 'Work',
     }, 'tx');
-    expect(result).toStrictEqual({ ...folder, count: 0 });
+    expect(result).toStrictEqual([null, { ...folder, count: 0 }]);
+  });
+
+  it('creates a folder below the free limit', async () => {
+    countUserFoldersMock.mockResolvedValueOnce(FREE_FOLDER_LIMIT - 1);
+    createFolderRowMock.mockResolvedValueOnce({ id: randomUUID() });
+
+    const [error] = await createFolder(
+      { ...userFixture, hasSubscription: false },
+      'Work',
+    );
+
+    expect(error).toBeNull();
+    expect(countUserFoldersMock).toHaveBeenCalledWith(userFixture.id);
+  });
+
+  it('refuses a free account at the limit', async () => {
+    countUserFoldersMock.mockResolvedValueOnce(FREE_FOLDER_LIMIT);
+
+    const result = await createFolder(
+      { ...userFixture, hasSubscription: false },
+      'Work',
+    );
+
+    expect(result).toEqual([CreateFolderError.LimitReached]);
+    expect(createFolderRowMock).not.toHaveBeenCalled();
+    expect(incrementDailyStatMock).not.toHaveBeenCalled();
+  });
+
+  it('does not limit a subscribed account', async () => {
+    createFolderRowMock.mockResolvedValueOnce({ id: randomUUID() });
+
+    const [error] = await createFolder(
+      { ...userFixture, hasSubscription: true },
+      'Work',
+    );
+
+    expect(error).toBeNull();
+    expect(countUserFoldersMock).not.toHaveBeenCalled();
   });
 
   it('counts the folder in the daily stats', async () => {

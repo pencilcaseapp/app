@@ -2,12 +2,14 @@ import classNames from 'classnames';
 import { useRef, useState } from 'react';
 import type { FC, Ref } from 'react';
 import { CreateFolderDialog } from '~/components/create-folder-dialog/create-folder-dialog';
+import { FolderLimitDialog } from '~/components/folder-limit-dialog/folder-limit-dialog';
 import { useIsMobile } from '~/hooks/use-is-mobile';
 import {
   DeleteDocumentDialog,
   type DocumentToDelete,
 } from '~/components/delete-document-dialog/delete-document-dialog';
 import type { NavigationFolder } from '~/services/document';
+import { Badge } from '~/ui/badge/badge';
 import { DropdownMenu } from '~/ui/dropdown-menu/dropdown-menu';
 import { DropdownMenuContent } from '~/ui/dropdown-menu/dropdown-menu-content';
 import { DropdownMenuItem } from '~/ui/dropdown-menu/dropdown-menu-item';
@@ -37,6 +39,12 @@ export type DocumentRowMenuProps = {
   /** A folder was created from the menu, for the document to move to. */
   onMoveToNewFolder: (folder: NavigationFolder) => void;
   onRemoveFromFolder: () => void;
+  /** "New folder" opens the upgrade dialog instead of creating one. */
+  isFolderLimitReached?: boolean;
+  /** The upgrade dialog's checkout, left out in the native apps. */
+  checkoutUrl?: string;
+  /** Shown below the new folder's name, like the free plan's count. */
+  newFolderHint?: string;
 };
 
 /*
@@ -57,6 +65,9 @@ export const DocumentRowMenu: FC<DocumentRowMenuProps> = ({
   onMove,
   onMoveToNewFolder,
   onRemoveFromFolder,
+  isFolderLimitReached = false,
+  checkoutUrl,
+  newFolderHint,
 }) => {
   const isMobile = useIsMobile();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -65,6 +76,7 @@ export const DocumentRowMenu: FC<DocumentRowMenuProps> = ({
   // copy stays put while the delete leaves the document and reloads.
   const [documentToDelete, setDocumentToDelete] = useState(document);
   const [isCreateFolderOpen, setIsCreateFolderOpen] = useState(false);
+  const [isFolderLimitOpen, setIsFolderLimitOpen] = useState(false);
   // The document moves once the dialog is gone: in a folder the move
   // takes the row out of the list, and the dialog along with it.
   const createdFolderRef = useRef<NavigationFolder>(undefined);
@@ -77,9 +89,9 @@ export const DocumentRowMenu: FC<DocumentRowMenuProps> = ({
           align={isMobile ? 'end' : 'start'}
           sheetTitle={document.title}
           onCloseAutoFocus={(event) => {
-            // The menu closes as the dialog opens, and would take the
-            // focus back from the dialog's name field to its button.
-            if (isCreateFolderOpen) {
+            // The menu closes as a dialog opens, and would take the focus
+            // back from the dialog to its button.
+            if (isCreateFolderOpen || isFolderLimitOpen) {
               event.preventDefault();
             }
           }}
@@ -144,8 +156,17 @@ export const DocumentRowMenu: FC<DocumentRowMenuProps> = ({
                       if (isMobile) {
                         event.preventDefault();
                       }
-                      setIsCreateFolderOpen(true);
+
+                      if (isFolderLimitReached) {
+                        setIsFolderLimitOpen(true);
+                      }
+                      else {
+                        setIsCreateFolderOpen(true);
+                      }
                     }}
+                    trailing={isFolderLimitReached && checkoutUrl && (
+                      <Badge variant="pro" size="small">Pro</Badge>
+                    )}
                   >
                     New folder
                   </DropdownMenuItem>
@@ -190,6 +211,7 @@ export const DocumentRowMenu: FC<DocumentRowMenuProps> = ({
       <CreateFolderDialog
         open={isCreateFolderOpen}
         onOpenChange={setIsCreateFolderOpen}
+        hint={newFolderHint}
         onCreated={(folder) => {
           createdFolderRef.current = folder;
           setIsMenuOpen(false);
@@ -202,6 +224,11 @@ export const DocumentRowMenu: FC<DocumentRowMenuProps> = ({
             onMoveToNewFolder(folder);
           }
         }}
+      />
+      <FolderLimitDialog
+        checkoutUrl={checkoutUrl}
+        open={isFolderLimitOpen}
+        onOpenChange={setIsFolderLimitOpen}
       />
     </DropdownMenu>
   );

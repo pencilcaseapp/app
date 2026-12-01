@@ -1,4 +1,5 @@
 export const FREE_DOCUMENT_LIMIT = 5;
+export const FREE_FOLDER_LIMIT = 2;
 
 /**
  * The statuses Creem moves a subscription through. The `status` column

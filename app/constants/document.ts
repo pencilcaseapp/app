@@ -1,4 +1,5 @@
 import { DAY_MS } from '~/constants/time';
+import { FREE_FOLDER_LIMIT } from '~/constants/subscription';
 
 /** How long a deleted document can be restored before it is purged. */
 export const DELETED_DOCUMENT_RETENTION_DAYS = 30;
@@ -136,4 +137,7 @@ export const folderCopies = {
   moved: (name: string) => `Moved to “${name}”`,
   removed: (name: string) => `Removed from “${name}”`,
   undo: 'Undo',
+  limitReached: `You’ve used all ${FREE_FOLDER_LIMIT} of your free folders`,
+  freePlanHint: (folderNumber: number) =>
+    `Folder ${folderNumber} of ${FREE_FOLDER_LIMIT} on the free plan.`,
 };

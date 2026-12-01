@@ -76,6 +76,24 @@ describe('FolderSwitch', () => {
     expect(screen.getByRole('combobox')).toHaveTextContent('All Docs46');
   });
 
+  test('draws what it is given at the end of the new folder row', async () => {
+    const user = userEvent.setup();
+    render(
+      <FolderSwitch
+        groups={groups}
+        value="all"
+        onValueChange={vi.fn()}
+        onNewFolder={vi.fn()}
+        newFolderTrailing={<span>Pro</span>}
+      />,
+    );
+
+    await user.click(screen.getByRole('combobox'));
+
+    expect(screen.getByRole('option', { name: 'New folder Pro' }))
+      .toBeInTheDocument();
+  });
+
   test('draws the folder menu in place of the chevrons', () => {
     render(
       <FolderSwitch

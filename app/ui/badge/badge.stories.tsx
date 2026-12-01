@@ -21,6 +21,7 @@ export const BadgeExample: Story = {
       <Badge variant="danger">Status Badge</Badge>
       <Badge variant="neutral">Status Badge</Badge>
       <Badge variant="dark">Status Badge</Badge>
+      <Badge variant="pro">Status Badge</Badge>
     </div>
   ),
 };
@@ -34,6 +35,7 @@ export const SmallBadgeExample: Story = {
       <Badge size="small" variant="danger">Invited</Badge>
       <Badge size="small" variant="neutral">Invited</Badge>
       <Badge size="small" variant="dark">Invited</Badge>
+      <Badge size="small" variant="pro">Pro</Badge>
     </div>
   ),
 };

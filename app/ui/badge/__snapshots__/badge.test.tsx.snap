@@ -70,6 +70,20 @@ exports[`Badge > variant neutral — matches snapshot 1`] = `
 </div>
 `;
 
+exports[`Badge > variant pro — matches snapshot 1`] = `
+<div>
+  <span
+    class="inline-flex items-center justify-center rounded-full px-3 py-1 bg-pca-yellow-500"
+  >
+    <span
+      class="antialiased font-inter text-xs text-pca-grey-900 dark:text-pca-grey-900 font-semibold leading-[18px] tracking-[0.02em]"
+    >
+      Title
+    </span>
+  </span>
+</div>
+`;
+
 exports[`Badge > variant success — matches snapshot 1`] = `
 <div>
   <span

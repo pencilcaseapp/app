@@ -6,6 +6,7 @@ import { createDocumentInFolder } from '~/test/data-factories/document';
 import { createTestFolder } from '~/test/data-factories/folder';
 import { createTestUser } from '~/test/data-factories/user';
 import {
+  countUserFolders,
   createFolder,
   deleteFolder,
   deleteUserFolders,
@@ -134,6 +135,22 @@ describe('deleteFolder', () => {
 
     expect(await deleteFolder({ id: 'nope', userId: user.id }))
       .toBeUndefined();
+  });
+});
+
+describe('countUserFolders', () => {
+  it('counts only the user\'s folders', async () => {
+    const user = await createTestUser();
+    const other = await createTestUser();
+    await createTestFolder({ userId: user.id });
+    await createTestFolder({ userId: user.id });
+    await createTestFolder({ userId: other.id });
+
+    expect(await countUserFolders(user.id)).toBe(2);
+  });
+
+  it('counts nothing for an invalid user id', async () => {
+    expect(await countUserFolders('nope')).toBe(0);
   });
 });
 

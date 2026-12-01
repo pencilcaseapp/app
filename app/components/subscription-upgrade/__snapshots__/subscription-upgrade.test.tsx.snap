@@ -243,7 +243,7 @@ exports[`compares the free plan against pro 1`] = `
             <p
               class="antialiased font-inter text-sm font-normal text-pca-grey-600 dark:text-pca-grey-400 text-center mt-1.5"
             >
-              Unlimited docs, and you decide who gets in.
+              Unlimited docs and folders, and you decide who gets in.
             </p>
           </div>
           <div
@@ -401,6 +401,38 @@ exports[`compares the free plan against pro 1`] = `
                     class="antialiased font-inter text-sm text-pca-grey-600 dark:text-pca-grey-400 font-medium tabular-nums"
                   >
                     5
+                  </span>
+                </td>
+                <td
+                  class="h-11 px-2 text-center align-middle"
+                >
+                  <span
+                    class="antialiased font-inter text-sm text-pca-grey-900 dark:text-white font-semibold tabular-nums"
+                  >
+                    Unlimited
+                  </span>
+                </td>
+              </tr>
+              <tr
+                class="border-t border-pca-grey-200 dark:border-pca-grey-800"
+              >
+                <th
+                  class="py-2 pr-2 text-left align-middle"
+                  scope="row"
+                >
+                  <span
+                    class="antialiased font-inter text-sm text-pca-grey-900 dark:text-white font-medium"
+                  >
+                    Folders
+                  </span>
+                </th>
+                <td
+                  class="h-11 px-2 text-center align-middle"
+                >
+                  <span
+                    class="antialiased font-inter text-sm text-pca-grey-600 dark:text-pca-grey-400 font-medium tabular-nums"
+                  >
+                    2
                   </span>
                 </td>
                 <td

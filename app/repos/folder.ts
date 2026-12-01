@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, count, eq, sql } from 'drizzle-orm';
 import { validate as isUuid } from 'uuid';
 import { db, type Executor } from '~/db';
 import { folders } from '~/db/schema';
@@ -64,6 +64,18 @@ export async function deleteFolder(
     .returning({ id: folders.id });
 
   return folder;
+}
+
+export async function countUserFolders(userId: string) {
+  if (!isUuid(userId)) {
+    return 0;
+  }
+
+  const [row] = await db.select({ count: count() })
+    .from(folders)
+    .where(eq(folders.userId, userId));
+
+  return row?.count ?? 0;
 }
 
 /** The user's folders in alphabetical order, regardless of case. */
