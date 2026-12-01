@@ -174,6 +174,20 @@ describe('DocumentRowMenu', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
+    test('keeps the focus in the new folder name field', async () => {
+      renderMenu();
+
+      const user = await openMoveTo();
+      await user.click(
+        await screen.findByRole('menuitem', { name: 'New folder' }),
+      );
+
+      await vi.waitFor(() => {
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      });
+      expect(screen.getByLabelText('Name')).toHaveFocus();
+    });
+
     test('moves nothing when the new folder is cancelled', async () => {
       const { onMoveToNewFolder } = renderMenu();
 

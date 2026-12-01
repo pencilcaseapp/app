@@ -76,6 +76,13 @@ export const DocumentRowMenu: FC<DocumentRowMenuProps> = ({
         <DropdownMenuContent
           align={isMobile ? 'end' : 'start'}
           sheetTitle={document.title}
+          onCloseAutoFocus={(event) => {
+            // The menu closes as the dialog opens, and would take the
+            // focus back from the dialog's name field to its button.
+            if (isCreateFolderOpen) {
+              event.preventDefault();
+            }
+          }}
         >
           <DropdownMenuItem as="button" onClick={onPinnedChange} icon="pin">
             {isPinned ? 'Unpin' : 'Pin'}
