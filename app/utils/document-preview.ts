@@ -88,11 +88,10 @@ const PREVIEW_TAGS = new Set(
     + 'SPAN STRONG SUB SUP U UL').split(' '),
 );
 
+// Next to these, Lexical marks its elements with `data-` attributes.
 const PREVIEW_ATTRIBUTES = new Set(
-  ('alt aria-checked class contenteditable data-highlight-language '
-    + 'data-language data-lexical-decorator data-lexical-decorator-boundary '
-    + 'data-lexical-text dir href rel role spellcheck start style tabindex '
-    + 'target title value').split(' '),
+  ('alt aria-checked class contenteditable dir href rel role spellcheck '
+    + 'start style tabindex target title value').split(' '),
 );
 
 // The styles Lexical sets itself: indentation, alignment and the empty
@@ -120,7 +119,9 @@ function keepEditorMarkupOnly(root: HTMLElement) {
     }
 
     for (const name of element.getAttributeNames()) {
-      if (!PREVIEW_ATTRIBUTES.has(name)) {
+      const isKnown = PREVIEW_ATTRIBUTES.has(name) || name.startsWith('data-');
+
+      if (!isKnown) {
         element.removeAttribute(name);
       }
     }

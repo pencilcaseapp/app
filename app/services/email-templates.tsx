@@ -54,6 +54,9 @@ import {
 
 const config = getConfig();
 
+// The codes are only ever stored hashed, so the log leaves them out.
+const CODE_EMAIL_LOG_SUBJECT = 'Verification Code';
+
 export async function sendEmailMagicCode(input: {
   to: EmailData;
   code: string;
@@ -65,6 +68,7 @@ export async function sendEmailMagicCode(input: {
   await sendEmail({
     to,
     subject: otpCodeEmailSubject(code),
+    logSubject: CODE_EMAIL_LOG_SUBJECT,
     email: <OtpCodeEmail code={code} />,
     template: EmailTemplate.OtpCode,
     idempotencyScope: otpId,
@@ -83,6 +87,7 @@ export async function sendEmailChangeCode(input: {
   await sendEmail({
     to,
     subject: emailChangeCodeEmailSubject(code),
+    logSubject: CODE_EMAIL_LOG_SUBJECT,
     email: <EmailChangeCodeEmail code={code} />,
     template: EmailTemplate.EmailChangeCode,
     idempotencyScope: requestId,

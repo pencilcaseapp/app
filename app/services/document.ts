@@ -371,13 +371,18 @@ export async function listInvitedCollaborators(
 ): Promise<InvitedCollaborator[]> {
   const collaborators = await getInvitedCollaborators(documentId);
 
-  return collaborators.map(collaborator => ({
-    id: collaborator.id,
-    name: collaborator.name,
-    email: collaborator.email,
-    access: collaborator.access,
-    pending: collaborator.acceptedAt === null,
-  }));
+  return collaborators.map((collaborator) => {
+    const pending = collaborator.acceptedAt === null;
+
+    return {
+      id: collaborator.id,
+      // Inviting an address must not tell the owner whose account it is.
+      name: pending ? null : collaborator.name,
+      email: collaborator.email,
+      access: collaborator.access,
+      pending,
+    };
+  });
 }
 
 export enum InviteCollaboratorError {
@@ -503,11 +508,27 @@ export async function changeCollaboratorAccess(
     return [ChangeCollaboratorAccessError.PermissionDenied];
   }
 
-  if (collaborator.userId) {
-    closeDocumentConnections({ documentId, userId: collaborator.userId });
-  }
+  closeCollaboratorConnections(documentId, userId, collaborator.userId);
 
   return [null, { access: collaborator.access }];
+}
+
+/**
+ * An invite nobody has opened yet is not linked to an account, so whoever
+ * holds the address may be connected without the row saying who they are:
+ * then everybody but the owner reconnects.
+ */
+function closeCollaboratorConnections(
+  documentId: string,
+  ownerId: string,
+  collaboratorUserId: string | null,
+) {
+  if (collaboratorUserId) {
+    closeDocumentConnections({ documentId, userId: collaboratorUserId });
+  }
+  else {
+    closeDocumentConnections({ documentId, keepUserId: ownerId });
+  }
 }
 
 export enum RemoveCollaboratorError {
@@ -543,9 +564,7 @@ export async function removeCollaborator(
     return [RemoveCollaboratorError.PermissionDenied];
   }
 
-  if (collaborator.userId) {
-    closeDocumentConnections({ documentId, userId: collaborator.userId });
-  }
+  closeCollaboratorConnections(documentId, userId, collaborator.userId);
 
   return [null, { id: collaborator.id }];
 }

@@ -1627,7 +1627,7 @@ describe('invites', () => {
   });
 
   describe('listInvitedCollaborators', () => {
-    it('marks an invite pending until it was accepted', async () => {
+    it('marks an invite pending and keeps its name back until it was accepted', async () => {
       getInvitedCollaboratorsMock.mockResolvedValue([
         {
           id: collaboratorId,
@@ -1643,7 +1643,7 @@ describe('invites', () => {
           email: 'grace@example.com',
           access: 'view',
           acceptedAt: null,
-          name: null,
+          name: 'Grace',
         },
       ]);
 
@@ -1828,7 +1828,7 @@ describe('invites', () => {
       });
     });
 
-    it('has nobody to reconnect for a pending invite', async () => {
+    it('reconnects everybody but the owner for a pending invite', async () => {
       setCollaboratorAccessMock.mockResolvedValue({
         id: collaboratorId,
         userId: null,
@@ -1843,7 +1843,10 @@ describe('invites', () => {
       });
 
       expect(error).toBeNull();
-      expect(closeDocumentConnectionsMock).not.toHaveBeenCalled();
+      expect(closeDocumentConnectionsMock).toHaveBeenCalledWith({
+        documentId: documentFixture.id,
+        keepUserId: owner.id,
+      });
     });
 
     it('denies whoever the update refused', async () => {
@@ -1887,7 +1890,7 @@ describe('invites', () => {
       });
     });
 
-    it('has nobody to disconnect for a pending invite', async () => {
+    it('disconnects everybody but the owner for a pending invite', async () => {
       deleteCollaboratorMock.mockResolvedValue({
         id: collaboratorId,
         userId: null,
@@ -1900,7 +1903,10 @@ describe('invites', () => {
       });
 
       expect(error).toBeNull();
-      expect(closeDocumentConnectionsMock).not.toHaveBeenCalled();
+      expect(closeDocumentConnectionsMock).toHaveBeenCalledWith({
+        documentId: documentFixture.id,
+        keepUserId: owner.id,
+      });
     });
 
     it('denies whoever the delete refused', async () => {
