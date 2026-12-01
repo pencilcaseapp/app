@@ -1,7 +1,12 @@
 import { Select as BaseSelect } from '@base-ui/react/select';
 import classNames from 'classnames';
-import { Fragment, useState } from 'react';
-import type { ComponentPropsWithoutRef, ReactNode, Ref } from 'react';
+import { Fragment, useRef, useState } from 'react';
+import type {
+  ComponentPropsWithoutRef,
+  ReactNode,
+  Ref,
+  RefObject,
+} from 'react';
 import { useIsMobile } from '~/hooks/use-is-mobile';
 import { Icon } from '../icon/icon';
 import type { IconName } from '../icon/icons';
@@ -93,6 +98,7 @@ const FolderSwitchTrigger = ({
       'bg-pca-grey-100 dark:bg-pca-grey-800',
       'active:bg-pca-grey-200 data-popup-open:bg-pca-grey-200',
       'dark:active:bg-pca-grey-700 dark:data-popup-open:bg-pca-grey-700',
+      'touch-screen:motion-safe:data-popup-open:animate-press',
       hasActionArea && 'pr-12! lg:pr-10!',
       className,
     )}
@@ -142,12 +148,13 @@ export const FolderSwitch = <Value extends string>(
   props: FolderSwitchProps<Value>,
 ) => {
   const isMobile = useIsMobile();
+  const anchorRef = useRef<HTMLDivElement>(null);
 
   return (
-    <div className="relative">
+    <div ref={anchorRef} className="relative">
       {isMobile
         ? <FolderSwitchSheet {...props} />
-        : <FolderSwitchSelect {...props} />}
+        : <FolderSwitchSelect {...props} anchorRef={anchorRef} />}
       {props.actionArea && (
         <div className="absolute top-1/2 right-1 flex -translate-y-1/2 max-sm:right-0.5">
           {props.actionArea}
@@ -176,7 +183,15 @@ const FolderSwitchSelect = <Value extends string>({
   onNewFolder,
   actionArea,
   children,
-}: FolderSwitchProps<Value>) => {
+  anchorRef,
+}: FolderSwitchProps<Value> & {
+  /**
+   * What the list is placed against: the trigger shrinks while pressed
+   * on a touch screen, and Firefox and Safari would move the list along
+   * with it.
+   */
+  anchorRef: RefObject<HTMLDivElement | null>;
+}) => {
   const current = groups.flat().find(item => item.value === value);
 
   return (
@@ -200,6 +215,7 @@ const FolderSwitchSelect = <Value extends string>({
         />
         <BaseSelect.Portal>
           <BaseSelect.Positioner
+            anchor={anchorRef}
             alignItemWithTrigger={false}
             align="start"
             sideOffset={4}
