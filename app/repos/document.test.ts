@@ -36,11 +36,12 @@ import {
   setDocumentLinkAccess,
   setDocumentLinkShared,
   softDeleteDocument,
+  softDeleteFolderDocuments,
   updateDocument,
 } from './document';
 import { eq } from 'drizzle-orm';
 import { db } from '~/db';
-import { folders } from '~/db/schema';
+import { documents, folders } from '~/db/schema';
 import {
   connectDocumentCollaborator,
   createDeletedDocument,
@@ -768,6 +769,54 @@ describe('countOwnedDocuments', () => {
 
   it('returns zero for an invalid id', async () => {
     expect(await countOwnedDocuments('not-a-uuid')).toBe(0);
+  });
+});
+
+describe('softDeleteFolderDocuments', () => {
+  it('deletes the owner\'s documents in the folder', async () => {
+    const user = await createTestUser();
+    const folder = await createTestFolder({ userId: user.id });
+    const filed = await createDocumentInFolder(user.id, folder.id);
+    await db.update(documents)
+      .set({ linkShared: true })
+      .where(eq(documents.id, filed.id));
+    const unfiled = await createDocumentWithTitle(user.id);
+
+    const deleted = await softDeleteFolderDocuments(folder.id, user.id);
+
+    // Sharing goes off, like for a document deleted on its own.
+    expect(deleted).toStrictEqual([{ id: filed.id }]);
+    const document = await getDocument(filed.id);
+    expect(document?.deletedAt).toBeInstanceOf(Date);
+    expect(document?.linkShared).toBe(false);
+    expect((await getDocument(unfiled.id))?.deletedAt).toBeNull();
+  });
+
+  it('keeps the time a document was deleted at already', async () => {
+    const user = await createTestUser();
+    const folder = await createTestFolder({ userId: user.id });
+    const deletedAt = new Date('2026-11-01T00:00:00Z');
+    const fixture = await createDocumentInFolder(user.id, folder.id, deletedAt);
+
+    expect(await softDeleteFolderDocuments(folder.id, user.id))
+      .toStrictEqual([]);
+    expect((await getDocument(fixture.id))?.deletedAt).toStrictEqual(deletedAt);
+  });
+
+  it('leaves the documents of somebody else alone', async () => {
+    const owner = await createTestUser();
+    const other = await createTestUser();
+    const folder = await createTestFolder({ userId: owner.id });
+    const fixture = await createDocumentInFolder(owner.id, folder.id);
+
+    expect(await softDeleteFolderDocuments(folder.id, other.id))
+      .toStrictEqual([]);
+    expect((await getDocument(fixture.id))?.deletedAt).toBeNull();
+  });
+
+  it('returns nothing for an invalid id', async () => {
+    expect(await softDeleteFolderDocuments('not-a-uuid', 'not-a-uuid'))
+      .toStrictEqual([]);
   });
 });
 

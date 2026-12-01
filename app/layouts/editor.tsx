@@ -613,7 +613,15 @@ function EditorSidebar({
             <FolderSwitch
               groups={folderGroups}
               value={pendingFolder ?? folder}
-              onValueChange={folder => void switchFolder(folder)}
+              onValueChange={(nextFolder) => {
+                // The switch picks another folder by itself once the one
+                // being deleted is gone, which would cut short the delete
+                // dialog's own switch to All Docs or to another document.
+                if (deletingFolder) {
+                  return;
+                }
+                void switchFolder(nextFolder);
+              }}
               onNewFolder={() => setIsCreateFolderOpen(true)}
               actionArea={menuFolder && (
                 // Out of sight once the deleted folder has left, while

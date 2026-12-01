@@ -61,6 +61,7 @@ import {
   setDocumentLinkAccess,
   setDocumentLinkShared,
   softDeleteDocument,
+  softDeleteFolderDocuments,
   unpinDocument as deletePin,
   type DocumentForViewer,
   type DocumentViewer,
@@ -609,9 +610,7 @@ export async function deleteDocument(
     const row = await softDeleteDocument(documentId, userId, tx);
 
     if (row) {
-      await removeLinkCollaborators(row.id, tx);
-      // A deleted document is never pinned, and it comes back unpinned.
-      await deleteDocumentPins(row.id, tx);
+      await clearDeletedDocument(row.id, tx);
     }
 
     return row;
@@ -624,6 +623,16 @@ export async function deleteDocument(
   closeDocumentConnections({ documentId: document.id });
 
   return [null, { id: document.id }];
+}
+
+/**
+ * What goes with a document when it is deleted: the people who came in
+ * through the link, and its pins. A deleted document is never pinned, and
+ * it comes back unpinned.
+ */
+async function clearDeletedDocument(documentId: string, tx: Transaction) {
+  await removeLinkCollaborators(documentId, tx);
+  await deleteDocumentPins(documentId, tx);
 }
 
 /**
@@ -1073,19 +1082,36 @@ export async function moveDocument(
 }
 
 /**
- * Deletes one of the user's folders, false when it is not theirs. The
- * documents in it are not deleted, they go back to All Docs.
+ * Deletes one of the user's folders along with its documents, which go
+ * to Deleted like a document deleted on its own. Undefined when the
+ * folder is not theirs: a document is only ever filed in a folder of its
+ * owner's, so none of the user's documents were in it either.
  */
 export async function deleteFolder(user: { id: string }, folderId: string) {
-  return transaction(async (tx) => {
-    const folder = await deleteFolderRow({ id: folderId, userId: user.id }, tx);
+  const deleted = await transaction(async (tx) => {
+    // Before the folder, whose deletion takes the documents out of it.
+    const documents = await softDeleteFolderDocuments(folderId, user.id, tx);
 
-    if (folder) {
-      await incrementDailyStat('foldersDeleted', 1, tx);
+    for (const document of documents) {
+      await clearDeletedDocument(document.id, tx);
     }
 
-    return !!folder;
+    const folder = await deleteFolderRow({ id: folderId, userId: user.id }, tx);
+
+    if (!folder) {
+      return undefined;
+    }
+
+    await incrementDailyStat('foldersDeleted', 1, tx);
+
+    return { documentIds: documents.map(document => document.id) };
   });
+
+  deleted?.documentIds.forEach((documentId) => {
+    closeDocumentConnections({ documentId });
+  });
+
+  return deleted;
 }
 
 function isOwnedBy(document: DocumentAccessInfo, viewer?: DocumentViewer) {

@@ -3,36 +3,45 @@ import { userEvent } from '@testing-library/user-event';
 import { describe, expect, test, vi } from 'vitest';
 import { createRoutesStub } from 'react-router';
 import { AuthenticityTokenProvider } from 'remix-utils/csrf/react';
+import { LeavingDocumentProvider } from '~/contexts/leaving-document';
 import {
   DeleteFolderDialog,
   type DeleteFolderDialogProps,
 } from './delete-folder-dialog';
 
 const folderId = '0b7a6c1e-3f0d-4e8a-9b52-6d1f2c3a4b5c';
+const filedDocumentId = '5c1e2d3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f';
+const otherDocumentId = '7d2f3e4a-5b6c-4d7e-8f9a-0b1c2d3e4f5a';
 
 function renderDialog(
   count: number,
   props: Partial<DeleteFolderDialogProps> = {},
+  initialEntry = `/doc/${otherDocumentId}`,
 ) {
-  const deleteAction = vi.fn(async () => ({ ok: true, id: folderId }));
+  const deleteAction = vi.fn(async () => ({
+    ok: true,
+    id: folderId,
+    documentIds: [filedDocumentId],
+  }));
+  const Dialog = () => (
+    <AuthenticityTokenProvider token="test-token">
+      <LeavingDocumentProvider>
+        <DeleteFolderDialog
+          folder={{ id: folderId, name: 'Work', count }}
+          open
+          onOpenChange={() => {}}
+          {...props}
+        />
+      </LeavingDocumentProvider>
+    </AuthenticityTokenProvider>
+  );
   const Stub = createRoutesStub([
-    {
-      path: '/',
-      Component: () => (
-        <AuthenticityTokenProvider token="test-token">
-          <DeleteFolderDialog
-            folder={{ id: folderId, name: 'Work', count }}
-            open
-            onOpenChange={() => {}}
-            {...props}
-          />
-        </AuthenticityTokenProvider>
-      ),
-    },
+    { path: '/', Component: () => <p>Start page</p> },
+    { path: '/doc/:id', Component: Dialog },
     { path: '/folders/:id/delete', action: deleteAction },
   ]);
 
-  render(<Stub initialEntries={['/']} />);
+  render(<Stub initialEntries={[initialEntry]} />);
 
   return { deleteAction };
 }
@@ -40,8 +49,17 @@ function renderDialog(
 describe('DeleteFolderDialog', () => {
   test.each([
     [0, '“Work” will be deleted. It has no documents.'],
-    [1, '“Work” will be deleted. Its document stays in All Docs.'],
-    [4, '“Work” will be deleted. Its 4 documents stay in All Docs.'],
+    [
+      1,
+      '“Work” and its document will be deleted. You can restore the'
+      + ' document from Deleted for 30 days, after that it is permanently'
+      + ' deleted.',
+    ],
+    [
+      4,
+      '“Work” and its 4 documents will be deleted. You can restore them'
+      + ' from Deleted for 30 days, after that they are permanently deleted.',
+    ],
   ])('tells what happens to %i documents', (count, description) => {
     renderDialog(count);
 
@@ -68,5 +86,29 @@ describe('DeleteFolderDialog', () => {
 
     await vi.waitFor(() =>
       expect(onOpenChange).toHaveBeenCalledWith(false));
+  });
+
+  test('opens the start page when the open document was in the folder', async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    renderDialog(1, { onOpenChange }, `/doc/${filedDocumentId}`);
+
+    await user.click(screen.getByRole('button', { name: 'Delete folder' }));
+
+    expect(await screen.findByText('Start page')).toBeInTheDocument();
+    await vi.waitFor(() =>
+      expect(onOpenChange).toHaveBeenCalledWith(false));
+  });
+
+  test('stays on the open document when it was not in the folder', async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    renderDialog(1, { onOpenChange });
+
+    await user.click(screen.getByRole('button', { name: 'Delete folder' }));
+
+    await vi.waitFor(() =>
+      expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(screen.queryByText('Start page')).not.toBeInTheDocument();
   });
 });

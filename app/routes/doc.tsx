@@ -4,6 +4,7 @@ import {
   Outlet,
   redirect,
   data,
+  matchPath,
   useRevalidator,
   type ShouldRevalidateFunctionArgs,
 } from 'react-router';
@@ -80,6 +81,13 @@ export function shouldRevalidate({
       || formAction === href('/doc/:id/leave', { id: currentParams.id })
     )
   ) {
+    return false;
+  }
+
+  // The open document may have gone with the folder, and the sidebar
+  // opens another one right after: a reload on the way would flash the
+  // deleted notice.
+  if (formAction && matchPath('/folders/:id/delete', formAction)) {
     return false;
   }
 

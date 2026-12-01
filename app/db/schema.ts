@@ -96,7 +96,8 @@ export const documents = pgTable('documents', {
   deletedAt: timestamp('deleted_at'),
   userId: uuid('user_id').notNull().references(() => users.id),
   // The owner's folder it is filed in, at most one. Deleting the folder
-  // leaves the document in All Docs.
+  // soft deletes its documents first (`deleteFolder`), so only a document
+  // that was deleted already is left in no folder by it.
   folderId: uuid('folder_id')
     .references(() => folders.id, { onDelete: 'set null' }),
 }, table => [
