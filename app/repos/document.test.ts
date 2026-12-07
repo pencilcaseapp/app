@@ -155,6 +155,22 @@ describe('setDocumentLinkShared', () => {
     expect(unshared?.linkShared).toBe(false);
   });
 
+  it('turns the link on for a member of the document\'s folder', async () => {
+    const creator = await createTestUser();
+    const member = await createTestUser();
+    const folder = await createTestFolder({ userId: creator.id });
+    await createTestFolderMember({ folderId: folder.id, userId: member.id });
+    const fixture = await createDocumentInFolder(creator.id, folder.id);
+
+    const shared = await setDocumentLinkShared({
+      documentId: fixture.id,
+      ownerId: member.id,
+      linkShared: true,
+    });
+
+    expect(shared?.linkShared).toBe(true);
+  });
+
   it('does not count as an edit', async () => {
     const user = await createTestUser();
     const fixture = await createDocumentWithTitle(user.id);
@@ -259,6 +275,27 @@ describe('setDocumentLinkAccess', () => {
     expect(document?.linkAccess).toBe('edit');
     const stored = await getDocument(fixture.id);
     expect(stored?.linkAccess).toBe('edit');
+  });
+
+  it('changes it for a member of the document\'s folder', async () => {
+    const creator = await createTestUser();
+    const member = await createTestUser();
+    const folder = await createTestFolder({ userId: creator.id });
+    await createTestFolderMember({ folderId: folder.id, userId: member.id });
+    const fixture = await createDocumentInFolder(creator.id, folder.id);
+    await setDocumentLinkShared({
+      documentId: fixture.id,
+      ownerId: creator.id,
+      linkShared: true,
+    });
+
+    const document = await setDocumentLinkAccess({
+      documentId: fixture.id,
+      ownerId: member.id,
+      linkAccess: 'edit',
+    });
+
+    expect(document?.linkAccess).toBe('edit');
   });
 
   it('does not count as an edit', async () => {
@@ -1648,6 +1685,28 @@ describe('setCollaboratorAccess', () => {
     })).toStrictEqual({ id: invite.id, userId: null, access: 'edit' });
   });
 
+  it('changes it for a member of the document\'s folder', async () => {
+    const creator = await createTestUser();
+    const member = await createTestUser();
+    const folder = await createTestFolder({ userId: creator.id });
+    await createTestFolderMember({ folderId: folder.id, userId: member.id });
+    const fixture = await createDocumentInFolder(creator.id, folder.id);
+    const invite = await inviteDocumentCollaborator(
+      fixture.id,
+      'invited@example.com',
+      { access: 'view' },
+    );
+
+    const changed = await setCollaboratorAccess({
+      documentId: fixture.id,
+      ownerId: member.id,
+      collaboratorId: invite.id,
+      access: 'edit',
+    });
+
+    expect(changed?.access).toBe('edit');
+  });
+
   it('refuses anybody but the owner', async () => {
     const owner = await createTestUser();
     const other = await createTestUser();
@@ -1712,6 +1771,26 @@ describe('removeCollaborator', () => {
     expect(await db.query.documentCollaborators.findFirst({
       where: { id: invite.id },
     })).toBeUndefined();
+  });
+
+  it('deletes the row for a member of the document\'s folder', async () => {
+    const creator = await createTestUser();
+    const member = await createTestUser();
+    const folder = await createTestFolder({ userId: creator.id });
+    await createTestFolderMember({ folderId: folder.id, userId: member.id });
+    const fixture = await createDocumentInFolder(creator.id, folder.id);
+    const invite = await inviteDocumentCollaborator(
+      fixture.id,
+      'invited@example.com',
+    );
+
+    const removed = await removeCollaborator({
+      documentId: fixture.id,
+      ownerId: member.id,
+      collaboratorId: invite.id,
+    });
+
+    expect(removed?.id).toBe(invite.id);
   });
 
   it('refuses anybody but the owner', async () => {

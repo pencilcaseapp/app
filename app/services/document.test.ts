@@ -414,6 +414,7 @@ describe('openDocument', () => {
       linkShared: false,
       linkAccess: 'view',
       isOwner: true,
+      owner: null,
       deleted: false,
       readOnly: false,
       hasJoined: false,
@@ -421,6 +422,26 @@ describe('openDocument', () => {
       assetUrls: {},
     });
     expect(connectCollaboratorMock).not.toHaveBeenCalled();
+  });
+
+  it('hands the account behind the document along', async () => {
+    getDocumentForViewerMock.mockResolvedValue(viewerDocument({
+      userId: otherUserId,
+      collaborator: invite('view', { accepted: true }),
+    }));
+    getUserMock.mockResolvedValueOnce({
+      id: otherUserId,
+      name: 'Ada Lovelace',
+      email: 'ada@example.com',
+      deletedAt: null,
+    });
+
+    const [, document] = await openDocument(documentFixture.id, viewer);
+
+    expect(document?.owner).toStrictEqual({
+      name: 'Ada Lovelace',
+      email: 'ada@example.com',
+    });
   });
 
   it('comes with a preview of what was last stored', async () => {
@@ -1956,6 +1977,7 @@ describe('invites', () => {
 
   function ownedDocument(overrides?: Partial<{
     userId: string;
+    isFolderMember: boolean;
     deletedAt: Date | null;
   }>) {
     return {
@@ -1964,6 +1986,7 @@ describe('invites', () => {
       linkShared: false,
       linkAccess: 'view',
       userId: owner.id,
+      isFolderMember: false,
       deletedAt: null,
       ownerDeletedAt: null,
       collaborator: null,
@@ -2091,6 +2114,17 @@ describe('invites', () => {
 
       expect(error).toBe(InviteCollaboratorError.PermissionDenied);
       expect(insertInviteMock).not.toHaveBeenCalled();
+    });
+
+    it('invites for a member of the document\'s folder', async () => {
+      getDocumentForViewerMock.mockResolvedValue(
+        ownedDocument({ userId: otherUserId, isFolderMember: true }),
+      );
+
+      const [error] = await inviteAddress('grace@example.com');
+
+      expect(error).toBeNull();
+      expect(insertInviteMock).toHaveBeenCalled();
     });
 
     it('refuses a deleted document', async () => {

@@ -439,7 +439,13 @@ reason for the rename). A `document_collaborators` row carries `source`,
 `link` or `invite`, so the two kinds are told apart by a column rather than
 by which of `email` and `access` happen to be set, and three check
 constraints hold each kind to its shape. Every query that means one kind
-filters on `source`; nothing reads emptiness as meaning.
+filters on `source`; nothing reads emptiness as meaning. Everybody who
+is signed in and may open a document gets Share in the top bar. Only
+whom the document belongs to changes anything there: for the others
+`SharePanel` is `readOnly`, with the switch disabled, what the link and
+each person may do as plain copy, no invite form and the account behind
+the document (`openDocument`'s `owner`) named as its owner. A signed
+out visitor gets no panel and the loader hands them none of its people.
 
 **Folders — `folder_members`.** A folder belongs to its members, who all
 own it alike, and so does every document filed in it: `isOwnedBy` (in
@@ -468,8 +474,9 @@ them go, and the documents that point at their account pass to whoever
 has been in the folder longest, so they stay for the others. Only its
 last member deletes a folder. Deleting an account leaves every folder
 others are in too (`leaveSharedFolders`), for good: signing in again
-restores the account, not its place in them. Sharing a document still
-goes by `documents.user_id`.
+restores the account, not its place in them. Sharing goes by `isOwnedBy`
+too: every member turns a document's link on, sets what it allows and
+invites or removes people.
 
 **Inviting by e-mail — `app/services/document.ts`.** The share
 panel's invite form (`app/components/share-panel/invite-form.tsx`, the

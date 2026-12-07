@@ -2,6 +2,7 @@ import {
   RouterContextProvider,
   type ShouldRevalidateFunctionArgs,
 } from 'react-router';
+import { userEvent } from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { documentInviteCopies } from '~/constants/document';
 import {
@@ -74,6 +75,7 @@ function openedDocument(overrides?: Partial<{
     linkShared: false,
     linkAccess: 'view',
     isOwner: true,
+    owner: { name: 'Ada Lovelace', email: 'ada@example.com' },
     deleted,
     // A deleted document opens read-only, the way the service reports it.
     readOnly: deleted,
@@ -114,19 +116,38 @@ test('lists the invited people for the owner', async () => {
   expect(await findByText('Share')).toBeInTheDocument();
 });
 
-test('does not look the invited people up for a visitor', async () => {
+test('shows a signed out visitor no Share and none of its people', async () => {
+  const context = new RouterContextProvider();
+  context.set(optionalUserSessionContext, null);
+  openDocumentMock.mockResolvedValue(
+    openedDocument({ isOwner: false, linkShared: true }),
+  );
+
+  const { queryByRole } = await renderDoc(context);
+
+  expect(listInvitedCollaboratorsMock).not.toHaveBeenCalled();
+  expect(queryByRole('button', { name: 'Share' })).not.toBeInTheDocument();
+});
+
+test('shows Share without its controls to a signed in viewer', async () => {
+  const user = userEvent.setup();
   const context = new RouterContextProvider();
   context.set(optionalUserSessionContext, userFixture);
   openDocumentMock.mockResolvedValue(
     openedDocument({ isOwner: false, linkShared: true }),
   );
 
-  await renderDoc(context);
+  const { findByRole } = await renderDoc(context);
+  await user.click(await findByRole('button', { name: 'Share' }));
 
-  expect(listInvitedCollaboratorsMock).not.toHaveBeenCalled();
+  expect(listInvitedCollaboratorsMock)
+    .toHaveBeenCalledWith(documentFixture.id);
+  // happy-dom hides the panel's popper once it settles.
+  expect(await findByRole('switch', { hidden: true }))
+    .toHaveAttribute('aria-disabled', 'true');
 });
 
-test('shows neither Share nor Report to anybody but the owner', async () => {
+test('shows no Report in the top bar', async () => {
   const context = new RouterContextProvider();
   context.set(optionalUserSessionContext, userFixture);
   openDocumentMock.mockResolvedValue(
@@ -135,9 +156,6 @@ test('shows neither Share nor Report to anybody but the owner', async () => {
 
   const { queryByRole } = await renderDoc(context);
 
-  expect(openDocumentMock)
-    .toHaveBeenCalledWith(documentFixture.id, userFixture);
-  expect(queryByRole('button', { name: 'Share' })).not.toBeInTheDocument();
   expect(queryByRole('button', { name: 'Report' })).not.toBeInTheDocument();
 });
 

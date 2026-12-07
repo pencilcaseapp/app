@@ -117,6 +117,11 @@ export interface OpenDocument {
   /** What anyone with the link may do while the link is on. */
   linkAccess: DocumentLinkAccess;
   isOwner: boolean;
+  /**
+   * The account behind the document, which the share panel names as the
+   * owner to everybody the document does not belong to.
+   */
+  owner: Pick<User, 'name' | 'email'> | null;
   /** A deleted document opens read-only, and only for its owner. */
   deleted: boolean;
   /** True when the viewer may read the document but not change it. */
@@ -192,6 +197,7 @@ export async function openDocument(
     linkShared: document.linkShared,
     linkAccess: document.linkAccess,
     isOwner,
+    owner: document.owner,
     deleted: document.deletedAt !== null,
     readOnly: isReadOnlyFor(document, viewer),
     hasJoined,
@@ -300,12 +306,13 @@ export interface ShareDocumentInput {
 }
 
 /**
- * Turns the public link on or off. The update is scoped to the owner, so a
- * viewer who is not the owner is rejected without a separate lookup. It also
- * puts the link access back to viewing, so a link turned on always starts
- * read-only. Turning it off takes back what the link handed out and nothing
- * else: the people invited by e-mail keep their access, and reconnect after
- * the close like everybody else.
+ * Turns the public link on or off. The update is scoped to whom the
+ * document belongs, which in a folder is every member, so anybody else is
+ * rejected without a separate lookup. It also puts the link access back
+ * to viewing, so a link turned on always starts read-only. Turning it off
+ * takes back what the link handed out and nothing else: the people
+ * invited by e-mail keep their access, and reconnect after the close like
+ * everybody else.
  */
 export async function shareDocument(
   input: ShareDocumentInput,
@@ -432,15 +439,16 @@ export interface InviteCollaboratorInput {
 }
 
 /**
- * Invites somebody to a document by e-mail, which only the owner of the
- * document may do and only on the paid plan. The invite is recorded first
- * and the e-mail carries its id as the idempotency scope, so a retried
- * send never goes out twice while an invite sent afresh after a removal
- * does. The address is stored the way sign-in stores it, which is what
- * lets the invite find its account later. The invites one account may
- * send in a day are capped like the codes, counted from the e-mail log
- * rather than the collaborators, because removing an invite deletes its
- * row and would otherwise reset the count.
+ * Invites somebody to a document by e-mail, which only whom the document
+ * belongs to may do, every member of its folder included, and only on
+ * the paid plan. The invite is recorded first and the e-mail carries its
+ * id as the idempotency scope, so a retried send never goes out twice
+ * while an invite sent afresh after a removal does. The address is
+ * stored the way sign-in stores it, which is what lets the invite find
+ * its account later. The invites one account may send in a day are capped
+ * like the codes, counted from the e-mail log rather than the
+ * collaborators, because removing an invite deletes its row and would
+ * otherwise reset the count.
  */
 export async function inviteCollaborator(
   input: InviteCollaboratorInput,
@@ -449,7 +457,7 @@ export async function inviteCollaborator(
   const email = normalizeEmail(input.email);
   const document = await getDocumentForViewer(documentId, user);
 
-  if (!document || document.userId !== user.id || document.deletedAt) {
+  if (!document || !isOwnedBy(document, user) || document.deletedAt) {
     return [InviteCollaboratorError.PermissionDenied];
   }
 
@@ -829,8 +837,8 @@ type DocumentAccessInfo = Pick<
 > & { ownerDeletedAt: Date | null };
 
 /**
- * The document as the viewer sees it, with when its owner's account was
- * deleted, which takes it away from everybody.
+ * The document as the viewer sees it, with the account behind it and when
+ * that was deleted, which takes the document away from everybody.
  */
 async function getDocumentForViewer(
   documentId: string,
@@ -842,9 +850,18 @@ async function getDocumentForViewer(
     return undefined;
   }
 
-  const owner = await getUser(document.userId);
+  const account = await getUser(document.userId);
+  let owner: Pick<User, 'name' | 'email'> | null = null;
 
-  return { ...document, ownerDeletedAt: owner?.deletedAt ?? null };
+  if (account) {
+    owner = { name: account.name, email: account.email };
+  }
+
+  return {
+    ...document,
+    owner,
+    ownerDeletedAt: account?.deletedAt ?? null,
+  };
 }
 
 /** Leaves out the documents of others whose account is deleted. */
