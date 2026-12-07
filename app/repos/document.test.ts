@@ -10,12 +10,14 @@ import {
   createDocument,
   createDocumentAsset,
   deleteDocumentPins,
+  deleteFolderPins,
   deleteUserCollaborators,
   deleteUserPins,
   detachUserAssets,
   getCollaboratingDocumentIds,
   getDeletedDocumentList,
   getDocument,
+  getFolderDocumentIds,
   getOwnedDocument,
   getDocumentAsset,
   getDocumentAssets,
@@ -27,6 +29,7 @@ import {
   inviteCollaborator,
   getDocumentIdsDeletedBefore,
   pinDocument,
+  reassignFolderDocuments,
   unpinDocument,
   hardDeleteDocuments,
   removeCollaborator,
@@ -797,6 +800,63 @@ describe('setDocumentFolder', () => {
       userId: user.id,
       folderId: 'nope',
     })).toBeUndefined();
+  });
+});
+
+describe('reassignFolderDocuments', () => {
+  it('passes the folder\'s documents of one account to another', async () => {
+    const leaver = await createTestUser();
+    const member = await createTestUser();
+    const folder = await createTestFolder({ userId: leaver.id });
+    await createTestFolderMember({ folderId: folder.id, userId: member.id });
+    const filed = await createDocumentInFolder(leaver.id, folder.id);
+    const deleted
+      = await createDocumentInFolder(leaver.id, folder.id, new Date());
+    const loose = await createDocumentWithTitle(leaver.id);
+
+    const reassigned = await reassignFolderDocuments({
+      folderId: folder.id,
+      fromUserId: leaver.id,
+      toUserId: member.id,
+    });
+
+    expect(reassigned).toBe(2);
+    expect(await getDocument(filed.id)).toMatchObject({ userId: member.id });
+    expect(await getDocument(deleted.id)).toMatchObject({ userId: member.id });
+    expect(await getDocument(loose.id)).toMatchObject({ userId: leaver.id });
+  });
+
+  it('leaves the documents of the other members alone', async () => {
+    const leaver = await createTestUser();
+    const member = await createTestUser();
+    const other = await createTestUser();
+    const folder = await createTestFolder({ userId: leaver.id });
+    const theirs = await createDocumentInFolder(other.id, folder.id);
+
+    const reassigned = await reassignFolderDocuments({
+      folderId: folder.id,
+      fromUserId: leaver.id,
+      toUserId: member.id,
+    });
+
+    expect(reassigned).toBe(0);
+    expect(await getDocument(theirs.id)).toMatchObject({ userId: other.id });
+  });
+});
+
+describe('getFolderDocumentIds', () => {
+  it('lists every document of the folder, deleted or not', async () => {
+    const user = await createTestUser();
+    const folder = await createTestFolder({ userId: user.id });
+    const filed = await createDocumentInFolder(user.id, folder.id);
+    const deleted
+      = await createDocumentInFolder(user.id, folder.id, new Date());
+    await createDocumentWithTitle(user.id);
+
+    const ids = await getFolderDocumentIds(folder.id);
+
+    expect(ids.sort()).toStrictEqual([filed.id, deleted.id].sort());
+    expect(await getFolderDocumentIds('nope')).toStrictEqual([]);
   });
 });
 
@@ -1860,6 +1920,26 @@ describe('deleteDocumentPins', () => {
 
     expect(await getPins(owner.id)).toStrictEqual([other.id]);
     expect(await getPins(user.id)).toStrictEqual([]);
+  });
+});
+
+describe('deleteFolderPins', () => {
+  it('removes the user\'s pins on the folder\'s documents only', async () => {
+    const user = await createTestUser();
+    const member = await createTestUser();
+    const folder = await createTestFolder({ userId: user.id });
+    await createTestFolderMember({ folderId: folder.id, userId: member.id });
+    const filed = await createDocumentInFolder(user.id, folder.id);
+    const loose = await createDocumentWithTitle(user.id);
+    await pinTestDocument(filed.id, user.id);
+    await pinTestDocument(loose.id, user.id);
+    await pinTestDocument(filed.id, member.id);
+
+    expect(await deleteFolderPins({ folderId: folder.id, userId: user.id }))
+      .toBe(1);
+
+    expect(await getPins(user.id)).toStrictEqual([loose.id]);
+    expect(await getPins(member.id)).toStrictEqual([filed.id]);
   });
 });
 

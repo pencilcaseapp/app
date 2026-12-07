@@ -5,6 +5,7 @@ import { DELETED_DOCUMENT_RETENTION_DAYS } from '~/constants/document';
 import { SearchParamNavigation } from '~/constants/search-params';
 import { useLeavingDocument } from '~/contexts/leaving-document';
 import type { action as deleteFolderAction } from '~/routes/folder-delete';
+import type { action as leaveFolderAction } from '~/routes/folder-leave';
 import type { NavigationFolder } from '~/services/document';
 import { Button } from '~/ui/button/button';
 import {
@@ -36,6 +37,9 @@ export interface DeleteFolderDialogProps {
 }
 
 /*
+ * Deletes a folder, or leaves it when others are in it too: the folder
+ * and its documents then stay for them.
+ *
  * Render it inside the drawer it belongs on, the folder menu's: on mobile
  * it then opens as a drawer stacked on top of it, as tall as the sidebar
  * so the sheets behind do not resize, everywhere else as the centered
@@ -81,6 +85,11 @@ export const DeleteFolderDialog: FC<DeleteFolderDialogProps> = ({
 function getDeleteFolderDescription(folder: NavigationFolder) {
   const days = DELETED_DOCUMENT_RETENTION_DAYS;
 
+  if (folder.isShared) {
+    return `You will lose access to “${folder.name}” and its documents.`
+      + ' They stay for everyone else in the folder.';
+  }
+
   if (folder.count === 0) {
     return `“${folder.name}” will be deleted. It has no documents.`;
   }
@@ -100,12 +109,15 @@ const DeleteFolderDialogContent: FC<
   { folder: NavigationFolder }
   & Pick<DeleteFolderDialogProps, 'onOpenChange' | 'onDeleted'>
 > = ({ folder, onOpenChange, onDeleted }) => {
-  const fetcher = useFetcher<typeof deleteFolderAction>();
+  const fetcher
+    = useFetcher<typeof deleteFolderAction | typeof leaveFolderAction>();
   const navigate = useNavigate();
   const params = useParams();
   const handledRef = useRef(fetcher.data);
   const [isClosing, setIsClosing] = useState(false);
   const { setLeavingDocument } = useLeavingDocument();
+  const title = folder.isShared ? 'Leave folder' : 'Delete folder';
+  const action = folder.isShared ? '/folders/:id/leave' : '/folders/:id/delete';
 
   useEffect(() => {
     if (
@@ -159,7 +171,7 @@ const DeleteFolderDialogContent: FC<
         footerArea={(
           <fetcher.Form
             method="post"
-            action={href('/folders/:id/delete', { id: folder.id })}
+            action={href(action, { id: folder.id })}
             className="flex items-center justify-end gap-2"
             // The open document may be one of the folder's, whose
             // connection the server closes on the way out.
@@ -178,7 +190,7 @@ const DeleteFolderDialogContent: FC<
               colorLight="red-500"
               isLoading={fetcher.state !== 'idle' || isClosing}
             >
-              Delete folder
+              {title}
             </Button>
           </fetcher.Form>
         )}
@@ -187,7 +199,7 @@ const DeleteFolderDialogContent: FC<
           className="mb-2"
           render={<Typography variant="heading3" as="h2" />}
         >
-          Delete folder
+          {title}
         </ResponsiveDialogTitle>
         <ResponsiveDialogDescription
           render={(

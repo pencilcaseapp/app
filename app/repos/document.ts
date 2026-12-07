@@ -587,6 +587,55 @@ export async function softDeleteFolderDocuments(
     .returning({ id: documents.id });
 }
 
+export interface ReassignFolderDocumentsInput {
+  folderId: string;
+  fromUserId: string;
+  toUserId: string;
+}
+
+/**
+ * Passes the documents of a folder that point at one account on to
+ * another, deleted ones included: the account behind them leaves the
+ * folder and the documents stay.
+ */
+export async function reassignFolderDocuments(
+  input: ReassignFolderDocumentsInput,
+  executor: Executor = db,
+) {
+  const { folderId, fromUserId, toUserId } = input;
+
+  if (!isUuid(folderId) || !isUuid(fromUserId) || !isUuid(toUserId)) {
+    return 0;
+  }
+
+  const reassigned = await executor.update(documents)
+    .set({ userId: toUserId })
+    .where(and(
+      eq(documents.folderId, folderId),
+      eq(documents.userId, fromUserId),
+    ))
+    .returning({ id: documents.id });
+
+  return reassigned.length;
+}
+
+/** Every document filed in the folder, deleted or not. */
+export async function getFolderDocumentIds(
+  folderId: string,
+  executor: Executor = db,
+) {
+  if (!isUuid(folderId)) {
+    return [];
+  }
+
+  const rows = await executor
+    .select({ id: documents.id })
+    .from(documents)
+    .where(eq(documents.folderId, folderId));
+
+  return rows.map(row => row.id);
+}
+
 /**
  * Undoes the soft deletion, for whom the document belongs to like
  * `softDeleteDocument`. It is still filed in its folder, so it comes back
@@ -978,6 +1027,31 @@ export async function deleteDocumentPins(
 
   const deleted = await executor.delete(documentPins)
     .where(eq(documentPins.documentId, documentId))
+    .returning({ id: documentPins.id });
+
+  return deleted.length;
+}
+
+/** Removes the user's pins on the documents filed in the folder. */
+export async function deleteFolderPins(
+  input: { folderId: string; userId: string },
+  executor: Executor = db,
+) {
+  const { folderId, userId } = input;
+
+  if (!isUuid(folderId) || !isUuid(userId)) {
+    return 0;
+  }
+
+  const folderDocumentIds = executor
+    .select({ id: documents.id })
+    .from(documents)
+    .where(eq(documents.folderId, folderId));
+  const deleted = await executor.delete(documentPins)
+    .where(and(
+      eq(documentPins.userId, userId),
+      inArray(documentPins.documentId, folderDocumentIds),
+    ))
     .returning({ id: documentPins.id });
 
   return deleted.length;

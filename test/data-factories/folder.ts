@@ -23,6 +23,7 @@ export async function createTestFolder(input: {
 export async function createTestFolderMember(input: {
   folderId: string;
   userId: string;
+  createdAt?: Date;
 }) {
   const [member] = await db.insert(folderMembers).values(input).returning();
 

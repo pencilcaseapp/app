@@ -18,11 +18,13 @@ function renderDialog(
   props: Partial<DeleteFolderDialogProps> = {},
   initialEntry = `/doc/${otherDocumentId}`,
 ) {
-  const deleteAction = vi.fn(async () => ({
+  const answer = async () => ({
     ok: true,
     id: folderId,
     documentIds: [filedDocumentId],
-  }));
+  });
+  const deleteAction = vi.fn(answer);
+  const leaveAction = vi.fn(answer);
   const Dialog = () => (
     <AuthenticityTokenProvider token="test-token">
       <LeavingDocumentProvider>
@@ -44,11 +46,12 @@ function renderDialog(
     { path: '/', Component: () => <p>Start page</p> },
     { path: '/doc/:id', Component: Dialog },
     { path: '/folders/:id/delete', action: deleteAction },
+    { path: '/folders/:id/leave', action: leaveAction },
   ]);
 
   render(<Stub initialEntries={[initialEntry]} />);
 
-  return { deleteAction };
+  return { deleteAction, leaveAction };
 }
 
 describe('DeleteFolderDialog', () => {
@@ -103,6 +106,31 @@ describe('DeleteFolderDialog', () => {
     expect(await screen.findByText('Start page')).toBeInTheDocument();
     await vi.waitFor(() =>
       expect(onOpenChange).toHaveBeenCalledWith(false));
+  });
+
+  test('leaves a folder others are in too instead of deleting it', async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    const sharedFolder = {
+      id: folderId,
+      name: 'Work',
+      isShared: true,
+      count: 2,
+    };
+    const { deleteAction, leaveAction }
+      = renderDialog(2, { folder: sharedFolder, onOpenChange });
+
+    expect(screen.getByRole('dialog', { name: 'Leave folder' }))
+      .toHaveAccessibleDescription(
+        'You will lose access to “Work” and its documents. They stay for'
+        + ' everyone else in the folder.',
+      );
+    await user.click(screen.getByRole('button', { name: 'Leave folder' }));
+
+    await vi.waitFor(() =>
+      expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(leaveAction).toHaveBeenCalledOnce();
+    expect(deleteAction).not.toHaveBeenCalled();
   });
 
   test('stays on the open document when it was not in the folder', async () => {

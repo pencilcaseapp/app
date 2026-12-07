@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { db } from '~/db';
+import { db, transaction } from '~/db';
 import { documents } from '~/db/schema';
 import { createDocumentInFolder } from '~/test/data-factories/document';
 import {
@@ -15,6 +15,7 @@ import {
   deleteUserFolders,
   getUserFolder,
   getUserFolders,
+  removeFolderMember,
   renameFolder,
 } from './folder';
 
@@ -222,6 +223,71 @@ describe('getUserFolders', () => {
 
   it('returns nothing for an invalid user id', async () => {
     expect(await getUserFolders('nope')).toStrictEqual([]);
+  });
+});
+
+describe('removeFolderMember', () => {
+  it('takes the member out and names who has been in it longest', async () => {
+    const creator = await createTestUser();
+    const early = await createTestUser();
+    const late = await createTestUser();
+    const folder = await createTestFolder({ userId: creator.id });
+    await createTestFolderMember({
+      folderId: folder.id,
+      userId: late.id,
+      createdAt: new Date(Date.now() + 2000),
+    });
+    await createTestFolderMember({
+      folderId: folder.id,
+      userId: early.id,
+      createdAt: new Date(Date.now() + 1000),
+    });
+
+    const removed = await transaction(tx => removeFolderMember(
+      { folderId: folder.id, userId: creator.id },
+      tx,
+    ));
+
+    expect(removed).toStrictEqual({ longestMemberId: early.id });
+    expect(await getUserFolder(creator.id, folder.id)).toBeUndefined();
+    expect(await getUserFolder(early.id, folder.id)).toBeDefined();
+    expect(await getUserFolder(late.id, folder.id)).toBeDefined();
+  });
+
+  it('leaves the only member of a folder in it', async () => {
+    const user = await createTestUser();
+    const folder = await createTestFolder({ userId: user.id });
+
+    const removed = await transaction(tx => removeFolderMember(
+      { folderId: folder.id, userId: user.id },
+      tx,
+    ));
+
+    expect(removed).toBeUndefined();
+    expect(await getUserFolder(user.id, folder.id)).toBeDefined();
+  });
+
+  it('removes nobody who is not a member', async () => {
+    const user = await createTestUser();
+    const member = await createTestUser();
+    const stranger = await createTestUser();
+    const folder = await createTestFolder({ userId: user.id });
+    await createTestFolderMember({ folderId: folder.id, userId: member.id });
+
+    const removed = await transaction(tx => removeFolderMember(
+      { folderId: folder.id, userId: stranger.id },
+      tx,
+    ));
+
+    expect(removed).toBeUndefined();
+    expect(await getUserFolder(member.id, folder.id)).toBeDefined();
+  });
+
+  it('removes nobody for an invalid id', async () => {
+    const user = await createTestUser();
+
+    expect(await removeFolderMember({ folderId: 'nope', userId: user.id }, db))
+      .toBeUndefined();
   });
 });
 

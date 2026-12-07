@@ -14,7 +14,7 @@ const folder = {
   count: 3,
 };
 
-function renderMenu(props: Omit<FolderMenuProps, 'folder'> = {}) {
+function renderMenu(props: Partial<FolderMenuProps> = {}) {
   const Stub = createRoutesStub([
     {
       path: '/',
@@ -70,6 +70,18 @@ describe('FolderMenu', () => {
       '“Work” and its 3 documents will be deleted. You can restore them'
       + ' from Deleted for 30 days, after that they are permanently deleted.',
     );
+  });
+
+  test('offers to leave a folder others are in too', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    renderMenu({ folder: { ...folder, isShared: true } });
+
+    await user.click(screen.getByRole('button', { name: 'Options for Work' }));
+    expect(screen.queryByText('Delete folder')).not.toBeInTheDocument();
+    await user.click(screen.getByText('Leave folder'));
+
+    expect(await screen.findByRole('dialog', { name: 'Leave folder' }))
+      .toBeInTheDocument();
   });
 
   test('reports the deletion before the dialog closes', async () => {
