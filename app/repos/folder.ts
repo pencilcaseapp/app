@@ -144,19 +144,6 @@ export async function countOwnFolders(userId: string) {
   return row?.count ?? 0;
 }
 
-export async function getFolderMemberIds(folderId: string) {
-  if (!isUuid(folderId)) {
-    return [];
-  }
-
-  const members = await db
-    .select({ userId: folderMembers.userId })
-    .from(folderMembers)
-    .where(eq(folderMembers.folderId, folderId));
-
-  return members.map(member => member.userId);
-}
-
 /**
  * The folders the user is a member of, in alphabetical order, regardless
  * of case.

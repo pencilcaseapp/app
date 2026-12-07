@@ -153,22 +153,6 @@ export async function getDeletedUserIds(ids: string[]) {
   return rows.map(row => row.id);
 }
 
-/** Whether one of the given users is on the paid plan. */
-export async function hasSubscriber(ids: string[]) {
-  const validIds = ids.filter(id => isUuid(id));
-
-  if (validIds.length === 0) {
-    return false;
-  }
-
-  const [subscriber] = await db.select({ id: users.id })
-    .from(users)
-    .where(and(inArray(users.id, validIds), eq(users.hasSubscription, true)))
-    .limit(1);
-
-  return subscriber !== undefined;
-}
-
 export async function getUserIdsDeletedBefore(before: Date) {
   const rows = await db.select({ id: users.id })
     .from(users)

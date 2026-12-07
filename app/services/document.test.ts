@@ -190,12 +190,10 @@ vi.mock('~/clients/storage', () => ({
 const getUserByEmailMock = vi.fn();
 const getUserMock = vi.fn();
 const getDeletedUserIdsMock = vi.fn().mockResolvedValue([]);
-const hasSubscriberMock = vi.fn().mockResolvedValue(false);
 vi.mock('~/repos/user', () => ({
   getUserByEmail: (...args: unknown[]) => getUserByEmailMock(...args),
   getUser: (...args: unknown[]) => getUserMock(...args),
   getDeletedUserIds: (...args: unknown[]) => getDeletedUserIdsMock(...args),
-  hasSubscriber: (...args: unknown[]) => hasSubscriberMock(...args),
 }));
 
 vi.mock('~/db', () => ({
@@ -221,7 +219,6 @@ const getUserFoldersMock = vi.fn().mockResolvedValue([]);
 const getUserFolderMock = vi.fn();
 const createFolderRowMock = vi.fn();
 const countOwnFoldersMock = vi.fn().mockResolvedValue(0);
-const getFolderMemberIdsMock = vi.fn().mockResolvedValue([]);
 const renameFolderRowMock = vi.fn();
 const deleteFolderRowMock = vi.fn();
 const removeFolderMemberRowMock = vi.fn();
@@ -230,8 +227,6 @@ vi.mock('~/repos/folder', () => ({
   getUserFolders: (...args: unknown[]) => getUserFoldersMock(...args),
   createFolder: (...args: unknown[]) => createFolderRowMock(...args),
   countOwnFolders: (...args: unknown[]) => countOwnFoldersMock(...args),
-  getFolderMemberIds: (...args: unknown[]) =>
-    getFolderMemberIdsMock(...args),
   renameFolder: (...args: unknown[]) => renameFolderRowMock(...args),
   deleteFolder: (...args: unknown[]) => deleteFolderRowMock(...args),
   removeFolderMember: (...args: unknown[]) =>
@@ -1256,48 +1251,35 @@ describe('createDocument', () => {
     expect(result).toEqual([null, { id: documentFixture.id }]);
   });
 
-  describe('in a shared folder', () => {
+  it('lets a free account at its limit create one in a shared folder', async () => {
     const folder = { id: randomUUID(), name: 'Team', isShared: true };
-    const memberIds = [userFixture.id, randomUUID()];
-    const freeUser = { ...userFixture, hasSubscription: false };
+    getUserFolderMock.mockResolvedValueOnce(folder);
+    countOwnedDocumentsMock.mockResolvedValue(FREE_DOCUMENT_LIMIT);
 
-    beforeEach(() => {
-      getUserFolderMock.mockResolvedValueOnce(folder);
-      getFolderMemberIdsMock.mockResolvedValueOnce(memberIds);
-      countOwnedDocumentsMock.mockResolvedValue(FREE_DOCUMENT_LIMIT);
-    });
+    const result = await createDocument(
+      { ...userFixture, hasSubscription: false },
+      folder.id,
+    );
 
-    it('lets a free account at its limit create one', async () => {
-      hasSubscriberMock.mockResolvedValueOnce(true);
+    expect(result).toEqual([null, { id: documentFixture.id }]);
+    expect(createDocumentRowMock).toHaveBeenCalledWith({
+      userId: userFixture.id,
+      folderId: folder.id,
+    }, 'tx');
+  });
 
-      const result = await createDocument(freeUser, folder.id);
+  it('refuses a free account at the limit in a folder of its own', async () => {
+    const folder = { id: randomUUID(), name: 'Mine', isShared: false };
+    getUserFolderMock.mockResolvedValueOnce(folder);
+    countOwnedDocumentsMock.mockResolvedValue(FREE_DOCUMENT_LIMIT);
 
-      expect(getFolderMemberIdsMock).toHaveBeenCalledWith(folder.id);
-      expect(hasSubscriberMock).toHaveBeenCalledWith(memberIds);
-      expect(result).toEqual([null, { id: documentFixture.id }]);
-      expect(createDocumentRowMock).toHaveBeenCalledWith({
-        userId: userFixture.id,
-        folderId: folder.id,
-      }, 'tx');
-    });
+    const result = await createDocument(
+      { ...userFixture, hasSubscription: false },
+      folder.id,
+    );
 
-    it('refuses when none of its members is on the paid plan', async () => {
-      hasSubscriberMock.mockResolvedValueOnce(false);
-
-      const result = await createDocument(freeUser, folder.id);
-
-      expect(result).toEqual([CreateDocumentError.SubscriptionRequired]);
-      expect(createDocumentRowMock).not.toHaveBeenCalled();
-    });
-
-    it('does not ask about the others for a subscribed account', async () => {
-      const user = { ...userFixture, hasSubscription: true };
-
-      const result = await createDocument(user, folder.id);
-
-      expect(result).toEqual([null, { id: documentFixture.id }]);
-      expect(hasSubscriberMock).not.toHaveBeenCalled();
-    });
+    expect(result).toEqual([CreateDocumentError.LimitReached]);
+    expect(createDocumentRowMock).not.toHaveBeenCalled();
   });
 });
 

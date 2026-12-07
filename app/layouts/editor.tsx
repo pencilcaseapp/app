@@ -30,8 +30,7 @@ import type { Route } from './+types/editor';
 import { optionalUserSessionContext } from '~/contexts/user-session';
 import {
   getDocumentNavigation,
-  CreateDocumentError,
-  getCreateDocumentError,
+  hasReachedDocumentLimit,
   hasReachedFolderLimit,
   type DocumentNavigation,
   type NavigationFolder,
@@ -143,9 +142,6 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     : EMPTY_NAVIGATION;
   const openFolder = folders.find(({ id }) => id === folder);
   const ownFolders = folders.filter(({ isShared }) => !isShared);
-  const createDocumentError = user
-    ? await getCreateDocumentError(user, openFolder, ownedDocumentCount)
-    : null;
   const navigation = documents.map(doc => ({
     id: doc.id,
     label: doc.title ?? 'Untitled',
@@ -164,10 +160,9 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     folders,
     navigation,
     ownedDocumentCount,
-    documentLimitReached:
-      createDocumentError === CreateDocumentError.LimitReached,
-    folderNeedsPro:
-      createDocumentError === CreateDocumentError.SubscriptionRequired,
+    documentLimitReached: user
+      ? hasReachedDocumentLimit(user, ownedDocumentCount, openFolder)
+      : false,
     folderLimitReached: user
       ? hasReachedFolderLimit(user, ownFolders.length)
       : false,
@@ -185,7 +180,6 @@ export default function LayoutEditor({
     navigation,
     ownedDocumentCount,
     documentLimitReached,
-    folderNeedsPro,
     folderLimitReached,
     isNativeApp,
   },
@@ -210,7 +204,6 @@ export default function LayoutEditor({
                       navigation={navigation}
                       ownedDocumentCount={ownedDocumentCount}
                       documentLimitReached={documentLimitReached}
-                      folderNeedsPro={folderNeedsPro}
                       folderLimitReached={folderLimitReached}
                       showUpgrade={!user.hasSubscription}
                       isNativeApp={isNativeApp}
@@ -253,8 +246,6 @@ export interface EditorSidebarProps extends PropsWithChildren {
   ownedDocumentCount: number;
   /** "Create Doc" opens the upgrade dialog instead of `/new`. */
   documentLimitReached: boolean;
-  /** So it does in a shared folder none of whose members is on Pro. */
-  folderNeedsPro: boolean;
   /** "New folder" opens the upgrade dialog instead of creating one. */
   folderLimitReached: boolean;
   showUpgrade?: boolean;
@@ -287,7 +278,6 @@ function EditorSidebar({
   navigation,
   ownedDocumentCount,
   documentLimitReached,
-  folderNeedsPro,
   folderLimitReached,
   showUpgrade,
   isNativeApp,
@@ -752,7 +742,6 @@ function EditorSidebar({
                   renders a second time. */}
           <DocumentLimitDialog
             checkoutUrl={isNativeApp ? undefined : checkoutUrl}
-            reason={folderNeedsPro ? 'sharedFolder' : 'limit'}
             open={isLimitDialogOpen}
             onOpenChange={setIsLimitDialogOpen}
           />
@@ -770,7 +759,7 @@ function EditorSidebar({
               to={upgradeUrl}
             />
           )}
-          {documentLimitReached || folderNeedsPro
+          {documentLimitReached
             ? (
                 <NavigationItem
                   // The sidebar stays open on mobile, the drawer

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createUserSession, deleteSessionsExpiredBefore, expireAllUserSessions, expireOtherUserSessions, expireUserSession, getOrCreateUserByEmail, getUser, getUserByCreemCustomerId, getUserByEmail, getAndRefreshUserSession, getDeletedUserIds, getUserIdsDeletedBefore, getUserSession, hardDeleteUser, hasSubscriber, lockUserDeletedBefore, markUserDeleted, restoreDeletedUser, updateUser } from './user';
+import { createUserSession, deleteSessionsExpiredBefore, expireAllUserSessions, expireOtherUserSessions, expireUserSession, getOrCreateUserByEmail, getUser, getUserByCreemCustomerId, getUserByEmail, getAndRefreshUserSession, getDeletedUserIds, getUserIdsDeletedBefore, getUserSession, hardDeleteUser, lockUserDeletedBefore, markUserDeleted, restoreDeletedUser, updateUser } from './user';
 import { db, transaction } from '~/db';
 import { users } from '~/db/schema';
 import { eq } from 'drizzle-orm';
@@ -310,23 +310,6 @@ describe('getDeletedUserIds', () => {
 
     expect(await getDeletedUserIds([kept.id, deleted.id, 'not-a-uuid']))
       .toStrictEqual([deleted.id]);
-  });
-});
-
-describe('hasSubscriber', () => {
-  it('is true when one of the users is on the paid plan', async () => {
-    const free = await createTestUser();
-    const pro = await createTestUser();
-    await updateUser(pro.id, { hasSubscription: true });
-
-    expect(await hasSubscriber([free.id, pro.id, 'not-a-uuid'])).toBe(true);
-  });
-
-  it('is false when none of them is', async () => {
-    const free = await createTestUser();
-
-    expect(await hasSubscriber([free.id])).toBe(false);
-    expect(await hasSubscriber([])).toBe(false);
   });
 });
 
