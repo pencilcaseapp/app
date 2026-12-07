@@ -51,6 +51,7 @@ import {
   getDocumentIdsDeletedBefore,
   getDocumentList as getDocumentRows,
   getInvitedCollaborators,
+  getOwnedDocument,
   getOwnedDocumentIds,
   getSharedDocumentList as getSharedDocumentRows,
   hardDeleteDocuments,
@@ -897,6 +898,8 @@ export interface NavigationDocument {
 export interface NavigationFolder {
   id: string;
   name: string;
+  /** Somebody else is a member too. */
+  isShared: boolean;
   /** The documents filed in it, deleted ones left out. */
   count: number;
 }
@@ -1072,7 +1075,12 @@ export async function createFolder(
     throw new Error('Could not create the folder');
   }
 
-  return [null, { id: folder.id, name: folder.name, count: 0 }];
+  return [null, {
+    id: folder.id,
+    name: folder.name,
+    isShared: false,
+    count: 0,
+  }];
 }
 
 /** Renames one of the user's folders, undefined when it is not theirs. */
@@ -1092,18 +1100,23 @@ export async function renameFolder(
 
 export enum MoveDocumentError {
   NotFound,
+  LimitReached,
 }
 
 export type MoveDocumentResult = [MoveDocumentError] | [null];
 
 /**
- * Files one of the user's own documents in one of their own folders, or
- * takes it out of its folder with `null`. A document shared with them
- * stays where its owner keeps it, and a deleted one cannot move.
+ * Files a document of the user's in one of their folders, or takes it
+ * out of its folder with `null`. In a folder it belongs to every member,
+ * so each of them moves it, and whoever takes it out is the only one it
+ * belongs to from then on: the others lose it at once. It then counts
+ * toward the mover's free plan, which may have no room for it. A
+ * document shared with them stays where its owner keeps it, and a
+ * deleted one cannot move.
  */
 export async function moveDocument(
   documentId: string,
-  user: { id: string },
+  user: Pick<User, 'id' | 'hasSubscription'>,
   folderId: string | null,
 ): Promise<MoveDocumentResult> {
   const folder = folderId === null
@@ -1114,13 +1127,46 @@ export async function moveDocument(
     return [MoveDocumentError.NotFound];
   }
 
-  const document = await setDocumentFolder({
+  const document = await getOwnedDocument(documentId, user.id);
+
+  if (!document) {
+    return [MoveDocumentError.NotFound];
+  }
+
+  const targetFolderId = folder?.id ?? null;
+
+  if (document.folderId === targetFolderId) {
+    return [null];
+  }
+
+  const isCreator = document.userId === user.id;
+
+  if (!isCreator && !user.hasSubscription) {
+    const ownedDocumentCount = await countOwnedDocuments(user.id);
+
+    if (hasReachedDocumentLimit(user, ownedDocumentCount)) {
+      return [MoveDocumentError.LimitReached];
+    }
+  }
+
+  const fromFolder = document.folderId === null
+    ? undefined
+    : await getUserFolder(user.id, document.folderId);
+  const moved = await setDocumentFolder({
     documentId,
-    ownerId: user.id,
-    folderId: folder?.id ?? null,
+    userId: user.id,
+    folderId: targetFolderId,
   });
 
-  return document ? [null] : [MoveDocumentError.NotFound];
+  if (!moved) {
+    return [MoveDocumentError.NotFound];
+  }
+
+  if (fromFolder?.isShared) {
+    closeDocumentConnections({ documentId, keepUserId: user.id });
+  }
+
+  return [null];
 }
 
 /**

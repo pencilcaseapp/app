@@ -27,7 +27,12 @@ function renderDialog(
     <AuthenticityTokenProvider token="test-token">
       <LeavingDocumentProvider>
         <DeleteFolderDialog
-          folder={{ id: folderId, name: 'Work', count }}
+          folder={{
+            id: folderId,
+            name: 'Work',
+            isShared: false,
+            count,
+          }}
           open
           onOpenChange={() => {}}
           {...props}

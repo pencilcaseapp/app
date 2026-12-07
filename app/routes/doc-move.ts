@@ -2,7 +2,7 @@ import { data, type MiddlewareFunction } from 'react-router';
 import { z } from 'zod';
 import { userSessionContext } from '~/contexts/user-session';
 import { authMiddleware } from '~/middleware/auth';
-import { moveDocument } from '~/services/document';
+import { MoveDocumentError, moveDocument } from '~/services/document';
 import { validateResourceForm } from '~/utils/form';
 import type { Route } from './+types/doc-move';
 
@@ -33,6 +33,10 @@ export async function action({ request, params, context }: Route.ActionArgs) {
 
   // Answered rather than thrown: the sidebar takes the row back on its
   // own, where a thrown error would replace the page with the error page.
+  if (error === MoveDocumentError.LimitReached) {
+    return data({ ok: false as const }, { status: 403 });
+  }
+
   if (error !== null) {
     return data({ ok: false as const }, { status: 404 });
   }

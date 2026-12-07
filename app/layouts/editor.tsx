@@ -146,7 +146,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     to: href('/doc/:id', { id: doc.id }),
     shareState: getShareState(doc),
     isOwner: doc.isOwner,
-    canMove: doc.userId === user?.id,
+    isCreator: doc.userId === user?.id,
     folderId: doc.isOwner ? doc.folderId ?? null : null,
     pinnedAt: doc.pinnedAt ?? null,
   }));
@@ -226,8 +226,8 @@ type NavigationItemData = {
   shareState: DocumentShareState;
   /** Theirs, or filed in a folder they are a member of. */
   isOwner: boolean;
-  /** Only whoever created a document moves it. */
-  canMove: boolean;
+  /** The one the free plan counts it for. */
+  isCreator: boolean;
   /** The user's folder it is filed in, never set for a shared document. */
   folderId: string | null;
   pinnedAt: Date | null;
@@ -378,6 +378,7 @@ function EditorSidebar({
     .sort((a, b) => pinnedTimes.get(b.id)! - pinnedTimes.get(a.id)!);
   const unpinnedItems = shownNavigation.filter(item => !isPinned(item));
   const [isLimitDialogOpen, setIsLimitDialogOpen] = useState(false);
+  const [isMoveLimitOpen, setIsMoveLimitOpen] = useState(false);
   const [isCreateFolderOpen, setIsCreateFolderOpen] = useState(false);
   const [isFolderLimitOpen, setIsFolderLimitOpen] = useState(false);
   const [createdFolder, setCreatedFolder] = useState<NavigationFolder>();
@@ -533,6 +534,13 @@ function EditorSidebar({
     item: NavigationItemData,
     folder: Pick<NavigationFolder, 'id' | 'name'> | null,
   ) => {
+    // A document somebody else created becomes the mover's own, which
+    // the free plan has to have room for.
+    if (!item.isCreator && documentLimitReached) {
+      setIsMoveLimitOpen(true);
+      return;
+    }
+
     const folderId = folder?.id ?? null;
     const fromFolderId = getFolderId(item);
     const fromFolderName = listedFolders
@@ -599,7 +607,6 @@ function EditorSidebar({
                   }}
                   onDeleteOpen={() => setDeletingItem({ ...item, label })}
                   onDeleteClosed={() => setDeletingItem(undefined)}
-                  canMove={item.canMove}
                   folders={listedFolders}
                   folderId={getFolderId(item)}
                   onMove={folder => moveToFolder(item, folder)}
@@ -744,6 +751,12 @@ function EditorSidebar({
             checkoutUrl={isNativeApp ? undefined : checkoutUrl}
             open={isLimitDialogOpen}
             onOpenChange={setIsLimitDialogOpen}
+          />
+          <DocumentLimitDialog
+            checkoutUrl={isNativeApp ? undefined : checkoutUrl}
+            reason="move"
+            open={isMoveLimitOpen}
+            onOpenChange={setIsMoveLimitOpen}
           />
         </>
       )}

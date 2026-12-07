@@ -7,7 +7,12 @@ import { AuthenticityTokenProvider } from 'remix-utils/csrf/react';
 import { folderCopies } from '~/constants/document';
 import { RenameFolderDialog } from './rename-folder-dialog';
 
-const folder = { id: '0b7a6c1e-3f0d-4e8a-9b52-6d1f2c3a4b5c', name: 'Work', count: 0 };
+const folder = {
+  id: '0b7a6c1e-3f0d-4e8a-9b52-6d1f2c3a4b5c',
+  name: 'Work',
+  isShared: false,
+  count: 0,
+};
 
 function renderDialog({
   action = async () => ({ ok: true, folder }),

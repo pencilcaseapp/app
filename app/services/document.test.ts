@@ -115,6 +115,7 @@ const insertPinMock = vi.fn();
 const deletePinMock = vi.fn();
 const deleteDocumentPinsMock = vi.fn();
 const setDocumentFolderMock = vi.fn();
+const getOwnedDocumentMock = vi.fn();
 vi.mock('~/repos/document', () => ({
   pinDocument: (...args: unknown[]) => insertPinMock(...args),
   unpinDocument: (...args: unknown[]) => deletePinMock(...args),
@@ -132,6 +133,7 @@ vi.mock('~/repos/document', () => ({
   setDocumentLinkAccess: (...args: unknown[]) =>
     setDocumentLinkAccessMock(...args),
   setDocumentFolder: (...args: unknown[]) => setDocumentFolderMock(...args),
+  getOwnedDocument: (...args: unknown[]) => getOwnedDocumentMock(...args),
   removeLinkCollaborators: (...args: unknown[]) =>
     removeLinkCollaboratorsMock(...args),
   softDeleteDocument: (...args: unknown[]) => softDeleteDocumentMock(...args),
@@ -1436,7 +1438,10 @@ describe('createFolder', () => {
       userId: userFixture.id,
       name: 'Work',
     }, 'tx');
-    expect(result).toStrictEqual([null, { ...folder, count: 0 }]);
+    expect(result).toStrictEqual([
+      null,
+      { ...folder, isShared: false, count: 0 },
+    ]);
   });
 
   it('creates a folder below the free limit', async () => {
@@ -1511,10 +1516,22 @@ describe('renameFolder', () => {
 });
 
 describe('moveDocument', () => {
-  const folder = { id: randomUUID(), name: 'Clients' };
+  const folder = { id: randomUUID(), name: 'Clients', isShared: false };
+  const sharedFolder = { id: randomUUID(), name: 'Team', isShared: true };
+  const ownDocument = {
+    id: documentFixture.id,
+    userId: userFixture.id,
+    folderId: null,
+  };
+  const memberDocument = {
+    id: documentFixture.id,
+    userId: randomUUID(),
+    folderId: sharedFolder.id,
+  };
 
   it('files the user\'s document in their folder', async () => {
     getUserFolderMock.mockResolvedValueOnce(folder);
+    getOwnedDocumentMock.mockResolvedValueOnce(ownDocument);
     setDocumentFolderMock.mockResolvedValueOnce({
       id: documentFixture.id,
       folderId: folder.id,
@@ -1526,9 +1543,10 @@ describe('moveDocument', () => {
     expect(getUserFolderMock).toHaveBeenCalledWith(userFixture.id, folder.id);
     expect(setDocumentFolderMock).toHaveBeenCalledWith({
       documentId: documentFixture.id,
-      ownerId: userFixture.id,
+      userId: userFixture.id,
       folderId: folder.id,
     });
+    expect(closeDocumentConnectionsMock).not.toHaveBeenCalled();
     expect(result).toStrictEqual([null]);
   });
 
@@ -1543,6 +1561,9 @@ describe('moveDocument', () => {
   });
 
   it('takes the user\'s document out of its folder', async () => {
+    getOwnedDocumentMock
+      .mockResolvedValueOnce({ ...ownDocument, folderId: folder.id });
+    getUserFolderMock.mockResolvedValueOnce(folder);
     setDocumentFolderMock.mockResolvedValueOnce({
       id: documentFixture.id,
       folderId: null,
@@ -1550,23 +1571,98 @@ describe('moveDocument', () => {
 
     const result = await moveDocument(documentFixture.id, userFixture, null);
 
-    expect(getUserFolderMock).not.toHaveBeenCalled();
     expect(setDocumentFolderMock).toHaveBeenCalledWith({
       documentId: documentFixture.id,
-      ownerId: userFixture.id,
+      userId: userFixture.id,
       folderId: null,
     });
+    expect(closeDocumentConnectionsMock).not.toHaveBeenCalled();
     expect(result).toStrictEqual([null]);
   });
 
   it('refuses a document the user does not own', async () => {
     getUserFolderMock.mockResolvedValueOnce(folder);
-    setDocumentFolderMock.mockResolvedValueOnce(undefined);
+    getOwnedDocumentMock.mockResolvedValueOnce(undefined);
 
     const result
       = await moveDocument(documentFixture.id, userFixture, folder.id);
 
+    expect(setDocumentFolderMock).not.toHaveBeenCalled();
     expect(result).toStrictEqual([MoveDocumentError.NotFound]);
+  });
+
+  it('leaves a document alone that is in the folder already', async () => {
+    getUserFolderMock.mockResolvedValueOnce(sharedFolder);
+    getOwnedDocumentMock.mockResolvedValueOnce(memberDocument);
+
+    const result
+      = await moveDocument(documentFixture.id, userFixture, sharedFolder.id);
+
+    expect(setDocumentFolderMock).not.toHaveBeenCalled();
+    expect(result).toStrictEqual([null]);
+  });
+
+  it('closes the others\' connections when it leaves a shared folder', async () => {
+    getOwnedDocumentMock.mockResolvedValueOnce(memberDocument);
+    countOwnedDocumentsMock.mockResolvedValueOnce(FREE_DOCUMENT_LIMIT - 1);
+    getUserFolderMock.mockResolvedValueOnce(sharedFolder);
+    setDocumentFolderMock.mockResolvedValueOnce({
+      id: documentFixture.id,
+      folderId: null,
+    });
+
+    const result = await moveDocument(documentFixture.id, userFixture, null);
+
+    expect(getUserFolderMock)
+      .toHaveBeenCalledWith(userFixture.id, sharedFolder.id);
+    expect(closeDocumentConnectionsMock).toHaveBeenCalledWith({
+      documentId: documentFixture.id,
+      keepUserId: userFixture.id,
+    });
+    expect(result).toStrictEqual([null]);
+  });
+
+  it('refuses a free user at the limit somebody else\'s document', async () => {
+    getOwnedDocumentMock.mockResolvedValueOnce(memberDocument);
+    countOwnedDocumentsMock.mockResolvedValueOnce(FREE_DOCUMENT_LIMIT);
+
+    const result = await moveDocument(documentFixture.id, userFixture, null);
+
+    expect(setDocumentFolderMock).not.toHaveBeenCalled();
+    expect(closeDocumentConnectionsMock).not.toHaveBeenCalled();
+    expect(result).toStrictEqual([MoveDocumentError.LimitReached]);
+  });
+
+  it('lets a free user at the limit move their own document', async () => {
+    getOwnedDocumentMock.mockResolvedValueOnce({
+      ...ownDocument,
+      folderId: sharedFolder.id,
+    });
+    getUserFolderMock.mockResolvedValueOnce(sharedFolder);
+    setDocumentFolderMock.mockResolvedValueOnce({
+      id: documentFixture.id,
+      folderId: null,
+    });
+
+    const result = await moveDocument(documentFixture.id, userFixture, null);
+
+    expect(countOwnedDocumentsMock).not.toHaveBeenCalled();
+    expect(result).toStrictEqual([null]);
+  });
+
+  it('lets a subscriber take out somebody else\'s document', async () => {
+    const subscriber = { ...userFixture, hasSubscription: true };
+    getOwnedDocumentMock.mockResolvedValueOnce(memberDocument);
+    getUserFolderMock.mockResolvedValueOnce(sharedFolder);
+    setDocumentFolderMock.mockResolvedValueOnce({
+      id: documentFixture.id,
+      folderId: null,
+    });
+
+    const result = await moveDocument(documentFixture.id, subscriber, null);
+
+    expect(countOwnedDocumentsMock).not.toHaveBeenCalled();
+    expect(result).toStrictEqual([null]);
   });
 });
 
