@@ -642,10 +642,12 @@ async function clearDeletedDocument(documentId: string, tx: Transaction) {
 }
 
 /**
- * Undoes a soft deletion for the owner. The document comes back private;
- * turning the link on again is a separate, deliberate step. The owner's
- * read-only connections are closed like on delete, so the editor reconnects
- * with full access the same way in both directions.
+ * Undoes a soft deletion for whoever the document belongs to, which in a
+ * folder is every member: it comes back into the folder for all of them.
+ * The document comes back private; turning the link on again is a
+ * separate, deliberate step. The read-only connections to it are closed
+ * like on delete, so the editor reconnects with full access the same way
+ * in both directions.
  */
 export async function restoreDocument(
   documentId: string,

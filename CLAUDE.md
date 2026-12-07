@@ -449,7 +449,9 @@ folder. A folder of one's own is a folder with one member.
 `documents.user_id` stays who created the document, which is what the
 free plan counts. Every member renames the folder, creates documents in
 it and deletes any of them (`softDeleteDocument`), and their row menu
-is the owner's. Restoring, moving and sharing a document still go by
+is the owner's. A deleted document stays filed in its folder, so it
+shows in every member's Deleted and any of them restores it, back into
+the folder. Moving and sharing a document still go by
 `documents.user_id`.
 
 **Inviting by e-mail — `app/services/document.ts`.** The share
