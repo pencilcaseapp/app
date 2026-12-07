@@ -1,7 +1,27 @@
-import { and, asc, count, eq, exists, ne, not, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  eq,
+  exists,
+  isNotNull,
+  isNull,
+  ne,
+  not,
+  sql,
+} from 'drizzle-orm';
 import { validate as isUuid } from 'uuid';
 import { db, type Executor } from '~/db';
 import { folderMembers, folders } from '~/db/schema';
+
+/**
+ * Since when somebody is in a folder: who came in through an invite
+ * counts from the day they accepted it.
+ */
+const memberSince = sql`coalesce(
+  ${folderMembers.acceptedAt},
+  ${folderMembers.createdAt}
+)`;
 
 /**
  * Creates a folder with the user as its first member. Pass a transaction:
@@ -107,13 +127,9 @@ export async function removeFolderMember(
     .where(eq(folders.id, folderId))
     .for('update');
 
-  const members = await executor
-    .select({ userId: folderMembers.userId })
-    .from(folderMembers)
-    .where(eq(folderMembers.folderId, folderId))
-    .orderBy(asc(folderMembers.createdAt), asc(folderMembers.id));
-  const staying = members.filter(member => member.userId !== userId);
-  const isMember = staying.length < members.length;
+  const memberIds = await getFolderMemberIds(folderId, executor);
+  const staying = memberIds.filter(memberId => memberId !== userId);
+  const isMember = staying.length < memberIds.length;
 
   if (!isMember || staying.length === 0) {
     return undefined;
@@ -125,7 +141,7 @@ export async function removeFolderMember(
       eq(folderMembers.userId, userId),
     ));
 
-  return { longestMemberId: staying[0].userId };
+  return { longestMemberId: staying[0] };
 }
 
 /**
@@ -144,19 +160,151 @@ export async function countOwnFolders(userId: string) {
   return row?.count ?? 0;
 }
 
-/** Who is in a folder, whoever has been in it longest first. */
-export async function getFolderMemberIds(folderId: string) {
+/**
+ * Who is in a folder, whoever has been in it longest first. An invite
+ * nobody accepted yet is no member.
+ */
+export async function getFolderMemberIds(
+  folderId: string,
+  executor: Executor = db,
+) {
   if (!isUuid(folderId)) {
     return [];
   }
 
-  const members = await db
+  const members = await executor
     .select({ userId: folderMembers.userId })
     .from(folderMembers)
-    .where(eq(folderMembers.folderId, folderId))
-    .orderBy(asc(folderMembers.createdAt));
+    .where(and(
+      eq(folderMembers.folderId, folderId),
+      isNotNull(folderMembers.userId),
+    ))
+    .orderBy(asc(memberSince), asc(folderMembers.id));
 
-  return members.map(member => member.userId);
+  return members.flatMap(member => member.userId ?? []);
+}
+
+/**
+ * The members of a folder, whoever has been in it longest first, then
+ * the invites nobody accepted yet in the order they were sent.
+ */
+export async function getFolderPeople(folderId: string) {
+  if (!isUuid(folderId)) {
+    return [];
+  }
+
+  return db
+    .select({
+      id: folderMembers.id,
+      userId: folderMembers.userId,
+      email: folderMembers.email,
+    })
+    .from(folderMembers)
+    .where(eq(folderMembers.folderId, folderId))
+    .orderBy(
+      asc(isNull(folderMembers.userId)),
+      asc(memberSince),
+      asc(folderMembers.id),
+    );
+}
+
+/** One member or invite of a folder, by the id of its row. */
+export async function getFolderPerson(folderId: string, personId: string) {
+  if (!isUuid(folderId) || !isUuid(personId)) {
+    return undefined;
+  }
+
+  const [person] = await db
+    .select({ id: folderMembers.id, userId: folderMembers.userId })
+    .from(folderMembers)
+    .where(and(
+      eq(folderMembers.folderId, folderId),
+      eq(folderMembers.id, personId),
+    ));
+
+  return person;
+}
+
+/**
+ * Invites an address to a folder, undefined when it is invited already
+ * or came in through an invite to it.
+ */
+export async function insertFolderInvite(input: {
+  folderId: string;
+  email: string;
+}) {
+  if (!isUuid(input.folderId)) {
+    return undefined;
+  }
+
+  const [invite] = await db.insert(folderMembers)
+    .values(input)
+    .onConflictDoNothing()
+    .returning({ id: folderMembers.id });
+
+  return invite;
+}
+
+/**
+ * Makes the address invited to a folder a member of it, undefined when
+ * no invite is waiting for it.
+ */
+export async function acceptFolderInvite(input: {
+  folderId: string;
+  email: string;
+  userId: string;
+}) {
+  const { folderId, email, userId } = input;
+
+  if (!isUuid(folderId) || !isUuid(userId)) {
+    return undefined;
+  }
+
+  const [member] = await db.update(folderMembers)
+    .set({ userId, acceptedAt: new Date() })
+    .where(and(
+      eq(folderMembers.folderId, folderId),
+      eq(folderMembers.email, email),
+      isNull(folderMembers.userId),
+    ))
+    .returning({ id: folderMembers.id });
+
+  return member;
+}
+
+/** Takes back an invite nobody accepted yet, undefined when it is none. */
+export async function deleteFolderInvite(input: {
+  folderId: string;
+  id: string;
+}) {
+  if (!isUuid(input.folderId) || !isUuid(input.id)) {
+    return undefined;
+  }
+
+  const [invite] = await db.delete(folderMembers)
+    .where(and(
+      eq(folderMembers.folderId, input.folderId),
+      eq(folderMembers.id, input.id),
+      isNull(folderMembers.userId),
+    ))
+    .returning({ id: folderMembers.id });
+
+  return invite;
+}
+
+/**
+ * Takes back every invite to an address that nobody accepted, for the
+ * purge of the account it belongs to.
+ */
+export async function deleteFolderInvitesTo(
+  email: string,
+  executor: Executor = db,
+) {
+  await executor.delete(folderMembers)
+    .where(and(
+      eq(folderMembers.email, email),
+      isNull(folderMembers.userId),
+    ));
 }
 
 /**
@@ -222,8 +370,11 @@ export async function reassignCreatedFolders(
   const longestMember = db
     .select({ userId: folderMembers.userId })
     .from(folderMembers)
-    .where(eq(folderMembers.folderId, folders.id))
-    .orderBy(asc(folderMembers.createdAt), asc(folderMembers.id))
+    .where(and(
+      eq(folderMembers.folderId, folders.id),
+      isNotNull(folderMembers.userId),
+    ))
+    .orderBy(asc(memberSince), asc(folderMembers.id))
     .limit(1);
 
   await executor.update(folders)

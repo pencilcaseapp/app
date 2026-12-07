@@ -1,0 +1,179 @@
+import { useEffect, useState, type FC } from 'react';
+import { href, Link, useFetcher } from 'react-router';
+import { LinkButton } from '~/components/share-panel/link-button';
+import type { loader as folderPeopleLoader } from '~/routes/folder-people';
+import type { NavigationFolder } from '~/services/document';
+import { Button } from '~/ui/button/button';
+import {
+  ResponsiveDialog,
+  ResponsiveDialogClose,
+  ResponsiveDialogTitle,
+  useIsDrawer,
+} from '~/ui/responsive-dialog/responsive-dialog';
+import { ResponsiveDialogContent } from '~/ui/responsive-dialog/responsive-dialog-content';
+import { ResponsiveDialogContentInner } from '~/ui/responsive-dialog/responsive-dialog-content-inner';
+import { SIDEBAR_DRAWER_MAX_HEIGHT } from '~/ui/sidebar/sidebar';
+import { Typography } from '~/ui/typography/typography';
+import { UpgradeTeaser } from '~/ui/upgrade-teaser/upgrade-teaser';
+import { FolderInviteForm } from './folder-invite-form';
+import { FolderPeople } from './folder-people';
+
+const SHARE_FOLDER_HINT = 'Everyone you invite can edit, share and delete '
+  + 'every document in it, including ones added later.';
+
+export interface ShareFolderDialogProps {
+  folder: NavigationFolder;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** Inviting is part of the paid plan, which the user is not on. */
+  showUpgrade?: boolean;
+  /**
+   * Where the paid plan is offered. Left out in the native apps, which
+   * sell nothing and only hide the invite form on the free plan.
+   */
+  upgradeUrl?: string;
+  /** The offer was followed, right before the dialog closes. */
+  onUpgrade?: () => void;
+}
+
+/*
+ * Who is in a folder, with the form that invites more people by e-mail
+ * and the folder's link. Every member invites on the paid plan and
+ * takes people out on any plan.
+ *
+ * Render it inside the drawer it belongs on, the folder menu's: on mobile
+ * it then opens as a drawer stacked on top of it, as tall as the sidebar
+ * so the sheets behind do not resize, everywhere else as the centered
+ * dialog.
+ */
+export const ShareFolderDialog: FC<ShareFolderDialogProps> = ({
+  folder,
+  open,
+  onOpenChange,
+  showUpgrade,
+  upgradeUrl,
+  onUpgrade,
+}) => {
+  const [closings, setClosings] = useState(0);
+
+  return (
+    <ResponsiveDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      onOpenChangeComplete={(nextOpen) => {
+        if (!nextOpen) {
+          setClosings(count => count + 1);
+        }
+      }}
+    >
+      <ResponsiveDialogContent
+        minHeight={SIDEBAR_DRAWER_MAX_HEIGHT}
+        maxHeight={SIDEBAR_DRAWER_MAX_HEIGHT}
+      >
+        <ShareFolderContent
+          // Starts afresh each time it opens.
+          key={closings}
+          folder={folder}
+          showUpgrade={showUpgrade}
+          upgradeUrl={upgradeUrl}
+          onUpgrade={() => {
+            onUpgrade?.();
+            onOpenChange(false);
+          }}
+        />
+      </ResponsiveDialogContent>
+    </ResponsiveDialog>
+  );
+};
+
+const ShareFolderContent: FC<
+  Pick<ShareFolderDialogProps, 'folder' | 'showUpgrade' | 'upgradeUrl'>
+  & { onUpgrade: () => void }
+> = ({ folder, showUpgrade, upgradeUrl, onUpgrade }) => {
+  // Keyed, so the people it loaded last show at once on reopening while
+  // it loads them again. An invite or a removal reloads it as well.
+  const peopleFetcher = useFetcher<typeof folderPeopleLoader>({
+    key: `folder-people:${folder.id}`,
+  });
+  const { load } = peopleFetcher;
+  const isDrawer = useIsDrawer();
+
+  useEffect(() => {
+    void load(href('/folders/:id/people', { id: folder.id }));
+  }, [load, folder.id]);
+
+  return (
+    <ResponsiveDialogContentInner
+      footerArea={(
+        <LinkButton
+          link={peopleFetcher.data?.shareUrl ?? ''}
+          disabled={!peopleFetcher.data}
+        />
+      )}
+    >
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <ResponsiveDialogTitle
+          render={<Typography variant="heading3" as="h2" />}
+        >
+          Share folder
+        </ResponsiveDialogTitle>
+        {/*
+          The footer holds the link instead of a Cancel, and a sheet has
+          no outside to click, so it gets a close button like the share
+          panel's.
+        */}
+        {isDrawer && (
+          <ResponsiveDialogClose
+            render={(
+              <Button
+                type="button"
+                icon="close"
+                iconTitle="Close"
+                colorLight="transparent"
+                className="-mr-1 h-8! w-8! shrink-0"
+              />
+            )}
+          />
+        )}
+      </div>
+      <div className="flex flex-col gap-5">
+        <div>
+          <Typography
+            variant="bodySmall"
+            fontWeight="medium"
+            className="truncate"
+            title={folder.name}
+          >
+            {folder.name}
+          </Typography>
+          <Typography
+            variant="bodySmall"
+            textColorLight="grey-600"
+            textColorDark="grey-400"
+          >
+            {SHARE_FOLDER_HINT}
+          </Typography>
+        </div>
+        {!showUpgrade && <FolderInviteForm folderId={folder.id} />}
+        {showUpgrade && upgradeUrl && (
+          <UpgradeTeaser
+            as={Link}
+            to={upgradeUrl}
+            // The settings dialog opens over the document, which keeps
+            // its scroll position, and this dialog closes rather than
+            // staying behind it.
+            preventScrollReset
+            onClick={onUpgrade}
+            plan="Pro"
+            title="Share folders by email"
+            action="Upgrade"
+          />
+        )}
+        <FolderPeople
+          folderId={folder.id}
+          people={peopleFetcher.data?.people}
+        />
+      </div>
+    </ResponsiveDialogContentInner>
+  );
+};

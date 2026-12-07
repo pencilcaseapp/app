@@ -5,10 +5,7 @@ import {
   DEFAULT_DOCUMENT_LINK_ACCESS,
   type DocumentLinkAccess,
 } from '~/constants/document';
-import { useCanShare } from '~/hooks/use-can-share';
-import { useIsMobile } from '~/hooks/use-is-mobile';
 import { Button } from '~/ui/button/button';
-import { CopyLinkButton } from '~/ui/copy-link-button/copy-link-button';
 import {
   ResponsivePanel,
   ResponsivePanelTrigger,
@@ -17,10 +14,10 @@ import {
   ResponsivePanelContent,
 } from '~/ui/responsive-panel/responsive-panel-content';
 import { Separator } from '~/ui/separator/separator';
-import { ShareLinkButton } from '~/ui/share-link-button/share-link-button';
 import { SIDEBAR_DRAWER_MAX_HEIGHT } from '~/ui/sidebar/sidebar';
 import { UpgradeTeaser } from '~/ui/upgrade-teaser/upgrade-teaser';
 import { InviteForm } from './invite-form';
+import { LinkButton } from './link-button';
 import type { InvitedPerson, PersonWithAccess } from './people-with-access';
 import { PeopleWithAccess } from './people-with-access';
 import { ShareLinkAccess } from './share-link-access';
@@ -69,8 +66,6 @@ export const SharePanel: React.FC<SharePanelProps> = ({
   const fetcher = useFetcher();
   const accessFetcher = useFetcher();
   const csrfToken = useAuthenticityToken();
-  const isMobile = useIsMobile();
-  const canShare = useCanShare();
 
   const sharing = fetcher.formData?.get('linkShared');
   const isShared = sharing ? sharing === 'true' : linkShared;
@@ -107,27 +102,6 @@ export const SharePanel: React.FC<SharePanelProps> = ({
   const canInvite = !readOnly && !showUpgrade;
   const showsUpgradeTeaser = !readOnly && showUpgrade && !isNativeApp;
 
-  // The link is always worth handing on: invited people open it whatever
-  // the switch says, and the owner can flip the switch afterwards.
-  const linkButton = isMobile && canShare
-    ? (
-        <ShareLinkButton
-          className="w-full"
-          colorLight="grey-900"
-          link={shareUrl}
-          label="Share link"
-        />
-      )
-    : (
-        <CopyLinkButton
-          className="w-full"
-          colorLight="grey-900"
-          link={shareUrl}
-          label="Copy link"
-          copiedLabel="Link copied!"
-        />
-      );
-
   return (
     <ResponsivePanel open={isOpen} onOpenChange={setIsOpen}>
       <ResponsivePanelTrigger>
@@ -145,7 +119,10 @@ export const SharePanel: React.FC<SharePanelProps> = ({
         className="w-95 max-w-[calc(100vw-1.5rem)]"
         maxHeight={SIDEBAR_DRAWER_MAX_HEIGHT}
         reservedFooterHeight={DRAWER_FOOTER_HEIGHT}
-        footerArea={linkButton}
+        // The link is always worth handing on: invited people open it
+        // whatever the switch says, and the owner can flip the switch
+        // afterwards.
+        footerArea={<LinkButton link={shareUrl} />}
       >
         <ShareLinkAccess
           isShared={isShared}

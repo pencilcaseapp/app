@@ -4,6 +4,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { createRoutesStub } from 'react-router';
 import { AuthenticityTokenProvider } from 'remix-utils/csrf/react';
 import { LeavingDocumentProvider } from '~/contexts/leaving-document';
+import { ToastProvider } from '~/ui/toast/toast-provider';
 import { setViewportWidth } from '~/utils/testing';
 import { FolderMenu, type FolderMenuProps } from './folder-menu';
 
@@ -20,15 +21,21 @@ function renderMenu(props: Partial<FolderMenuProps> = {}) {
       path: '/',
       Component: () => (
         <AuthenticityTokenProvider token="test-token">
-          <LeavingDocumentProvider>
-            <FolderMenu folder={folder} {...props} />
-          </LeavingDocumentProvider>
+          <ToastProvider>
+            <LeavingDocumentProvider>
+              <FolderMenu folder={folder} {...props} />
+            </LeavingDocumentProvider>
+          </ToastProvider>
         </AuthenticityTokenProvider>
       ),
     },
     {
       path: '/folders/:id/rename',
       action: async () => ({ ok: true, folder }),
+    },
+    {
+      path: '/folders/:id/people',
+      loader: async () => ({ people: [], shareUrl: 'https://example.com' }),
     },
     {
       path: '/folders/:id/delete',
@@ -56,6 +63,36 @@ describe('FolderMenu', () => {
     expect(await screen.findByRole('dialog', { name: 'Rename folder' }))
       .toBeInTheDocument();
     expect(screen.getByLabelText('Name')).toHaveValue('Work');
+  });
+
+  test('opens the share dialog of the folder', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    renderMenu();
+
+    await user.click(screen.getByRole('button', { name: 'Options for Work' }));
+    await user.click(screen.getByText('Share'));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Share folder' });
+    expect(within(dialog).getByText('Work')).toBeInTheDocument();
+  });
+
+  test('marks Share as part of the paid plan where it is offered', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    renderMenu({ showUpgrade: true, upgradeUrl: '/upgrade' });
+
+    await user.click(screen.getByRole('button', { name: 'Options for Work' }));
+
+    expect(screen.getByText('Pro')).toBeInTheDocument();
+  });
+
+  test('has no Pro badge in the native apps, which sell nothing', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    renderMenu({ showUpgrade: true });
+
+    await user.click(screen.getByRole('button', { name: 'Options for Work' }));
+
+    expect(screen.getByText('Share')).toBeInTheDocument();
+    expect(screen.queryByText('Pro')).not.toBeInTheDocument();
   });
 
   test('asks before deleting the folder', async () => {
@@ -115,6 +152,24 @@ describe('FolderMenu', () => {
       await user.click(within(menu).getByRole('button', { name: 'Rename' }));
 
       expect(screen.getByRole('dialog', { name: 'Rename folder' }))
+        .toBeInTheDocument();
+      expect(screen.getByRole('dialog', { name: 'Work', hidden: true }))
+        .toBeInTheDocument();
+    });
+
+    test('stacks the share sheet on the menu sheet', async () => {
+      setViewportWidth(390);
+      const user = userEvent.setup();
+      renderMenu();
+
+      await user.click(
+        screen.getByRole('button', { name: 'Options for Work' }),
+      );
+      const menu = screen.getByRole('dialog', { name: 'Work' });
+      await user.click(within(menu).getByRole('button', { name: 'Share' }));
+
+      const sheet = screen.getByRole('dialog', { name: 'Share folder' });
+      expect(within(sheet).getByRole('button', { name: 'Close' }))
         .toBeInTheDocument();
       expect(screen.getByRole('dialog', { name: 'Work', hidden: true }))
         .toBeInTheDocument();

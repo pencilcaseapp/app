@@ -1,21 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { db, transaction } from '~/db';
-import { documents, folders } from '~/db/schema';
+import { documents, folderMembers, folders } from '~/db/schema';
 import { createDocumentInFolder } from '~/test/data-factories/document';
 import {
   createTestFolder,
+  createTestFolderInvite,
   createTestFolderMember,
 } from '~/test/data-factories/folder';
 import { createTestUser } from '~/test/data-factories/user';
 import {
+  acceptFolderInvite,
   countOwnFolders,
   createFolder,
   deleteFolder,
+  deleteFolderInvite,
+  deleteFolderInvitesTo,
   deleteUserFolders,
   getFolderMemberIds,
+  getFolderPeople,
+  getFolderPerson,
   getUserFolder,
   getUserFolders,
+  insertFolderInvite,
   reassignCreatedFolders,
   removeFolderMember,
   renameFolder,
@@ -220,8 +227,257 @@ describe('getFolderMemberIds', () => {
       .toStrictEqual([other.id, user.id]);
   });
 
+  it('leaves out an invite nobody accepted yet', async () => {
+    const user = await createTestUser();
+    const folder = await createTestFolder({ userId: user.id });
+    await createTestFolderInvite({ folderId: folder.id });
+
+    expect(await getFolderMemberIds(folder.id)).toStrictEqual([user.id]);
+  });
+
+  it('counts an invited member from the day they accepted', async () => {
+    const user = await createTestUser();
+    const invited = await createTestUser();
+    const folder = await createTestFolder({ userId: user.id });
+    await createTestFolderMember({
+      folderId: folder.id,
+      userId: invited.id,
+      email: invited.email,
+      createdAt: new Date(Date.now() - 60_000),
+      acceptedAt: new Date(Date.now() + 60_000),
+    });
+
+    expect(await getFolderMemberIds(folder.id))
+      .toStrictEqual([user.id, invited.id]);
+  });
+
   it('lists nobody for an invalid id', async () => {
     expect(await getFolderMemberIds('nope')).toStrictEqual([]);
+  });
+});
+
+describe('getFolderPeople', () => {
+  it('lists the members first, then the invites', async () => {
+    const user = await createTestUser();
+    const member = await createTestUser();
+    const folder = await createTestFolder({ userId: user.id });
+    const invite = await createTestFolderInvite({
+      folderId: folder.id,
+      email: 'invited@example.com',
+      createdAt: new Date(Date.now() - 60_000),
+    });
+    await createTestFolderMember({
+      folderId: folder.id,
+      userId: member.id,
+      createdAt: new Date(Date.now() + 1000),
+    });
+
+    const people = await getFolderPeople(folder.id);
+
+    expect(people.map(person => person.userId))
+      .toStrictEqual([user.id, member.id, null]);
+    expect(people[2])
+      .toMatchObject({ id: invite.id, email: 'invited@example.com' });
+  });
+
+  it('lists nobody for an invalid id', async () => {
+    expect(await getFolderPeople('nope')).toStrictEqual([]);
+  });
+});
+
+describe('getFolderPerson', () => {
+  it('finds a member by the id of their row', async () => {
+    const user = await createTestUser();
+    const member = await createTestUser();
+    const folder = await createTestFolder({ userId: user.id });
+    const row = await createTestFolderMember({
+      folderId: folder.id,
+      userId: member.id,
+    });
+
+    expect(await getFolderPerson(folder.id, row.id))
+      .toStrictEqual({ id: row.id, userId: member.id });
+  });
+
+  it('finds nobody of another folder', async () => {
+    const user = await createTestUser();
+    const folder = await createTestFolder({ userId: user.id });
+    const other = await createTestFolder({ userId: user.id });
+    const invite = await createTestFolderInvite({ folderId: other.id });
+
+    expect(await getFolderPerson(folder.id, invite.id)).toBeUndefined();
+  });
+
+  it('finds nobody for an invalid id', async () => {
+    expect(await getFolderPerson('nope', 'nope')).toBeUndefined();
+  });
+});
+
+describe('insertFolderInvite', () => {
+  it('invites an address without making it a member', async () => {
+    const user = await createTestUser();
+    const folder = await createTestFolder({ userId: user.id });
+
+    const invite = await insertFolderInvite({
+      folderId: folder.id,
+      email: 'invited@example.com',
+    });
+
+    const [stored] = await db.select().from(folderMembers)
+      .where(eq(folderMembers.id, invite!.id));
+    expect(stored).toMatchObject({
+      folderId: folder.id,
+      email: 'invited@example.com',
+      userId: null,
+      acceptedAt: null,
+    });
+    expect(await getUserFolder(user.id, folder.id))
+      .toMatchObject({ isShared: false });
+  });
+
+  it('does not invite an address twice', async () => {
+    const user = await createTestUser();
+    const folder = await createTestFolder({ userId: user.id });
+    await createTestFolderInvite({
+      folderId: folder.id,
+      email: 'invited@example.com',
+    });
+
+    const invite = await insertFolderInvite({
+      folderId: folder.id,
+      email: 'invited@example.com',
+    });
+
+    expect(invite).toBeUndefined();
+  });
+
+  it('invites nobody for an invalid id', async () => {
+    expect(await insertFolderInvite({
+      folderId: 'nope',
+      email: 'invited@example.com',
+    })).toBeUndefined();
+  });
+});
+
+describe('acceptFolderInvite', () => {
+  it('makes the invited address a member', async () => {
+    const user = await createTestUser();
+    const invited = await createTestUser();
+    const folder = await createTestFolder({ userId: user.id });
+    const invite = await createTestFolderInvite({
+      folderId: folder.id,
+      email: invited.email,
+    });
+
+    const member = await acceptFolderInvite({
+      folderId: folder.id,
+      email: invited.email,
+      userId: invited.id,
+    });
+
+    expect(member).toStrictEqual({ id: invite.id });
+    expect(await getUserFolder(invited.id, folder.id))
+      .toMatchObject({ isShared: true });
+    const [stored] = await db.select().from(folderMembers)
+      .where(eq(folderMembers.id, invite.id));
+    expect(stored.acceptedAt).toBeInstanceOf(Date);
+  });
+
+  it('accepts nothing for an address that is not invited', async () => {
+    const user = await createTestUser();
+    const stranger = await createTestUser();
+    const folder = await createTestFolder({ userId: user.id });
+    await createTestFolderInvite({ folderId: folder.id });
+
+    const member = await acceptFolderInvite({
+      folderId: folder.id,
+      email: stranger.email,
+      userId: stranger.id,
+    });
+
+    expect(member).toBeUndefined();
+    expect(await getUserFolder(stranger.id, folder.id)).toBeUndefined();
+  });
+
+  it('accepts nothing for an invalid id', async () => {
+    expect(await acceptFolderInvite({
+      folderId: 'nope',
+      email: 'invited@example.com',
+      userId: 'nope',
+    })).toBeUndefined();
+  });
+});
+
+describe('deleteFolderInvite', () => {
+  it('takes back an invite nobody accepted yet', async () => {
+    const user = await createTestUser();
+    const folder = await createTestFolder({ userId: user.id });
+    const invite = await createTestFolderInvite({ folderId: folder.id });
+
+    const deleted = await deleteFolderInvite({
+      folderId: folder.id,
+      id: invite.id,
+    });
+
+    expect(deleted).toStrictEqual({ id: invite.id });
+    expect(await getFolderPeople(folder.id)).toHaveLength(1);
+  });
+
+  it('leaves a member in the folder', async () => {
+    const user = await createTestUser();
+    const member = await createTestUser();
+    const folder = await createTestFolder({ userId: user.id });
+    const row = await createTestFolderMember({
+      folderId: folder.id,
+      userId: member.id,
+    });
+
+    const deleted = await deleteFolderInvite({
+      folderId: folder.id,
+      id: row.id,
+    });
+
+    expect(deleted).toBeUndefined();
+    expect(await getUserFolder(member.id, folder.id)).toBeDefined();
+  });
+
+  it('deletes nothing for an invalid id', async () => {
+    expect(await deleteFolderInvite({ folderId: 'nope', id: 'nope' }))
+      .toBeUndefined();
+  });
+});
+
+describe('deleteFolderInvitesTo', () => {
+  it('takes back the invites to the address in every folder', async () => {
+    const user = await createTestUser();
+    const first = await createTestFolder({ userId: user.id });
+    const second = await createTestFolder({ userId: user.id });
+    await createTestFolderInvite({ folderId: first.id, email: 'a@b.test' });
+    await createTestFolderInvite({ folderId: second.id, email: 'a@b.test' });
+    const other = await createTestFolderInvite({ folderId: first.id });
+
+    await deleteFolderInvitesTo('a@b.test');
+
+    const people = await getFolderPeople(first.id);
+    expect(people.map(person => person.email))
+      .toStrictEqual([null, other.email]);
+    expect(await getFolderPeople(second.id)).toHaveLength(1);
+  });
+
+  it('leaves a member who came in through an invite', async () => {
+    const user = await createTestUser();
+    const member = await createTestUser();
+    const folder = await createTestFolder({ userId: user.id });
+    await createTestFolderMember({
+      folderId: folder.id,
+      userId: member.id,
+      email: member.email,
+      acceptedAt: new Date(),
+    });
+
+    await deleteFolderInvitesTo(member.email);
+
+    expect(await getUserFolder(member.id, folder.id)).toBeDefined();
   });
 });
 
@@ -287,9 +543,28 @@ describe('removeFolderMember', () => {
     expect(await getUserFolder(late.id, folder.id)).toBeDefined();
   });
 
+  it('does not hand the folder to an invite nobody accepted', async () => {
+    const user = await createTestUser();
+    const member = await createTestUser();
+    const folder = await createTestFolder({ userId: user.id });
+    await createTestFolderInvite({
+      folderId: folder.id,
+      createdAt: new Date(Date.now() - 60_000),
+    });
+    await createTestFolderMember({ folderId: folder.id, userId: member.id });
+
+    const removed = await transaction(tx => removeFolderMember(
+      { folderId: folder.id, userId: user.id },
+      tx,
+    ));
+
+    expect(removed).toStrictEqual({ longestMemberId: member.id });
+  });
+
   it('leaves the only member of a folder in it', async () => {
     const user = await createTestUser();
     const folder = await createTestFolder({ userId: user.id });
+    await createTestFolderInvite({ folderId: folder.id });
 
     const removed = await transaction(tx => removeFolderMember(
       { folderId: folder.id, userId: user.id },

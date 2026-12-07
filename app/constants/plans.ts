@@ -17,6 +17,7 @@ export const FREE_PLAN = {
   ],
   missingFeatures: [
     'Unlimited docs and folders',
+    'Shared folders',
     'Access control for collaboration',
   ],
   finePrint: 'Free plan for life.',
@@ -28,6 +29,7 @@ export const PRO_PLAN = {
   period: '/ year',
   features: [
     'Unlimited docs and folders',
+    'Shared folders',
     'Access control for collaboration',
     'Hosted in the EU',
     'No tracking',
@@ -48,6 +50,7 @@ export const PLAN_MATRIX_PLANS = [
 export const PLAN_MATRIX_ROWS = [
   { label: 'Docs', cells: [String(FREE_DOCUMENT_LIMIT), 'Unlimited'] },
   { label: 'Folders', cells: [String(FREE_FOLDER_LIMIT), 'Unlimited'] },
+  { label: 'Shared folders', cells: [false, true] },
   { label: 'Access control for collaboration', cells: [false, true] },
   { label: 'Hosted in the EU', cells: [true, true] },
   { label: 'No tracking', cells: [true, true] },

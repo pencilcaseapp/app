@@ -23,9 +23,25 @@ export async function createTestFolder(input: {
 export async function createTestFolderMember(input: {
   folderId: string;
   userId: string;
+  email?: string;
+  acceptedAt?: Date;
   createdAt?: Date;
 }) {
   const [member] = await db.insert(folderMembers).values(input).returning();
 
   return member;
+}
+
+/** An invite to a folder that nobody accepted yet. */
+export async function createTestFolderInvite(input: {
+  folderId: string;
+  email?: string;
+  createdAt?: Date;
+}) {
+  const [invite] = await db.insert(folderMembers).values({
+    email: faker.internet.email().toLowerCase(),
+    ...input,
+  }).returning();
+
+  return invite;
 }
