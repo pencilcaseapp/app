@@ -441,6 +441,14 @@ by which of `email` and `access` happen to be set, and three check
 constraints hold each kind to its shape. Every query that means one kind
 filters on `source`; nothing reads emptiness as meaning.
 
+**Folders — `folder_members`.** A folder belongs to its members, who all
+own it alike, and so does every document filed in it: `isOwnedBy` (in
+the document repo for queries, in the service for a loaded document)
+is true for whoever created a document and for every member of its
+folder. A folder of one's own is a folder with one member.
+`documents.user_id` stays who created the document, which is what the
+free plan counts.
+
 **Inviting by e-mail — `app/services/document.ts`.** The share
 panel's invite form (`app/components/share-panel/invite-form.tsx`, the
 paid plan only) posts to the doc route's action, which is why the link

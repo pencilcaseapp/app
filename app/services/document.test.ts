@@ -100,6 +100,7 @@ const getDocumentListMock = vi.fn();
 const getSharedDocumentListMock = vi.fn();
 const getDeletedDocumentListMock = vi.fn();
 const countDocumentsMock = vi.fn();
+const countCoOwnedDocumentsMock = vi.fn().mockResolvedValue(0);
 const countFolderDocumentsMock = vi.fn().mockResolvedValue(new Map());
 const hardDeleteDocumentsMock = vi.fn();
 const getInvitedCollaboratorsMock = vi.fn();
@@ -145,6 +146,8 @@ vi.mock('~/repos/document', () => ({
   getDeletedDocumentList: (...args: unknown[]) =>
     getDeletedDocumentListMock(...args),
   countDocuments: (...args: unknown[]) => countDocumentsMock(...args),
+  countCoOwnedDocuments: (...args: unknown[]) =>
+    countCoOwnedDocumentsMock(...args),
   countFolderDocuments: (...args: unknown[]) =>
     countFolderDocumentsMock(...args),
   hardDeleteDocuments: (...args: unknown[]) =>
@@ -251,6 +254,7 @@ function viewerDocument(overrides?: Partial<{
   linkAccess: DocumentLinkAccess;
   userId: string;
   deletedAt: Date | null;
+  isFolderMember: boolean;
   collaborator: Collaborator | null;
 }>) {
   return {
@@ -260,6 +264,7 @@ function viewerDocument(overrides?: Partial<{
     linkAccess: 'view' as DocumentLinkAccess,
     userId: userFixture.id,
     deletedAt: null,
+    isFolderMember: false,
     collaborator: null,
     ...overrides,
   };
@@ -539,6 +544,26 @@ describe('openDocument', () => {
     });
   });
 
+  it('opens a document of the viewer\'s folder as their own', async () => {
+    getDocumentForViewerMock.mockResolvedValue(viewerDocument({
+      userId: otherUserId,
+      isFolderMember: true,
+    }));
+
+    const [error, document] = await openDocument(
+      documentFixture.id,
+      viewer,
+    );
+
+    expect(error).toBeNull();
+    expect(document).toMatchObject({
+      isOwner: true,
+      readOnly: false,
+      hasJoined: false,
+    });
+    expect(connectCollaboratorMock).not.toHaveBeenCalled();
+  });
+
   it('does not reconnect a returning visitor', async () => {
     getDocumentForViewerMock.mockResolvedValue(viewerDocument({
       userId: otherUserId,
@@ -788,6 +813,16 @@ describe('getLiveAccess', () => {
 
   it('lets the owner into a private document', async () => {
     getDocumentForViewerMock.mockResolvedValue(viewerDocument());
+
+    expect(await getLiveAccess(documentFixture.id, viewer))
+      .toStrictEqual({ readOnly: false });
+  });
+
+  it('lets a member of the document\'s folder edit like the owner', async () => {
+    getDocumentForViewerMock.mockResolvedValue(viewerDocument({
+      userId: otherUserId,
+      isFolderMember: true,
+    }));
 
     expect(await getLiveAccess(documentFixture.id, viewer))
       .toStrictEqual({ readOnly: false });
@@ -1239,16 +1274,17 @@ describe('getDocumentNavigation', () => {
   it('lists all documents and counts the folders from them', async () => {
     countDocumentsMock.mockResolvedValue({ owned: 1, deleted: 3 });
     getDocumentListMock.mockResolvedValue([
-      { id: 'own', userId: userFixture.id },
-      { id: 'shared', userId: otherUserId },
+      { id: 'own', userId: userFixture.id, isOwner: true },
+      { id: 'co-owned', userId: otherUserId, isOwner: true },
+      { id: 'shared', userId: otherUserId, isOwner: false },
     ]);
     getDeletedUserIdsMock.mockResolvedValueOnce([]);
 
     const navigation = await getDocumentNavigation(userFixture.id, 'all');
 
     expect(navigation.documents.map(({ id }) => id))
-      .toStrictEqual(['own', 'shared']);
-    expect(navigation.counts).toStrictEqual({ all: 2, shared: 1, deleted: 3 });
+      .toStrictEqual(['own', 'co-owned', 'shared']);
+    expect(navigation.counts).toStrictEqual({ all: 3, shared: 1, deleted: 3 });
     expect(navigation.ownedCount).toBe(1);
     expect(getSharedDocumentListMock).not.toHaveBeenCalled();
     expect(getDeletedDocumentListMock).not.toHaveBeenCalled();
@@ -1256,6 +1292,7 @@ describe('getDocumentNavigation', () => {
 
   it('lists the shared documents without loading all of them', async () => {
     countDocumentsMock.mockResolvedValue({ owned: 4, deleted: 0 });
+    countCoOwnedDocumentsMock.mockResolvedValueOnce(2);
     getSharedDocumentListMock.mockResolvedValue([
       { id: 'shared', userId: otherUserId },
     ]);
@@ -1264,7 +1301,7 @@ describe('getDocumentNavigation', () => {
     const navigation = await getDocumentNavigation(userFixture.id, 'shared');
 
     expect(navigation.documents.map(({ id }) => id)).toStrictEqual(['shared']);
-    expect(navigation.counts).toStrictEqual({ all: 5, shared: 1, deleted: 0 });
+    expect(navigation.counts).toStrictEqual({ all: 7, shared: 1, deleted: 0 });
     expect(getDocumentListMock).not.toHaveBeenCalled();
     expect(getDeletedDocumentListMock).not.toHaveBeenCalled();
   });
