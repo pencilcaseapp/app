@@ -414,7 +414,6 @@ describe('openDocument', () => {
       linkShared: false,
       linkAccess: 'view',
       isOwner: true,
-      owner: null,
       deleted: false,
       readOnly: false,
       hasJoined: false,
@@ -422,26 +421,6 @@ describe('openDocument', () => {
       assetUrls: {},
     });
     expect(connectCollaboratorMock).not.toHaveBeenCalled();
-  });
-
-  it('hands the account behind the document along', async () => {
-    getDocumentForViewerMock.mockResolvedValue(viewerDocument({
-      userId: otherUserId,
-      collaborator: invite('view', { accepted: true }),
-    }));
-    getUserMock.mockResolvedValueOnce({
-      id: otherUserId,
-      name: 'Ada Lovelace',
-      email: 'ada@example.com',
-      deletedAt: null,
-    });
-
-    const [, document] = await openDocument(documentFixture.id, viewer);
-
-    expect(document?.owner).toStrictEqual({
-      name: 'Ada Lovelace',
-      email: 'ada@example.com',
-    });
   });
 
   it('comes with a preview of what was last stored', async () => {

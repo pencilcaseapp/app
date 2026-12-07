@@ -34,13 +34,13 @@ export interface SharePanelProps {
   linkShared: boolean;
   linkAccess: DocumentLinkAccess;
   shareUrl: string;
-  owner: PersonWithAccess;
-  invited?: InvitedPerson[];
   /**
-   * For everybody the document does not belong to: they see how it is
-   * shared and can hand the link on, but change nothing.
+   * Whom the document belongs to, for the people list. `null` for
+   * everybody else: they see how the link is set and can hand it on, but
+   * change nothing and get no names.
    */
-  readOnly?: boolean;
+  owner: PersonWithAccess | null;
+  invited?: InvitedPerson[];
   /** Offer the paid plan instead of the features behind it. */
   showUpgrade?: boolean;
   /** The native apps sell nothing: the features stay hidden on the free
@@ -56,7 +56,6 @@ export const SharePanel: React.FC<SharePanelProps> = ({
   shareUrl,
   owner,
   invited = [],
-  readOnly,
   showUpgrade,
   isNativeApp,
   defaultOpen,
@@ -99,7 +98,7 @@ export const SharePanel: React.FC<SharePanelProps> = ({
     );
   };
 
-  const canInvite = !readOnly && !showUpgrade;
+  const readOnly = owner === null;
   const showsUpgradeTeaser = !readOnly && showUpgrade && !isNativeApp;
 
   // The link is always worth handing on: invited people open it whatever
@@ -147,17 +146,22 @@ export const SharePanel: React.FC<SharePanelProps> = ({
           onSharedChange={handleToggle}
           linkAccess={currentLinkAccess}
           onLinkAccessChange={handleLinkAccessChange}
-          hasInvitedPeople={invited.length > 0}
+          // Whoever sees a private document that is not theirs was
+          // invited to it.
+          hasInvitedPeople={readOnly || invited.length > 0}
           readOnly={readOnly}
         />
-        <Separator />
-        {canInvite && <InviteForm />}
-        <PeopleWithAccess
-          documentId={documentId}
-          owner={owner}
-          invited={invited}
-          readOnly={readOnly}
-        />
+        {owner && (
+          <>
+            <Separator />
+            {!showUpgrade && <InviteForm />}
+            <PeopleWithAccess
+              documentId={documentId}
+              owner={owner}
+              invited={invited}
+            />
+          </>
+        )}
         {showsUpgradeTeaser && (
           <UpgradeTeaser
             as={Link}

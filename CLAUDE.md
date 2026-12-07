@@ -441,11 +441,11 @@ by which of `email` and `access` happen to be set, and three check
 constraints hold each kind to its shape. Every query that means one kind
 filters on `source`; nothing reads emptiness as meaning. Everybody who
 is signed in and may open a document gets Share in the top bar. Only
-whom the document belongs to changes anything there: for the others
-`SharePanel` is `readOnly`, with the switch disabled, what the link and
-each person may do as plain copy, no invite form and the account behind
-the document (`openDocument`'s `owner`) named as its owner. A signed
-out visitor gets no panel and the loader hands them none of its people.
+whom the document belongs to changes anything there and sees the people
+with access: for the others the doc loader hands out neither the owner
+nor the invited people, and `SharePanel` without an `owner` shows the
+switch disabled, what the link allows as plain copy and Copy link. A
+signed out visitor gets no panel.
 
 **Folders — `folder_members`.** A folder belongs to its members, who all
 own it alike, and so does every document filed in it: `isOwnedBy` (in

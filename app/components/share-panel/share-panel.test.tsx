@@ -72,9 +72,8 @@ function renderSharePanel({
               linkShared={linkShared}
               linkAccess={linkAccess}
               shareUrl={shareUrl}
-              owner={owner}
+              owner={readOnly ? null : owner}
               invited={invited}
-              readOnly={readOnly}
               showUpgrade={showUpgrade}
               isNativeApp={isNativeApp}
               defaultOpen={defaultOpen}
@@ -694,15 +693,19 @@ describe('SharePanel', () => {
     expect(screen.getByText('Can edit')).toBeInTheDocument();
   });
 
-  test('lists the people for them without the access menus', () => {
-    renderSharePanel({ readOnly: true, invited: invitedPeople });
+  test('leaves the people with access out for them', () => {
+    renderSharePanel({ readOnly: true });
 
-    expect(screen.getByText('Ada Lovelace')).toBeInTheDocument();
-    expect(screen.getByText('Grace Hopper').closest('li'))
-      .toHaveTextContent('Can edit');
-    expect(screen.getAllByText('Invited')).toHaveLength(1);
-    expect(screen.queryByRole('button', { name: 'Access for Grace Hopper' }))
+    expect(screen.queryByRole('heading', { name: /People with access/ }))
       .not.toBeInTheDocument();
+    expect(screen.queryByText('Ada Lovelace')).not.toBeInTheDocument();
+  });
+
+  test('tells them a private document is open to invited people', () => {
+    renderSharePanel({ readOnly: true, linkShared: false });
+
+    expect(screen.getByText('Right now only invited people can open it'))
+      .toBeInTheDocument();
   });
 
   test('leaves the invite form out for them', () => {

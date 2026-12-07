@@ -144,20 +144,15 @@ export async function loader({ params, context, request }: Route.LoaderArgs) {
   }
 
   const isOwner = !!user && document.isOwner;
-  // Whoever the document belongs to is its owner in the share panel.
-  // Everybody else sees the account behind it there.
-  const owner = isOwner
-    ? { name: user.name, email: user.email }
-    : document.owner;
 
   return {
     ok: true as const,
     documentTitle: document.title,
     signInUrl: user ? null : getSignInUrl(documentUrl),
-    isOwner,
-    // A signed out visitor gets no share panel and none of its people.
-    owner: user ? owner : null,
-    invited: user ? await listInvitedCollaborators(params.id) : [],
+    isSignedIn: !!user,
+    // Only whom the document belongs to learns who else can open it.
+    owner: isOwner ? { name: user.name, email: user.email } : null,
+    invited: isOwner ? await listInvitedCollaborators(params.id) : [],
     hasSubscription: user?.hasSubscription ?? false,
     isNativeApp: isNativeAppRequest(request),
     linkShared: document.linkShared,
@@ -282,11 +277,11 @@ export default function ({ params, loaderData }: Route.ComponentProps) {
       signInUrl={loaderData.ok ? loaderData.signInUrl : null}
     />
   );
-  // Everybody signed in sees how the document is shared, and only whom
-  // it belongs to changes that.
+  // Everybody signed in sees how the link is set, and only whom the
+  // document belongs to changes that and sees the people.
   let topbarRight: ReactNode = null;
 
-  if (loaderData.ok && loaderData.owner && !deleted) {
+  if (loaderData.ok && loaderData.isSignedIn && !deleted) {
     topbarRight = (
       <SharePanel
         documentId={params.id}
@@ -295,7 +290,6 @@ export default function ({ params, loaderData }: Route.ComponentProps) {
         shareUrl={loaderData.shareUrl}
         owner={loaderData.owner}
         invited={loaderData.invited}
-        readOnly={!loaderData.isOwner}
         showUpgrade={!loaderData.hasSubscription}
         isNativeApp={loaderData.isNativeApp}
       />

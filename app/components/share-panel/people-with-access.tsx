@@ -28,8 +28,6 @@ export interface PeopleWithAccessProps {
   documentId: string;
   owner: PersonWithAccess;
   invited: InvitedPerson[];
-  /** Lists what everybody may do without the menus that change it. */
-  readOnly?: boolean;
 }
 
 const ACCESS_LABELS: Record<DocumentAccess, string> = {
@@ -46,7 +44,6 @@ export const PeopleWithAccess: FC<PeopleWithAccessProps> = ({
   documentId,
   owner,
   invited,
-  readOnly,
 }) => {
   return (
     <section>
@@ -68,28 +65,13 @@ export const PeopleWithAccess: FC<PeopleWithAccessProps> = ({
           person={owner}
           trailing={<AccessLabel>Owner</AccessLabel>}
         />
-        {invited.map((person) => {
-          if (readOnly) {
-            return (
-              <PersonRow
-                key={person.id}
-                person={person}
-                badge={person.pending && <InvitedBadge />}
-                trailing={(
-                  <AccessLabel>{ACCESS_LABELS[person.access]}</AccessLabel>
-                )}
-              />
-            );
-          }
-
-          return (
-            <InvitedPersonRow
-              key={person.id}
-              documentId={documentId}
-              person={person}
-            />
-          );
-        })}
+        {invited.map(person => (
+          <InvitedPersonRow
+            key={person.id}
+            documentId={documentId}
+            person={person}
+          />
+        ))}
       </ul>
     </section>
   );
@@ -150,7 +132,9 @@ const InvitedPersonRow: FC<{
   return (
     <PersonRow
       person={person}
-      badge={person.pending && <InvitedBadge />}
+      badge={person.pending && (
+        <Badge variant="neutral" size="small">Invited</Badge>
+      )}
       trailing={(
         <DropdownMenu isDropdownOnMobile>
           <DropdownMenuTrigger>
@@ -197,10 +181,6 @@ const InvitedPersonRow: FC<{
       )}
     />
   );
-};
-
-const InvitedBadge: FC = () => {
-  return <Badge variant="neutral" size="small">Invited</Badge>;
 };
 
 const PersonRow: FC<{
