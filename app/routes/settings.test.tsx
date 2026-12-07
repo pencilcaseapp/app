@@ -13,6 +13,7 @@ const openDocumentMock = vi.fn().mockResolvedValue([null, {
   title: 'The Document',
   linkShared: false,
   isOwner: true,
+  owners: [{ name: 'Ada Lovelace', email: 'ada@example.com' }],
   hasJoined: false,
 }]);
 
