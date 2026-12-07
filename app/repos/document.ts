@@ -221,14 +221,7 @@ export async function getDocumentList(userId: string, folderId?: string) {
     id: documents.id,
     title: documents.title,
     linkShared: documents.linkShared,
-    inviteShared: exists(
-      db.select({ one: sql`1` })
-        .from(documentCollaborators)
-        .where(and(
-          eq(documentCollaborators.documentId, documents.id),
-          eq(documentCollaborators.source, 'invite'),
-        )),
-    ).mapWith(Boolean),
+    inviteShared: hasInvites(),
     userId: documents.userId,
     isOwner: sql<boolean>`${isOwnedBy(userId)}`,
     folderId: documents.folderId,
@@ -280,9 +273,10 @@ export async function getDeletedDocumentList(userId: string) {
 /**
  * The documents of others the user has a collaborator row on, through an
  * invite or the link, most recently edited first, with when the user
- * pinned them. One filed in a folder of the user's is theirs, not shared
- * with them, and left out. The owner's account may
- * be deleted, which only the user repo knows, so the service filters those.
+ * pinned them and, like `getDocumentList`, who else can open them. One
+ * filed in a folder of the user's is theirs, not shared with them, and
+ * left out. The owner's account may be deleted, which only the user repo
+ * knows, so the service filters those.
  */
 export async function getSharedDocumentList(userId: string) {
   if (!isUuid(userId)) {
@@ -294,6 +288,8 @@ export async function getSharedDocumentList(userId: string) {
   return db.select({
     id: documents.id,
     title: documents.title,
+    linkShared: documents.linkShared,
+    inviteShared: hasInvites(),
     userId: documents.userId,
     pinnedAt: documentPins.pinnedAt,
   })
@@ -969,6 +965,18 @@ export async function removeViewerCollaborators(
       isViewerCollaborator(viewer),
     ))
     .returning({ id: documentCollaborators.id });
+}
+
+/** Whether anybody was invited to the document by e-mail. */
+function hasInvites() {
+  return exists(
+    db.select({ one: sql`1` })
+      .from(documentCollaborators)
+      .where(and(
+        eq(documentCollaborators.documentId, documents.id),
+        eq(documentCollaborators.source, 'invite'),
+      )),
+  ).mapWith(Boolean);
 }
 
 /** Joins the pin of the user onto each document, one row at most. */
