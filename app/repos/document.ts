@@ -433,35 +433,62 @@ export async function setDocumentLinkShared(
   return document;
 }
 
+/**
+ * Who is behind a document and where it is filed, for whoever it belongs
+ * to. A deleted one is left out.
+ */
+export async function getOwnedDocument(documentId: string, userId: string) {
+  if (!isUuid(documentId) || !isUuid(userId)) {
+    return undefined;
+  }
+
+  const [document] = await db
+    .select({
+      id: documents.id,
+      userId: documents.userId,
+      folderId: documents.folderId,
+    })
+    .from(documents)
+    .where(and(
+      eq(documents.id, documentId),
+      isOwnedBy(userId),
+      isNull(documents.deletedAt),
+    ));
+
+  return document;
+}
+
 export interface SetDocumentFolderInput {
   documentId: string;
-  ownerId: string;
+  /** Whoever moves it, who the document has to belong to. */
+  userId: string;
   /** `null` takes the document out of its folder. */
   folderId: string | null;
 }
 
 /**
- * Files the document in a folder, owner scoped like
- * `setDocumentLinkShared` and never for a deleted document. Whether the
- * folder is the owner's is the service's to check. Moving is not an
- * edit, so `updatedAt` stays.
+ * Files the document in a folder for whoever it belongs to, never a
+ * deleted one. Whoever moves it becomes the one behind it
+ * (`documents.user_id`): out of a folder it is theirs alone from then
+ * on. Whether the folder is theirs is the service's to check. Moving is
+ * not an edit, so `updatedAt` stays.
  */
 export async function setDocumentFolder(input: SetDocumentFolderInput) {
-  const { documentId, ownerId, folderId } = input;
+  const { documentId, userId, folderId } = input;
 
   if (
     !isUuid(documentId)
-    || !isUuid(ownerId)
+    || !isUuid(userId)
     || (folderId !== null && !isUuid(folderId))
   ) {
     return undefined;
   }
 
   const [document] = await db.update(documents)
-    .set({ folderId })
+    .set({ folderId, userId })
     .where(and(
       eq(documents.id, documentId),
-      eq(documents.userId, ownerId),
+      isOwnedBy(userId),
       isNull(documents.deletedAt),
     ))
     .returning({ id: documents.id, folderId: documents.folderId });

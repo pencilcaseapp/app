@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import type { FC, Ref } from 'react';
 import { CreateFolderDialog } from '~/components/create-folder-dialog/create-folder-dialog';
 import { FolderLimitDialog } from '~/components/folder-limit-dialog/folder-limit-dialog';
+import { MoveDocumentDialog } from '~/components/move-document-dialog/move-document-dialog';
 import { ReportDocumentDialog } from '~/components/report-document-dialog/report-document-dialog';
 import { useIsMobile } from '~/hooks/use-is-mobile';
 import {
@@ -23,6 +24,8 @@ import { DropdownMenuTrigger } from '~/ui/dropdown-menu/dropdown-menu-trigger';
 import { Icon } from '~/ui/icon/icon';
 import { Typography } from '~/ui/typography/typography';
 
+type MoveFolder = Pick<NavigationFolder, 'id' | 'name' | 'isShared'>;
+
 export type DocumentRowMenuProps = {
   document: DocumentToDelete;
   isPinned: boolean;
@@ -32,13 +35,14 @@ export type DocumentRowMenuProps = {
   onDeleteOpen: () => void;
   /** The delete sheet is gone, after a delete or a cancel. */
   onDeleteClosed: () => void;
-  /** Only whoever created a document moves it. */
-  canMove: boolean;
-  /** The user's own folders, which only their own documents move to. */
-  folders: { id: string; name: string }[];
+  /**
+   * The user's folders, which only their own documents move to. Moving
+   * to a shared one asks first.
+   */
+  folders: MoveFolder[];
   /** The folder the document is filed in. */
   folderId: string | null;
-  onMove: (folder: { id: string; name: string }) => void;
+  onMove: (folder: MoveFolder) => void;
   /** A folder was created from the menu, for the document to move to. */
   onMoveToNewFolder: (folder: NavigationFolder) => void;
   onRemoveFromFolder: () => void;
@@ -52,9 +56,9 @@ export type DocumentRowMenuProps = {
 
 /*
  * The menu of a document's row in the sidebar. On mobile the delete,
- * report and new folder sheets stack on the menu's own sheet, which takes
- * rendering them inside the menu, and Cancel goes back to the menu. A
- * delete, a report or a new folder closes both.
+ * report, move and new folder sheets stack on the menu's own sheet, which
+ * takes rendering them inside the menu, and Cancel goes back to the menu.
+ * A delete, a report, a move or a new folder closes both.
  */
 export const DocumentRowMenu: FC<DocumentRowMenuProps> = ({
   document,
@@ -63,7 +67,6 @@ export const DocumentRowMenu: FC<DocumentRowMenuProps> = ({
   triggerRef,
   onDeleteOpen,
   onDeleteClosed,
-  canMove,
   folders,
   folderId,
   onMove,
@@ -85,6 +88,9 @@ export const DocumentRowMenu: FC<DocumentRowMenuProps> = ({
   // The document moves once the dialog is gone: in a folder the move
   // takes the row out of the list, and the dialog along with it.
   const createdFolderRef = useRef<NavigationFolder>(undefined);
+  const [isMoveOpen, setIsMoveOpen] = useState(false);
+  const [sharedFolder, setSharedFolder] = useState<MoveFolder>();
+  const isMoveConfirmedRef = useRef(false);
 
   return (
     <DropdownMenu open={isMenuOpen} onOpenChange={setIsMenuOpen}>
@@ -96,7 +102,12 @@ export const DocumentRowMenu: FC<DocumentRowMenuProps> = ({
           onCloseAutoFocus={(event) => {
             // The menu closes as a dialog opens, and would take the focus
             // back from the dialog to its button.
-            if (isCreateFolderOpen || isFolderLimitOpen || isReportOpen) {
+            const isDialogOpen = isCreateFolderOpen
+              || isFolderLimitOpen
+              || isReportOpen
+              || isMoveOpen;
+
+            if (isDialogOpen) {
               event.preventDefault();
             }
           }}
@@ -104,7 +115,7 @@ export const DocumentRowMenu: FC<DocumentRowMenuProps> = ({
           <DropdownMenuItem as="button" onClick={onPinnedChange} icon="pin">
             {isPinned ? 'Unpin' : 'Pin'}
           </DropdownMenuItem>
-          {canMove && (
+          {document.isOwner && (
             <DropdownMenuSub>
               <DropdownMenuSubTrigger icon="space">
                 Move to
@@ -137,10 +148,21 @@ export const DocumentRowMenu: FC<DocumentRowMenuProps> = ({
                         'dark:aria-[current]:bg-pca-grey-700/50',
                         'max-sm:dark:aria-[current]:bg-pca-grey-800',
                       )}
-                      onSelect={() => {
-                        if (folder.id !== folderId) {
-                          onMove(folder);
+                      onSelect={(event) => {
+                        if (folder.id === folderId) {
+                          return;
                         }
+
+                        if (!folder.isShared) {
+                          onMove(folder);
+                          return;
+                        }
+
+                        if (isMobile) {
+                          event.preventDefault();
+                        }
+                        setSharedFolder(folder);
+                        setIsMoveOpen(true);
                       }}
                       trailing={folder.id === folderId && (
                         <Icon
@@ -235,6 +257,24 @@ export const DocumentRowMenu: FC<DocumentRowMenuProps> = ({
           onSent={() => setIsMenuOpen(false)}
         />
       )}
+      <MoveDocumentDialog
+        documentTitle={document.title}
+        folder={sharedFolder}
+        open={isMoveOpen}
+        onOpenChange={setIsMoveOpen}
+        onConfirmed={() => {
+          isMoveConfirmedRef.current = true;
+          setIsMenuOpen(false);
+        }}
+        onClosed={() => {
+          const isConfirmed = isMoveConfirmedRef.current;
+          isMoveConfirmedRef.current = false;
+
+          if (isConfirmed && sharedFolder) {
+            onMove(sharedFolder);
+          }
+        }}
+      />
       <CreateFolderDialog
         open={isCreateFolderOpen}
         onOpenChange={setIsCreateFolderOpen}

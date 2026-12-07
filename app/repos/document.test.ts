@@ -16,6 +16,7 @@ import {
   getCollaboratingDocumentIds,
   getDeletedDocumentList,
   getDocument,
+  getOwnedDocument,
   getDocumentAsset,
   getDocumentAssets,
   getDocumentForViewer,
@@ -664,15 +665,53 @@ describe('getDocumentList in a folder', () => {
   });
 });
 
+describe('getOwnedDocument', () => {
+  it('finds the document the user created', async () => {
+    const user = await createTestUser();
+    const document = await createDocumentWithTitle(user.id);
+
+    expect(await getOwnedDocument(document.id, user.id)).toStrictEqual({
+      id: document.id,
+      userId: user.id,
+      folderId: null,
+    });
+  });
+
+  it('finds a document of the user\'s folder somebody else created', async () => {
+    const creator = await createTestUser();
+    const member = await createTestUser();
+    const folder = await createTestFolder({ userId: creator.id });
+    await createTestFolderMember({ folderId: folder.id, userId: member.id });
+    const document = await createDocumentInFolder(creator.id, folder.id);
+
+    expect(await getOwnedDocument(document.id, member.id)).toStrictEqual({
+      id: document.id,
+      userId: creator.id,
+      folderId: folder.id,
+    });
+  });
+
+  it('finds neither somebody else\'s document nor a deleted one', async () => {
+    const user = await createTestUser();
+    const other = await createTestUser();
+    const theirs = await createDocumentWithTitle(other.id);
+    const deleted = await createDeletedDocument(user.id);
+
+    expect(await getOwnedDocument(theirs.id, user.id)).toBeUndefined();
+    expect(await getOwnedDocument(deleted.id, user.id)).toBeUndefined();
+    expect(await getOwnedDocument('nope', user.id)).toBeUndefined();
+  });
+});
+
 describe('setDocumentFolder', () => {
-  it('files the owner\'s document in a folder', async () => {
+  it('files the user\'s document in a folder', async () => {
     const user = await createTestUser();
     const folder = await createTestFolder({ userId: user.id });
     const document = await createDocumentWithTitle(user.id);
 
     const moved = await setDocumentFolder({
       documentId: document.id,
-      ownerId: user.id,
+      userId: user.id,
       folderId: folder.id,
     });
 
@@ -690,11 +729,31 @@ describe('setDocumentFolder', () => {
 
     const moved = await setDocumentFolder({
       documentId: document.id,
-      ownerId: user.id,
+      userId: user.id,
       folderId: null,
     });
 
     expect(moved).toStrictEqual({ id: document.id, folderId: null });
+  });
+
+  it('makes the member who takes a document out the one behind it', async () => {
+    const creator = await createTestUser();
+    const member = await createTestUser();
+    const folder = await createTestFolder({ userId: creator.id });
+    await createTestFolderMember({ folderId: folder.id, userId: member.id });
+    const document = await createDocumentInFolder(creator.id, folder.id);
+
+    const moved = await setDocumentFolder({
+      documentId: document.id,
+      userId: member.id,
+      folderId: null,
+    });
+
+    expect(moved).toStrictEqual({ id: document.id, folderId: null });
+    expect(await getDocument(document.id)).toMatchObject({
+      userId: member.id,
+      folderId: null,
+    });
   });
 
   it('leaves the document of somebody else alone', async () => {
@@ -705,7 +764,7 @@ describe('setDocumentFolder', () => {
 
     const moved = await setDocumentFolder({
       documentId: document.id,
-      ownerId: other.id,
+      userId: other.id,
       folderId: folder.id,
     });
 
@@ -720,7 +779,7 @@ describe('setDocumentFolder', () => {
 
     expect(await setDocumentFolder({
       documentId: document.id,
-      ownerId: user.id,
+      userId: user.id,
       folderId: folder.id,
     })).toBeUndefined();
   });
@@ -730,12 +789,12 @@ describe('setDocumentFolder', () => {
 
     expect(await setDocumentFolder({
       documentId: 'nope',
-      ownerId: user.id,
+      userId: user.id,
       folderId: null,
     })).toBeUndefined();
     expect(await setDocumentFolder({
       documentId: randomUUID(),
-      ownerId: user.id,
+      userId: user.id,
       folderId: 'nope',
     })).toBeUndefined();
   });

@@ -38,20 +38,34 @@ const MenuHarness: FC<
 };
 
 const folders = [
-  { id: '33333333-3333-3333-3333-333333333333', name: 'Clients' },
-  { id: '44444444-4444-4444-4444-444444444444', name: 'Personal' },
+  {
+    id: '33333333-3333-3333-3333-333333333333',
+    name: 'Clients',
+    isShared: false,
+  },
+  {
+    id: '44444444-4444-4444-4444-444444444444',
+    name: 'Personal',
+    isShared: false,
+  },
 ];
+
+const sharedFolder = {
+  id: '66666666-6666-6666-6666-666666666666',
+  name: 'Team',
+  isShared: true,
+};
 
 const newFolder = {
   id: '55555555-5555-5555-5555-555555555555',
   name: 'Drafts',
+  isShared: false,
   count: 0,
 };
 
 function renderMenu({
   onPinnedChange = vi.fn(),
   isOwner = true,
-  canMove = true,
   folderList = folders,
   folderId = null as string | null,
   isFolderLimitReached = false,
@@ -75,7 +89,6 @@ function renderMenu({
                 onPinnedChange={onPinnedChange}
                 onDeleteOpen={onDeleteOpen}
                 onDeleteClosed={onDeleteClosed}
-                canMove={canMove}
                 folders={folderList}
                 folderId={folderId}
                 onMove={onMove}
@@ -161,20 +174,39 @@ describe('DocumentRowMenu', () => {
       expect(onRemoveFromFolder).toHaveBeenCalledOnce();
     });
 
-    // The dropdown has no layout in happy-dom, which hides its items, so
-    // this opens the menu as the sheet.
-    test('is left out for a folder document somebody else created', async () => {
-      setViewportWidth(390);
-      const user = userEvent.setup();
-      renderMenu({ canMove: false });
+    test('asks before it moves the document to a shared folder', async () => {
+      const { onMove } = renderMenu({ folderList: [sharedFolder] });
 
-      await user.click(screen.getByRole('button', { name: 'Item options' }));
-      const menu = screen.getByRole('dialog', { name: 'Meeting notes' });
+      const user = await openMoveTo();
+      await user.click(await screen.findByRole('menuitem', { name: 'Team' }));
 
-      expect(within(menu).getByRole('button', { name: 'Delete' }))
-        .toBeInTheDocument();
-      expect(within(menu).queryByRole('group', { name: 'Move to' }))
-        .not.toBeInTheDocument();
+      const dialog
+        = await screen.findByRole('dialog', { name: 'Move to shared folder' });
+      expect(within(dialog).getByText(
+        'Everyone in “Team” will own “Meeting notes” and can edit, move and'
+        + ' delete it.',
+      )).toBeInTheDocument();
+      expect(onMove).not.toHaveBeenCalled();
+
+      await user.click(within(dialog).getByRole('button', { name: 'Move' }));
+
+      await vi.waitFor(() => {
+        expect(onMove).toHaveBeenCalledExactlyOnceWith(sharedFolder);
+      });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    test('moves nothing when the shared folder is cancelled', async () => {
+      const { onMove } = renderMenu({ folderList: [sharedFolder] });
+
+      const user = await openMoveTo();
+      await user.click(await screen.findByRole('menuitem', { name: 'Team' }));
+      await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+
+      await vi.waitFor(() => {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      });
+      expect(onMove).not.toHaveBeenCalled();
     });
 
     test('offers a new folder without folders yet', async () => {
@@ -283,7 +315,7 @@ describe('DocumentRowMenu', () => {
     test('does not move a document shared with the user', async () => {
       setViewportWidth(390);
       const user = userEvent.setup();
-      renderMenu({ isOwner: false, canMove: false });
+      renderMenu({ isOwner: false });
 
       await user.click(screen.getByRole('button', { name: 'Item options' }));
       const menu = screen.getByRole('dialog', { name: 'Meeting notes' });

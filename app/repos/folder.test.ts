@@ -33,7 +33,7 @@ describe('createFolder', () => {
     const folder = await createFolder({ userId: user.id, name: 'Work' });
 
     expect(await getUserFolder(user.id, folder!.id))
-      .toStrictEqual({ id: folder!.id, name: 'Work' });
+      .toStrictEqual({ id: folder!.id, name: 'Work', isShared: false });
   });
 
   it('creates nothing for an invalid user id', async () => {
@@ -48,7 +48,7 @@ describe('getUserFolder', () => {
     const folder = await createTestFolder({ userId: user.id, name: 'Work' });
 
     expect(await getUserFolder(user.id, folder.id))
-      .toStrictEqual({ id: folder.id, name: 'Work' });
+      .toStrictEqual({ id: folder.id, name: 'Work', isShared: false });
   });
 
   it('finds a folder somebody else created for a member', async () => {
@@ -58,7 +58,9 @@ describe('getUserFolder', () => {
     await createTestFolderMember({ folderId: folder.id, userId: user.id });
 
     expect(await getUserFolder(user.id, folder.id))
-      .toStrictEqual({ id: folder.id, name: 'Work' });
+      .toStrictEqual({ id: folder.id, name: 'Work', isShared: true });
+    expect(await getUserFolder(other.id, folder.id))
+      .toMatchObject({ isShared: true });
   });
 
   it('does not find the folder of somebody else', async () => {
@@ -101,7 +103,7 @@ describe('renameFolder', () => {
     await renameFolder({ id: folder.id, userId: user.id, name: 'Clients' });
 
     expect(await getUserFolders(other.id)).toStrictEqual([
-      { id: folder.id, name: 'Clients' },
+      { id: folder.id, name: 'Clients', isShared: true },
     ]);
   });
 
@@ -116,7 +118,7 @@ describe('renameFolder', () => {
       name: 'Mine',
     })).toBeUndefined();
     expect(await getUserFolders(other.id)).toStrictEqual([
-      { id: folder.id, name: 'Work' },
+      { id: folder.id, name: 'Work', isShared: false },
     ]);
   });
 
@@ -199,9 +201,22 @@ describe('getUserFolders', () => {
     await createTestFolder({ userId: other.id });
 
     expect(await getUserFolders(user.id)).toStrictEqual([
-      { id: fuchs.id, name: 'Fuchs' },
-      { id: hase.id, name: 'hase' },
-      { id: igel.id, name: 'Igel' },
+      { id: fuchs.id, name: 'Fuchs', isShared: false },
+      { id: hase.id, name: 'hase', isShared: false },
+      { id: igel.id, name: 'Igel', isShared: false },
+    ]);
+  });
+
+  it('marks the folders somebody else is a member of too', async () => {
+    const user = await createTestUser();
+    const other = await createTestUser();
+    const own = await createTestFolder({ userId: user.id, name: 'Own' });
+    const team = await createTestFolder({ userId: user.id, name: 'Team' });
+    await createTestFolderMember({ folderId: team.id, userId: other.id });
+
+    expect(await getUserFolders(user.id)).toStrictEqual([
+      { id: own.id, name: 'Own', isShared: false },
+      { id: team.id, name: 'Team', isShared: true },
     ]);
   });
 

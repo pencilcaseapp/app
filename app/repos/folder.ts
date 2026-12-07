@@ -1,4 +1,4 @@
-import { and, asc, count, eq, exists, sql } from 'drizzle-orm';
+import { and, asc, count, eq, exists, ne, sql } from 'drizzle-orm';
 import { validate as isUuid } from 'uuid';
 import { db, type Executor } from '~/db';
 import { folderMembers, folders } from '~/db/schema';
@@ -31,7 +31,11 @@ export async function getUserFolder(userId: string, folderId: string) {
   }
 
   const [folder] = await db
-    .select({ id: folders.id, name: folders.name })
+    .select({
+      id: folders.id,
+      name: folders.name,
+      isShared: hasOtherMember(userId),
+    })
     .from(folders)
     .where(and(eq(folders.id, folderId), hasMember(userId)));
 
@@ -97,7 +101,11 @@ export async function getUserFolders(userId: string) {
   }
 
   return db
-    .select({ id: folders.id, name: folders.name })
+    .select({
+      id: folders.id,
+      name: folders.name,
+      isShared: hasOtherMember(userId),
+    })
     .from(folders)
     .where(hasMember(userId))
     .orderBy(
@@ -132,4 +140,17 @@ function hasMember(userId: string) {
     ));
 
   return exists(membership);
+}
+
+/** Somebody else is a member too, which makes the folder a shared one. */
+function hasOtherMember(userId: string) {
+  const otherMembership = db
+    .select({ id: folderMembers.id })
+    .from(folderMembers)
+    .where(and(
+      eq(folderMembers.folderId, folders.id),
+      ne(folderMembers.userId, userId),
+    ));
+
+  return sql<boolean>`${exists(otherMembership)}`;
 }

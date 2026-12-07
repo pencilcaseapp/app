@@ -451,8 +451,13 @@ free plan counts. Every member renames the folder, creates documents in
 it and deletes any of them (`softDeleteDocument`), and their row menu
 is the owner's. A deleted document stays filed in its folder, so it
 shows in every member's Deleted and any of them restores it, back into
-the folder. Moving and sharing a document still go by
-`documents.user_id`.
+the folder. Each of them moves a document as well (`moveDocument`). A
+folder somebody else is a member of is `isShared`, and the row menu
+asks before a document moves into one (`MoveDocumentDialog`), because
+it then belongs to everyone in it. Whoever takes a document out of a
+folder becomes its `documents.user_id` and the only one it belongs to,
+and the others' live connections close. Sharing a document still goes
+by `documents.user_id`.
 
 **Inviting by e-mail — `app/services/document.ts`.** The share
 panel's invite form (`app/components/share-panel/invite-form.tsx`, the

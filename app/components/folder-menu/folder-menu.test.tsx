@@ -7,7 +7,12 @@ import { LeavingDocumentProvider } from '~/contexts/leaving-document';
 import { setViewportWidth } from '~/utils/testing';
 import { FolderMenu, type FolderMenuProps } from './folder-menu';
 
-const folder = { id: '0b7a6c1e-3f0d-4e8a-9b52-6d1f2c3a4b5c', name: 'Work', count: 3 };
+const folder = {
+  id: '0b7a6c1e-3f0d-4e8a-9b52-6d1f2c3a4b5c',
+  name: 'Work',
+  isShared: false,
+  count: 3,
+};
 
 function renderMenu(props: Omit<FolderMenuProps, 'folder'> = {}) {
   const Stub = createRoutesStub([
