@@ -71,7 +71,7 @@ export const SubscriptionUpgrade: FC<SubscriptionUpgradeProps> = ({
         <PlanOverview
           image="flying-docs"
           headline={headlineFor(documentCount)}
-          subheadline="Unlimited docs, and you decide who gets in."
+          subheadline="Unlimited docs and folders, and you decide who gets in."
           currentPlan="free"
         >
           <Typography

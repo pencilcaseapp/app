@@ -1,4 +1,4 @@
-import { FREE_DOCUMENT_LIMIT } from './subscription';
+import { FREE_DOCUMENT_LIMIT, FREE_FOLDER_LIMIT } from './subscription';
 
 /*
  * The plans as the pricing cards show them, kept in one place so the
@@ -10,12 +10,13 @@ export const FREE_PLAN = {
   period: '/ year',
   features: [
     `${FREE_DOCUMENT_LIMIT} docs`,
+    `${FREE_FOLDER_LIMIT} folders`,
     'Hosted in the EU',
     'Support small tech',
     'No tracking',
   ],
   missingFeatures: [
-    'Unlimited docs',
+    'Unlimited docs and folders',
     'Access control for collaboration',
   ],
   finePrint: 'Free plan for life.',
@@ -26,7 +27,7 @@ export const PRO_PLAN = {
   amount: '25 €',
   period: '/ year',
   features: [
-    'Unlimited docs',
+    'Unlimited docs and folders',
     'Access control for collaboration',
     'Hosted in the EU',
     'No tracking',
@@ -46,6 +47,7 @@ export const PLAN_MATRIX_PLANS = [
 
 export const PLAN_MATRIX_ROWS = [
   { label: 'Docs', cells: [String(FREE_DOCUMENT_LIMIT), 'Unlimited'] },
+  { label: 'Folders', cells: [String(FREE_FOLDER_LIMIT), 'Unlimited'] },
   { label: 'Access control for collaboration', cells: [false, true] },
   { label: 'Hosted in the EU', cells: [true, true] },
   { label: 'No tracking', cells: [true, true] },

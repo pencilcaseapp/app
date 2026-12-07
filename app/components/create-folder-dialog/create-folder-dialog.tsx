@@ -31,6 +31,8 @@ export interface CreateFolderDialogProps {
   onCreated: (folder: NavigationFolder) => void;
   /** The dialog has closed and finished animating out. */
   onClosed?: () => void;
+  /** Shown below the name, like how many folders the free plan has. */
+  hint?: string;
 }
 
 /*
@@ -44,6 +46,7 @@ export const CreateFolderDialog: FC<CreateFolderDialogProps> = ({
   onOpenChange,
   onCreated,
   onClosed,
+  hint,
 }) => {
   const [closings, setClosings] = useState(0);
 
@@ -65,6 +68,7 @@ export const CreateFolderDialog: FC<CreateFolderDialogProps> = ({
         <CreateFolderForm
           // Starts afresh each time it opens.
           key={closings}
+          hint={hint}
           onCreated={(folder) => {
             onCreated(folder);
             onOpenChange(false);
@@ -76,8 +80,8 @@ export const CreateFolderDialog: FC<CreateFolderDialogProps> = ({
 };
 
 const CreateFolderForm: FC<
-  Pick<CreateFolderDialogProps, 'onCreated'>
-> = ({ onCreated }) => {
+  Pick<CreateFolderDialogProps, 'onCreated' | 'hint'>
+> = ({ onCreated, hint }) => {
   const fetcher = useFetcher<typeof createFolderAction>();
   const handledRef = useRef(fetcher.data);
   const form = useAppForm({
@@ -97,6 +101,8 @@ const CreateFolderForm: FC<
     handledRef.current = fetcher.data;
     onCreated(fetcher.data.folder);
   }, [fetcher.data, onCreated]);
+
+  const error = fetcher.data && !fetcher.data.ok ? fetcher.data.error : null;
 
   return (
     <ResponsiveDialogContentInner
@@ -132,9 +138,21 @@ const CreateFolderForm: FC<
                 data-lpignore="true"
                 enterKeyHint="done"
                 maxLength={MAX_FOLDER_NAME_LENGTH}
+                hint={hint}
               />
             )}
           </form.AppField>
+          {error && (
+            <Typography
+              as="p"
+              variant="bodyTiny"
+              textColorLight="red-500"
+              textColorDark="red-500"
+              role="alert"
+            >
+              {error}
+            </Typography>
+          )}
         </div>
       </ControlledForm>
     </ResponsiveDialogContentInner>

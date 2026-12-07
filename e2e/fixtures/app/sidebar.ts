@@ -73,8 +73,14 @@ export class Sidebar {
   /** Creates a document through the sidebar and waits until it is open. */
   async createDocument(): Promise<void> {
     const from = this.page.url();
+    // The open document's editor stays a moment after the URL changed,
+    // and waiting for the new one to sync would find the old one.
+    const previousEditor = await this.page
+      .locator('[data-lexical-editor]')
+      .elementHandle();
     await this.page.getByRole('link', { name: 'Create Doc' }).click();
     await this.page.waitForURL(url => url.href !== from);
+    await previousEditor?.waitForElementState('hidden');
   }
 
   /**

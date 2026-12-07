@@ -51,6 +51,9 @@ function renderMenu({
   isOwner = true,
   folderList = folders,
   folderId = null as string | null,
+  isFolderLimitReached = false,
+  checkoutUrl = undefined as string | undefined,
+  newFolderHint = undefined as string | undefined,
 } = {}) {
   const onDeleteOpen = vi.fn();
   const onDeleteClosed = vi.fn();
@@ -73,6 +76,9 @@ function renderMenu({
               onMove={onMove}
               onMoveToNewFolder={onMoveToNewFolder}
               onRemoveFromFolder={onRemoveFromFolder}
+              isFolderLimitReached={isFolderLimitReached}
+              checkoutUrl={checkoutUrl}
+              newFolderHint={newFolderHint}
             />
           </LeavingDocumentProvider>
         </AuthenticityTokenProvider>
@@ -186,6 +192,51 @@ describe('DocumentRowMenu', () => {
         expect(screen.queryByRole('menu')).not.toBeInTheDocument();
       });
       expect(screen.getByLabelText('Name')).toHaveFocus();
+    });
+
+    test('shows the free plan hint in the new folder dialog', async () => {
+      renderMenu({ newFolderHint: 'Folder 2 of 2 on the free plan.' });
+
+      const user = await openMoveTo();
+      await user.click(
+        await screen.findByRole('menuitem', { name: 'New folder' }),
+      );
+
+      expect(await screen.findByText('Folder 2 of 2 on the free plan.'))
+        .toBeInTheDocument();
+    });
+
+    test('opens the upgrade dialog at the folder limit', async () => {
+      const { onMoveToNewFolder } = renderMenu({
+        isFolderLimitReached: true,
+        checkoutUrl: '/doc/123/checkout',
+      });
+
+      const user = await openMoveTo();
+      const newFolderItem
+        = await screen.findByRole('menuitem', { name: 'New folder Pro' });
+      await user.click(newFolderItem);
+
+      expect(await screen.findByRole('dialog', { name: 'Upgrade to Pro' }))
+        .toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Need more folders?' }))
+        .toBeInTheDocument();
+      expect(screen.queryByLabelText('Name')).not.toBeInTheDocument();
+      expect(onMoveToNewFolder).not.toHaveBeenCalled();
+    });
+
+    test('shows no Pro badge at the limit in the native apps', async () => {
+      renderMenu({ isFolderLimitReached: true });
+
+      const user = await openMoveTo();
+      await user.click(
+        await screen.findByRole('menuitem', { name: 'New folder' }),
+      );
+
+      expect(await screen.findByRole('dialog', { name: 'New folder' }))
+        .toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Folder limit reached.' }))
+        .toBeInTheDocument();
     });
 
     test('moves nothing when the new folder is cancelled', async () => {
