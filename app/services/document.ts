@@ -32,6 +32,7 @@ import { closeDocumentConnections } from '~/live/connections';
 import {
   acceptInvite,
   connectCollaborator,
+  countCoOwnedDocuments,
   countDocuments,
   countFolderDocuments,
   countOwnedDocuments,
@@ -813,6 +814,7 @@ export async function reportDocument(
 type DocumentAccessInfo = Pick<
   DocumentForViewer,
   | 'userId'
+  | 'isFolderMember'
   | 'linkShared'
   | 'linkAccess'
   | 'deletedAt'
@@ -890,7 +892,7 @@ export interface NavigationDocument {
 export interface NavigationFolder {
   id: string;
   name: string;
-  /** The user's documents filed in it, deleted ones left out. */
+  /** The documents filed in it, deleted ones left out. */
   count: number;
 }
 
@@ -903,7 +905,7 @@ export interface DocumentNavigation {
   documents: NavigationDocument[];
   ownedCount: number;
   counts: Record<DocumentFolder, number>;
-  /** The user's own folders. */
+  /** The folders the user is a member of. */
   folders: NavigationFolder[];
 }
 
@@ -911,9 +913,10 @@ export interface DocumentNavigation {
  * The documents of one folder of the navigation and how many each folder
  * holds. Only the open folder's documents are loaded: all documents
  * holds the user's own and the shared ones, so its count is the sum of
- * the two and does not need its list. `ownedCount` is what the free
- * plan's meter counts. A folder of the user's own lists the user's
- * documents filed in it.
+ * the two and does not need its list. The user's own are the ones they
+ * created and the ones others filed in a folder they are a member of.
+ * `ownedCount` is what the free plan's meter counts, the ones they
+ * created. A folder lists the documents filed in it.
  */
 export async function getDocumentNavigation(
   userId: string,
@@ -937,7 +940,7 @@ export async function getDocumentNavigation(
       countDocuments(userId),
       getDocumentList(userId),
     ]);
-    const shared = documents.filter(document => document.userId !== userId);
+    const shared = documents.filter(document => !document.isOwner);
 
     return {
       folder,
@@ -952,8 +955,9 @@ export async function getDocumentNavigation(
     };
   }
 
-  const [counts, shared, listed] = await Promise.all([
+  const [counts, coOwnedCount, shared, listed] = await Promise.all([
     countDocuments(userId),
+    countCoOwnedDocuments(userId),
     getSharedDocumentList(userId),
     listFolderDocuments(userId, folder),
   ]);
@@ -963,7 +967,7 @@ export async function getDocumentNavigation(
     documents: folder === 'shared' ? shared : listed,
     ownedCount: counts.owned,
     counts: {
-      all: counts.owned + shared.length,
+      all: counts.owned + coOwnedCount + shared.length,
       shared: shared.length,
       deleted: counts.deleted,
     },
@@ -1144,8 +1148,16 @@ export async function deleteFolder(user: { id: string }, folderId: string) {
   return deleted;
 }
 
+/**
+ * A document belongs to whoever created it and to every member of the
+ * folder it is filed in.
+ */
 function isOwnedBy(document: DocumentAccessInfo, viewer?: DocumentViewer) {
-  return !!viewer && document.userId === viewer.id;
+  if (!viewer) {
+    return false;
+  }
+
+  return document.userId === viewer.id || document.isFolderMember;
 }
 
 /**

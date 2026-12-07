@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   acceptInvite,
   connectCollaborator,
+  countCoOwnedDocuments,
   countDocuments,
   countFolderDocuments,
   countOwnedDocuments,
@@ -53,7 +54,10 @@ import {
   pinTestDocument,
 } from '~/test/data-factories/document';
 import { createTestAsset } from '~/test/data-factories/document-asset';
-import { createTestFolder } from '~/test/data-factories/folder';
+import {
+  createTestFolder,
+  createTestFolderMember,
+} from '~/test/data-factories/folder';
 import { createTestUser } from '~/test/data-factories/user';
 
 async function getPins(userId: string) {
@@ -321,6 +325,7 @@ describe('getDocumentList', () => {
         linkShared: false,
         inviteShared: false,
         userId: user.id,
+        isOwner: true,
         folderId: null,
         pinnedAt: null,
       },
@@ -330,6 +335,7 @@ describe('getDocumentList', () => {
         linkShared: false,
         inviteShared: false,
         userId: user.id,
+        isOwner: true,
         folderId: null,
         pinnedAt: null,
       },
@@ -351,6 +357,7 @@ describe('getDocumentList', () => {
       linkShared: false,
       inviteShared: false,
       userId: collaborator.id,
+      isOwner: true,
       folderId: null,
       pinnedAt: null,
     });
@@ -360,9 +367,25 @@ describe('getDocumentList', () => {
       linkShared: true,
       inviteShared: false,
       userId: owner.id,
+      isOwner: false,
       folderId: null,
       pinnedAt: null,
     });
+  });
+
+  it('lists what others filed in a folder of the user\'s as their own', async () => {
+    const user = await createTestUser();
+    const other = await createTestUser();
+    const folder = await createTestFolder({ userId: other.id });
+    await createTestFolderMember({ folderId: folder.id, userId: user.id });
+    const document = await createDocumentInFolder(other.id, folder.id);
+
+    expect(await getDocumentList(user.id)).toMatchObject([
+      { id: document.id, userId: other.id, isOwner: true },
+    ]);
+    expect(await getDocumentList(user.id, folder.id)).toMatchObject([
+      { id: document.id },
+    ]);
   });
 
   it('does not duplicate a document that is both owned and connected', async () => {
@@ -389,6 +412,7 @@ describe('getDocumentList', () => {
         linkShared: false,
         inviteShared: false,
         userId: user.id,
+        isOwner: true,
         folderId: null,
         pinnedAt: null,
       },
@@ -492,6 +516,17 @@ describe('getDeletedDocumentList', () => {
 });
 
 describe('getSharedDocumentList', () => {
+  it('leaves out a document filed in a folder of the user\'s', async () => {
+    const user = await createTestUser();
+    const other = await createTestUser();
+    const folder = await createTestFolder({ userId: other.id });
+    await createTestFolderMember({ folderId: folder.id, userId: user.id });
+    const document = await createDocumentInFolder(other.id, folder.id);
+    await connectDocumentCollaborator(document.id, user.id);
+
+    expect(await getSharedDocumentList(user.id)).toStrictEqual([]);
+  });
+
   it('returns the documents of others shared with the user', async () => {
     const owner = await createTestUser();
     const user = await createTestUser();
@@ -708,8 +743,48 @@ describe('countFolderDocuments', () => {
     ]));
   });
 
+  it('counts what others filed in a folder of the user\'s', async () => {
+    const user = await createTestUser();
+    const other = await createTestUser();
+    const folder = await createTestFolder({ userId: other.id });
+    await createTestFolderMember({ folderId: folder.id, userId: user.id });
+    await createDocumentInFolder(other.id, folder.id);
+    await createDocumentInFolder(user.id, folder.id);
+
+    expect(await countFolderDocuments(user.id))
+      .toStrictEqual(new Map([[folder.id, 2]]));
+  });
+
+  it('leaves out the folders the user is not a member of', async () => {
+    const user = await createTestUser();
+    const other = await createTestUser();
+    const folder = await createTestFolder({ userId: other.id });
+    await createDocumentInFolder(other.id, folder.id);
+
+    expect(await countFolderDocuments(user.id)).toStrictEqual(new Map());
+  });
+
   it('counts nothing for an invalid id', async () => {
     expect(await countFolderDocuments('nope')).toStrictEqual(new Map());
+  });
+});
+
+describe('countCoOwnedDocuments', () => {
+  it('counts what others filed in the folders of the user', async () => {
+    const user = await createTestUser();
+    const other = await createTestUser();
+    const folder = await createTestFolder({ userId: other.id });
+    await createTestFolderMember({ folderId: folder.id, userId: user.id });
+    await createDocumentInFolder(other.id, folder.id);
+    await createDocumentInFolder(other.id, folder.id, new Date());
+    await createDocumentInFolder(user.id, folder.id);
+    await createDocumentWithTitle(other.id);
+
+    expect(await countCoOwnedDocuments(user.id)).toBe(1);
+  });
+
+  it('counts nothing for an invalid id', async () => {
+    expect(await countCoOwnedDocuments('nope')).toBe(0);
   });
 });
 
@@ -1015,6 +1090,22 @@ describe('removeLinkCollaborators', () => {
 });
 
 describe('getDocumentForViewer', () => {
+  it('tells a member of the folder the document is filed in', async () => {
+    const owner = await createTestUser();
+    const member = await createTestUser();
+    const stranger = await createTestUser();
+    const folder = await createTestFolder({ userId: owner.id });
+    await createTestFolderMember({ folderId: folder.id, userId: member.id });
+    const document = await createDocumentInFolder(owner.id, folder.id);
+
+    expect(await getDocumentForViewer(document.id, viewerOf(member)))
+      .toMatchObject({ isFolderMember: true });
+    expect(await getDocumentForViewer(document.id, viewerOf(stranger)))
+      .toMatchObject({ isFolderMember: false });
+    expect(await getDocumentForViewer(document.id))
+      .toMatchObject({ isFolderMember: false });
+  });
+
   it('returns the document with the collaborator row of the viewer', async () => {
     const owner = await createTestUser();
     const collaborator = await createTestUser();
@@ -1028,6 +1119,7 @@ describe('getDocumentForViewer', () => {
         linkAccess: 'view',
         userId: owner.id,
         deletedAt: null,
+        isFolderMember: false,
         collaborator: null,
       });
 

@@ -10,6 +10,7 @@ import {
   isNull,
   lt,
   ne,
+  not,
   or,
   sql,
   type InferSelectModel,
@@ -26,6 +27,7 @@ import {
   documentCollaborators,
   documentPins,
   documents,
+  folderMembers,
   users,
 } from '~/db/schema';
 
@@ -79,8 +81,10 @@ export async function getDocument(id: string) {
  * query. The row is theirs by user id, or by address for an invite nobody
  * has accepted yet — an invite the viewer accepted and a connection they
  * made through the link can both exist for a moment, and the invite is
- * the one that counts. Leaves out `content`, which only the live server
- * needs.
+ * the one that counts. `isFolderMember` says whether the viewer is a
+ * member of the folder the document is filed in, which makes it theirs
+ * like the one who created it. Leaves out `content`, which only the live
+ * server needs.
  */
 export async function getDocumentForViewer(
   id: string,
@@ -90,9 +94,9 @@ export async function getDocumentForViewer(
     return undefined;
   }
 
-  const isViewer = viewer && isUuid(viewer.id)
-    ? isViewerCollaborator(viewer)
-    : sql`FALSE`;
+  const hasViewer = viewer !== undefined && isUuid(viewer.id);
+  const isViewer = hasViewer ? isViewerCollaborator(viewer) : sql`FALSE`;
+  const isFolderMember = hasViewer ? isInFolderOf(viewer.id) : sql`FALSE`;
 
   const rows = await db.select({
     id: documents.id,
@@ -101,6 +105,7 @@ export async function getDocumentForViewer(
     linkAccess: documents.linkAccess,
     userId: documents.userId,
     deletedAt: documents.deletedAt,
+    isFolderMember: sql<boolean>`${isFolderMember}`,
     collaborator: {
       id: documentCollaborators.id,
       source: documentCollaborators.source,
@@ -132,6 +137,26 @@ function isViewerCollaborator(viewer: DocumentViewer) {
       eq(documentCollaborators.email, viewer.email),
     ),
   );
+}
+
+/** The user is a member of the folder the document is filed in. */
+function isInFolderOf(userId: string) {
+  return exists(
+    db.select({ one: sql`1` })
+      .from(folderMembers)
+      .where(and(
+        eq(folderMembers.folderId, documents.folderId),
+        eq(folderMembers.userId, userId),
+      )),
+  );
+}
+
+/**
+ * The document is the user's: they created it, or it is filed in a folder
+ * they are a member of, whose documents belong to every member alike.
+ */
+function isOwnedBy(userId: string) {
+  return or(eq(documents.userId, userId), isInFolderOf(userId));
 }
 
 export type DocumentForViewer
@@ -166,6 +191,8 @@ export async function getInvitedCollaborators(documentId: string) {
 
 /**
  * The documents the user owns or collaborates on, deleted ones left out.
+ * `isOwner` tells the two apart: the user created it or is a member of
+ * its folder.
  * `inviteShared` says whether anybody was invited to the document by
  * e-mail, which the navigation marks alongside `linkShared`: it rides
  * along as a correlated `EXISTS` so the list still costs one query
@@ -190,6 +217,7 @@ export async function getDocumentList(userId: string, folderId?: string) {
         )),
     ).mapWith(Boolean),
     userId: documents.userId,
+    isOwner: sql<boolean>`${isOwnedBy(userId)}`,
     folderId: documents.folderId,
     pinnedAt: documentPins.pinnedAt,
   })
@@ -199,7 +227,7 @@ export async function getDocumentList(userId: string, folderId?: string) {
       isNull(documents.deletedAt),
       folderId === undefined ? undefined : eq(documents.folderId, folderId),
       or(
-        eq(documents.userId, userId),
+        isOwnedBy(userId),
         exists(
           db.select({ one: sql`1` })
             .from(documentCollaborators)
@@ -238,7 +266,8 @@ export async function getDeletedDocumentList(userId: string) {
 /**
  * The documents of others the user has a collaborator row on, through an
  * invite or the link, most recently edited first, with when the user
- * pinned them. The owner's account may
+ * pinned them. One filed in a folder of the user's is theirs, not shared
+ * with them, and left out. The owner's account may
  * be deleted, which only the user repo knows, so the service filters those.
  */
 export async function getSharedDocumentList(userId: string) {
@@ -259,7 +288,7 @@ export async function getSharedDocumentList(userId: string) {
     .leftJoin(documentPins, isPinnedBy(userId))
     .where(and(
       eq(documentCollaborators.userId, userId),
-      ne(documents.userId, userId),
+      not(isOwnedBy(userId)),
       isNull(documents.deletedAt),
     ))
     .orderBy(desc(documents.updatedAt));
@@ -287,8 +316,28 @@ export async function countDocuments(userId: string) {
 }
 
 /**
- * How many of the user's own documents each of their folders holds,
- * deleted ones left out. A folder without any is not listed.
+ * How many documents somebody else created are the user's through a
+ * folder they are a member of, deleted ones left out.
+ */
+export async function countCoOwnedDocuments(userId: string) {
+  if (!isUuid(userId)) {
+    return 0;
+  }
+
+  const [row] = await db.select({ count: count() })
+    .from(documents)
+    .where(and(
+      ne(documents.userId, userId),
+      isInFolderOf(userId),
+      isNull(documents.deletedAt),
+    ));
+
+  return row?.count ?? 0;
+}
+
+/**
+ * How many documents each of the user's folders holds, whoever created
+ * them, deleted ones left out. A folder without any is not listed.
  */
 export async function countFolderDocuments(userId: string) {
   if (!isUuid(userId)) {
@@ -301,9 +350,8 @@ export async function countFolderDocuments(userId: string) {
   })
     .from(documents)
     .where(and(
-      eq(documents.userId, userId),
+      isInFolderOf(userId),
       isNull(documents.deletedAt),
-      isNotNull(documents.folderId),
     ))
     .groupBy(documents.folderId);
 
