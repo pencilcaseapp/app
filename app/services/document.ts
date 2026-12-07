@@ -917,9 +917,8 @@ export async function getSharedDocumentList(userId: string) {
 }
 
 /**
- * A document in the navigation. Only all documents says who else can
- * open it: the shared ones are shared by definition and the deleted ones
- * no longer are.
+ * A document in the navigation. The deleted ones do not say who else can
+ * open them: deleting turns the link off.
  */
 export interface NavigationDocument {
   id: string;

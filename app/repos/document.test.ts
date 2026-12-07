@@ -600,12 +600,16 @@ describe('getSharedDocumentList', () => {
     expect(documents).toContainEqual({
       id: linked.id,
       title: linked.title,
+      linkShared: true,
+      inviteShared: false,
       userId: owner.id,
       pinnedAt: null,
     });
     expect(documents).toContainEqual({
       id: invited.id,
       title: invited.title,
+      linkShared: false,
+      inviteShared: true,
       userId: owner.id,
       pinnedAt: null,
     });
