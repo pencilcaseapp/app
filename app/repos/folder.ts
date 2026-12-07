@@ -79,6 +79,55 @@ export async function deleteFolder(
   return folder;
 }
 
+export interface FolderMemberInput {
+  folderId: string;
+  userId: string;
+}
+
+/**
+ * Takes a member out of a folder others are in too, and names who has
+ * been in it longest of those who stay. Undefined when the user is not a
+ * member or the only one, who deletes the folder instead. Pass a
+ * transaction: the folder is locked first, so two members leaving at
+ * once cannot both be the last to go.
+ */
+export async function removeFolderMember(
+  input: FolderMemberInput,
+  executor: Executor,
+) {
+  const { folderId, userId } = input;
+
+  if (!isUuid(folderId) || !isUuid(userId)) {
+    return undefined;
+  }
+
+  await executor
+    .select({ id: folders.id })
+    .from(folders)
+    .where(eq(folders.id, folderId))
+    .for('update');
+
+  const members = await executor
+    .select({ userId: folderMembers.userId })
+    .from(folderMembers)
+    .where(eq(folderMembers.folderId, folderId))
+    .orderBy(asc(folderMembers.createdAt), asc(folderMembers.id));
+  const staying = members.filter(member => member.userId !== userId);
+  const isMember = staying.length < members.length;
+
+  if (!isMember || staying.length === 0) {
+    return undefined;
+  }
+
+  await executor.delete(folderMembers)
+    .where(and(
+      eq(folderMembers.folderId, folderId),
+      eq(folderMembers.userId, userId),
+    ));
+
+  return { longestMemberId: staying[0].userId };
+}
+
 export async function countUserFolders(userId: string) {
   if (!isUuid(userId)) {
     return 0;

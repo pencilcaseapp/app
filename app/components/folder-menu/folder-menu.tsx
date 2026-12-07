@@ -26,9 +26,10 @@ export type FolderMenuProps = {
 };
 
 /*
- * The menu of the open folder, on the folder switch. On mobile the rename
- * and delete sheets stack on the menu's own sheet, which takes rendering
- * them inside the menu, and Cancel goes back to the menu. A rename or a
+ * The menu of the open folder, on the folder switch. A folder others are
+ * in too is left instead of deleted. On mobile the rename and delete
+ * sheets stack on the menu's own sheet, which takes rendering them
+ * inside the menu, and Cancel goes back to the menu. A rename or a
  * delete closes both.
  */
 export const FolderMenu: FC<FolderMenuProps> = ({
@@ -104,7 +105,7 @@ export const FolderMenu: FC<FolderMenuProps> = ({
           <DropdownMenuItem
             as="button"
             color="danger"
-            icon="trash"
+            icon={folder.isShared ? 'logout' : 'trash'}
             onSelect={(event) => {
               if (isMobile) {
                 event.preventDefault();
@@ -114,7 +115,7 @@ export const FolderMenu: FC<FolderMenuProps> = ({
               setIsDeleteOpen(true);
             }}
           >
-            Delete folder
+            {folder.isShared ? 'Leave folder' : 'Delete folder'}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenuPortal>

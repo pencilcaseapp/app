@@ -16,6 +16,7 @@ import {
   getDocumentList,
   getDocumentNavigation,
   createFolder,
+  removeFolderMember,
   renameFolder,
   deleteFolder,
   getSharedDocumentList,
@@ -116,6 +117,9 @@ const deletePinMock = vi.fn();
 const deleteDocumentPinsMock = vi.fn();
 const setDocumentFolderMock = vi.fn();
 const getOwnedDocumentMock = vi.fn();
+const reassignFolderDocumentsMock = vi.fn();
+const deleteFolderPinsMock = vi.fn();
+const getFolderDocumentIdsMock = vi.fn();
 vi.mock('~/repos/document', () => ({
   pinDocument: (...args: unknown[]) => insertPinMock(...args),
   unpinDocument: (...args: unknown[]) => deletePinMock(...args),
@@ -134,6 +138,11 @@ vi.mock('~/repos/document', () => ({
     setDocumentLinkAccessMock(...args),
   setDocumentFolder: (...args: unknown[]) => setDocumentFolderMock(...args),
   getOwnedDocument: (...args: unknown[]) => getOwnedDocumentMock(...args),
+  reassignFolderDocuments: (...args: unknown[]) =>
+    reassignFolderDocumentsMock(...args),
+  deleteFolderPins: (...args: unknown[]) => deleteFolderPinsMock(...args),
+  getFolderDocumentIds: (...args: unknown[]) =>
+    getFolderDocumentIdsMock(...args),
   removeLinkCollaborators: (...args: unknown[]) =>
     removeLinkCollaboratorsMock(...args),
   softDeleteDocument: (...args: unknown[]) => softDeleteDocumentMock(...args),
@@ -213,6 +222,7 @@ const createFolderRowMock = vi.fn();
 const countUserFoldersMock = vi.fn().mockResolvedValue(0);
 const renameFolderRowMock = vi.fn();
 const deleteFolderRowMock = vi.fn();
+const removeFolderMemberRowMock = vi.fn();
 vi.mock('~/repos/folder', () => ({
   getUserFolder: (...args: unknown[]) => getUserFolderMock(...args),
   getUserFolders: (...args: unknown[]) => getUserFoldersMock(...args),
@@ -220,6 +230,8 @@ vi.mock('~/repos/folder', () => ({
   countUserFolders: (...args: unknown[]) => countUserFoldersMock(...args),
   renameFolder: (...args: unknown[]) => renameFolderRowMock(...args),
   deleteFolder: (...args: unknown[]) => deleteFolderRowMock(...args),
+  removeFolderMember: (...args: unknown[]) =>
+    removeFolderMemberRowMock(...args),
 }));
 
 vi.mock('~/repos/email-log', () => ({
@@ -1623,8 +1635,11 @@ describe('moveDocument', () => {
 });
 
 describe('deleteFolder', () => {
+  const ownFolder = { id: randomUUID(), name: 'Work', isShared: false };
+
   it('deletes the user\'s folder', async () => {
     const id = randomUUID();
+    getUserFolderMock.mockResolvedValueOnce(ownFolder);
     softDeleteFolderDocumentsMock.mockResolvedValueOnce([]);
     deleteFolderRowMock.mockResolvedValueOnce({ id });
 
@@ -1639,6 +1654,7 @@ describe('deleteFolder', () => {
   it('deletes its documents in the same transaction', async () => {
     const id = randomUUID();
     const documentIds = [randomUUID(), randomUUID()];
+    getUserFolderMock.mockResolvedValueOnce(ownFolder);
     softDeleteFolderDocumentsMock.mockResolvedValueOnce(
       documentIds.map(documentId => ({ id: documentId })),
     );
@@ -1658,11 +1674,96 @@ describe('deleteFolder', () => {
   });
 
   it('returns undefined for a folder that is not the user\'s', async () => {
-    softDeleteFolderDocumentsMock.mockResolvedValueOnce([]);
-    deleteFolderRowMock.mockResolvedValueOnce(undefined);
+    getUserFolderMock.mockResolvedValueOnce(undefined);
 
     expect(await deleteFolder(userFixture, randomUUID())).toBeUndefined();
+    expect(softDeleteFolderDocumentsMock).not.toHaveBeenCalled();
     expect(incrementDailyStatMock).not.toHaveBeenCalled();
+  });
+
+  it('leaves a folder alone that others are in too', async () => {
+    getUserFolderMock
+      .mockResolvedValueOnce({ ...ownFolder, isShared: true });
+
+    expect(await deleteFolder(userFixture, ownFolder.id)).toBeUndefined();
+    expect(softDeleteFolderDocumentsMock).not.toHaveBeenCalled();
+    expect(deleteFolderRowMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('removeFolderMember', () => {
+  const folder = { id: randomUUID(), name: 'Team', isShared: true };
+  const memberId = randomUUID();
+  const longestMemberId = randomUUID();
+
+  it('takes the member out and hands their documents on', async () => {
+    const documentIds = [randomUUID(), randomUUID()];
+    getUserFolderMock.mockResolvedValueOnce(folder);
+    removeFolderMemberRowMock.mockResolvedValueOnce({ longestMemberId });
+    getFolderDocumentIdsMock.mockResolvedValueOnce(documentIds);
+
+    const removed
+      = await removeFolderMember(userFixture, folder.id, memberId);
+
+    expect(getUserFolderMock).toHaveBeenCalledWith(userFixture.id, folder.id);
+    expect(removeFolderMemberRowMock)
+      .toHaveBeenCalledWith({ folderId: folder.id, userId: memberId }, 'tx');
+    expect(reassignFolderDocumentsMock).toHaveBeenCalledWith({
+      folderId: folder.id,
+      fromUserId: memberId,
+      toUserId: longestMemberId,
+    }, 'tx');
+    expect(deleteFolderPinsMock)
+      .toHaveBeenCalledWith({ folderId: folder.id, userId: memberId }, 'tx');
+    expect(removed).toStrictEqual({ documentIds });
+  });
+
+  it('closes the member\'s connections to the folder\'s documents', async () => {
+    const documentIds = [randomUUID(), randomUUID()];
+    getUserFolderMock.mockResolvedValueOnce(folder);
+    removeFolderMemberRowMock.mockResolvedValueOnce({ longestMemberId });
+    getFolderDocumentIdsMock.mockResolvedValueOnce(documentIds);
+
+    await removeFolderMember(userFixture, folder.id, memberId);
+
+    documentIds.forEach((documentId) => {
+      expect(closeDocumentConnectionsMock)
+        .toHaveBeenCalledWith({ documentId, userId: memberId });
+    });
+  });
+
+  it('lets the user leave the folder themselves', async () => {
+    getUserFolderMock.mockResolvedValueOnce(folder);
+    removeFolderMemberRowMock.mockResolvedValueOnce({ longestMemberId });
+    getFolderDocumentIdsMock.mockResolvedValueOnce([]);
+
+    const left
+      = await removeFolderMember(userFixture, folder.id, userFixture.id);
+
+    expect(removeFolderMemberRowMock).toHaveBeenCalledWith(
+      { folderId: folder.id, userId: userFixture.id },
+      'tx',
+    );
+    expect(left).toStrictEqual({ documentIds: [] });
+  });
+
+  it('refuses a user who is not in the folder', async () => {
+    getUserFolderMock.mockResolvedValueOnce(undefined);
+
+    expect(await removeFolderMember(userFixture, folder.id, memberId))
+      .toBeUndefined();
+    expect(removeFolderMemberRowMock).not.toHaveBeenCalled();
+  });
+
+  it('changes nothing when the member cannot be taken out', async () => {
+    getUserFolderMock.mockResolvedValueOnce(folder);
+    removeFolderMemberRowMock.mockResolvedValueOnce(undefined);
+
+    expect(await removeFolderMember(userFixture, folder.id, memberId))
+      .toBeUndefined();
+    expect(reassignFolderDocumentsMock).not.toHaveBeenCalled();
+    expect(deleteFolderPinsMock).not.toHaveBeenCalled();
+    expect(closeDocumentConnectionsMock).not.toHaveBeenCalled();
   });
 });
 

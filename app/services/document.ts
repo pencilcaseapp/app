@@ -39,6 +39,7 @@ import {
   createDocument as createDocumentRow,
   createDocumentAsset,
   deleteDocumentPins,
+  deleteFolderPins,
   deleteUserCollaborators,
   deleteUserPins,
   detachUserAssets,
@@ -46,6 +47,7 @@ import {
   getDocument,
   getDocumentAsset,
   getDocumentAssets,
+  getFolderDocumentIds,
   getDocumentForViewer as getDocumentRowForViewer,
   getDeletedDocumentList,
   getDocumentIdsDeletedBefore,
@@ -57,6 +59,7 @@ import {
   hardDeleteDocuments,
   inviteCollaborator as insertInvite,
   pinDocument as insertPin,
+  reassignFolderDocuments,
   removeCollaborator as deleteCollaborator,
   removeLinkCollaborators,
   removeViewerCollaborators,
@@ -83,6 +86,7 @@ import {
   deleteFolder as deleteFolderRow,
   getUserFolder,
   getUserFolders,
+  removeFolderMember as removeFolderMemberRow,
   renameFolder as renameFolderRow,
 } from '~/repos/folder';
 import {
@@ -1158,12 +1162,18 @@ export async function moveDocument(
 }
 
 /**
- * Deletes one of the user's folders along with its documents, which go
- * to Deleted like a document deleted on its own. Undefined when the
- * folder is not theirs: a document is only ever filed in a folder of its
- * owner's, so none of the user's documents were in it either.
+ * Deletes a folder the user is the only member of along with its
+ * documents, which go to Deleted like a document deleted on its own.
+ * Undefined when the folder is not theirs, or when others are in it, who
+ * would lose it: they leave it instead (`removeFolderMember`).
  */
 export async function deleteFolder(user: { id: string }, folderId: string) {
+  const folder = await getUserFolder(user.id, folderId);
+
+  if (!folder || folder.isShared) {
+    return undefined;
+  }
+
   const deleted = await transaction(async (tx) => {
     // Before the folder, whose deletion takes the documents out of it.
     const documents = await softDeleteFolderDocuments(folderId, user.id, tx);
@@ -1188,6 +1198,57 @@ export async function deleteFolder(user: { id: string }, folderId: string) {
   });
 
   return deleted;
+}
+
+/**
+ * Takes a member out of a folder, which every member may do to any of
+ * them and to themselves (leaving). They lose the folder's documents at
+ * once: their live connections close and their pins go. The documents
+ * stay for the others, and those that point at the member's account pass
+ * to whoever has been in the folder longest. Undefined when the user or
+ * the member is not in the folder, or when the member is the only one,
+ * who deletes the folder instead.
+ */
+export async function removeFolderMember(
+  user: { id: string },
+  folderId: string,
+  memberId: string,
+) {
+  const folder = await getUserFolder(user.id, folderId);
+
+  if (!folder) {
+    return undefined;
+  }
+
+  const documentIds = await transaction(async (tx) => {
+    const removed = await removeFolderMemberRow(
+      { folderId, userId: memberId },
+      tx,
+    );
+
+    if (!removed) {
+      return undefined;
+    }
+
+    await reassignFolderDocuments({
+      folderId,
+      fromUserId: memberId,
+      toUserId: removed.longestMemberId,
+    }, tx);
+    await deleteFolderPins({ folderId, userId: memberId }, tx);
+
+    return getFolderDocumentIds(folderId, tx);
+  });
+
+  if (!documentIds) {
+    return undefined;
+  }
+
+  documentIds.forEach((documentId) => {
+    closeDocumentConnections({ documentId, userId: memberId });
+  });
+
+  return { documentIds };
 }
 
 /**

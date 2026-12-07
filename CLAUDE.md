@@ -456,8 +456,14 @@ folder somebody else is a member of is `isShared`, and the row menu
 asks before a document moves into one (`MoveDocumentDialog`), because
 it then belongs to everyone in it. Whoever takes a document out of a
 folder becomes its `documents.user_id` and the only one it belongs to,
-and the others' live connections close. Sharing a document still goes
-by `documents.user_id`.
+and the others' live connections close. A member leaves a folder
+others are in too (the folder menu's Leave folder, `/folders/:id/leave`),
+and the same `removeFolderMember` lets every member take any other out:
+their live connections to the folder's documents close, their pins on
+them go, and the documents that point at their account pass to whoever
+has been in the folder longest, so they stay for the others. Only its
+last member deletes a folder. Sharing a document still goes by
+`documents.user_id`.
 
 **Inviting by e-mail — `app/services/document.ts`.** The share
 panel's invite form (`app/components/share-panel/invite-form.tsx`, the
