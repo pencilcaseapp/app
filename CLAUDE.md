@@ -455,10 +455,8 @@ the folder. Each of them moves a document as well (`moveDocument`). A
 folder somebody else is a member of is `isShared`, and the row menu
 asks before a document moves into one (`MoveDocumentDialog`), because
 it then belongs to everyone in it. Whoever takes a document out of a
-folder becomes its `documents.user_id` and the only one it belongs to:
-the others' live connections close, and a free account needs room for
-it (`MoveDocumentError.LimitReached`, which the sidebar answers with
-`DocumentLimitDialog` before it posts). Sharing a document still goes
+folder becomes its `documents.user_id` and the only one it belongs to,
+and the others' live connections close. Sharing a document still goes
 by `documents.user_id`.
 
 **Inviting by e-mail — `app/services/document.ts`.** The share

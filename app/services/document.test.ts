@@ -1604,7 +1604,6 @@ describe('moveDocument', () => {
 
   it('closes the others\' connections when it leaves a shared folder', async () => {
     getOwnedDocumentMock.mockResolvedValueOnce(memberDocument);
-    countOwnedDocumentsMock.mockResolvedValueOnce(FREE_DOCUMENT_LIMIT - 1);
     getUserFolderMock.mockResolvedValueOnce(sharedFolder);
     setDocumentFolderMock.mockResolvedValueOnce({
       id: documentFixture.id,
@@ -1619,49 +1618,6 @@ describe('moveDocument', () => {
       documentId: documentFixture.id,
       keepUserId: userFixture.id,
     });
-    expect(result).toStrictEqual([null]);
-  });
-
-  it('refuses a free user at the limit somebody else\'s document', async () => {
-    getOwnedDocumentMock.mockResolvedValueOnce(memberDocument);
-    countOwnedDocumentsMock.mockResolvedValueOnce(FREE_DOCUMENT_LIMIT);
-
-    const result = await moveDocument(documentFixture.id, userFixture, null);
-
-    expect(setDocumentFolderMock).not.toHaveBeenCalled();
-    expect(closeDocumentConnectionsMock).not.toHaveBeenCalled();
-    expect(result).toStrictEqual([MoveDocumentError.LimitReached]);
-  });
-
-  it('lets a free user at the limit move their own document', async () => {
-    getOwnedDocumentMock.mockResolvedValueOnce({
-      ...ownDocument,
-      folderId: sharedFolder.id,
-    });
-    getUserFolderMock.mockResolvedValueOnce(sharedFolder);
-    setDocumentFolderMock.mockResolvedValueOnce({
-      id: documentFixture.id,
-      folderId: null,
-    });
-
-    const result = await moveDocument(documentFixture.id, userFixture, null);
-
-    expect(countOwnedDocumentsMock).not.toHaveBeenCalled();
-    expect(result).toStrictEqual([null]);
-  });
-
-  it('lets a subscriber take out somebody else\'s document', async () => {
-    const subscriber = { ...userFixture, hasSubscription: true };
-    getOwnedDocumentMock.mockResolvedValueOnce(memberDocument);
-    getUserFolderMock.mockResolvedValueOnce(sharedFolder);
-    setDocumentFolderMock.mockResolvedValueOnce({
-      id: documentFixture.id,
-      folderId: null,
-    });
-
-    const result = await moveDocument(documentFixture.id, subscriber, null);
-
-    expect(countOwnedDocumentsMock).not.toHaveBeenCalled();
     expect(result).toStrictEqual([null]);
   });
 });

@@ -1100,7 +1100,6 @@ export async function renameFolder(
 
 export enum MoveDocumentError {
   NotFound,
-  LimitReached,
 }
 
 export type MoveDocumentResult = [MoveDocumentError] | [null];
@@ -1109,14 +1108,13 @@ export type MoveDocumentResult = [MoveDocumentError] | [null];
  * Files a document of the user's in one of their folders, or takes it
  * out of its folder with `null`. In a folder it belongs to every member,
  * so each of them moves it, and whoever takes it out is the only one it
- * belongs to from then on: the others lose it at once. It then counts
- * toward the mover's free plan, which may have no room for it. A
- * document shared with them stays where its owner keeps it, and a
- * deleted one cannot move.
+ * belongs to from then on: the others lose it at once. A document shared
+ * with them stays where its owner keeps it, and a deleted one cannot
+ * move.
  */
 export async function moveDocument(
   documentId: string,
-  user: Pick<User, 'id' | 'hasSubscription'>,
+  user: { id: string },
   folderId: string | null,
 ): Promise<MoveDocumentResult> {
   const folder = folderId === null
@@ -1137,16 +1135,6 @@ export async function moveDocument(
 
   if (document.folderId === targetFolderId) {
     return [null];
-  }
-
-  const isCreator = document.userId === user.id;
-
-  if (!isCreator && !user.hasSubscription) {
-    const ownedDocumentCount = await countOwnedDocuments(user.id);
-
-    if (hasReachedDocumentLimit(user, ownedDocumentCount)) {
-      return [MoveDocumentError.LimitReached];
-    }
   }
 
   const fromFolder = document.folderId === null

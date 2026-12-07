@@ -52,13 +52,3 @@ test('only explains the limit in the native apps', () => {
   expect(screen.queryByText('Pencil Case Pro')).not.toBeInTheDocument();
   expect(screen.queryByRole('link')).not.toBeInTheDocument();
 });
-
-test('names the move in the native apps when a move hit the limit', () => {
-  render(<DocumentLimitDialog reason="move" open onOpenChange={vi.fn()} />);
-
-  expect(screen.getByRole('dialog', { name: 'Move to' })).toBeInTheDocument();
-  expect(screen.getByText(
-    `You’ve used all ${FREE_DOCUMENT_LIMIT} of your free docs. `
-    + 'Delete one to make room for this one.',
-  )).toBeInTheDocument();
-});

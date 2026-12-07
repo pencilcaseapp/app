@@ -73,14 +73,6 @@ test('responds with 404 when the document cannot move there', async () => {
   expect(result).toMatchObject({ data: { ok: false }, init: { status: 404 } });
 });
 
-test('responds with 403 when the free plan has no room for it', async () => {
-  moveDocumentMock.mockResolvedValue([MoveDocumentError.LimitReached]);
-
-  const result = await callAction({ folderId: '' });
-
-  expect(result).toMatchObject({ data: { ok: false }, init: { status: 403 } });
-});
-
 test('responds with 400 without a folder', async () => {
   await expect(callAction({})).rejects.toMatchObject({
     init: { status: 400 },
