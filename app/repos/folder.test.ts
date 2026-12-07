@@ -3,7 +3,10 @@ import { eq } from 'drizzle-orm';
 import { db } from '~/db';
 import { documents } from '~/db/schema';
 import { createDocumentInFolder } from '~/test/data-factories/document';
-import { createTestFolder } from '~/test/data-factories/folder';
+import {
+  createTestFolder,
+  createTestFolderMember,
+} from '~/test/data-factories/folder';
 import { createTestUser } from '~/test/data-factories/user';
 import {
   countUserFolders,
@@ -24,6 +27,15 @@ describe('createFolder', () => {
     expect(folder).toMatchObject({ userId: user.id, name: 'Work' });
   });
 
+  it('makes the user a member of the folder', async () => {
+    const user = await createTestUser();
+
+    const folder = await createFolder({ userId: user.id, name: 'Work' });
+
+    expect(await getUserFolder(user.id, folder!.id))
+      .toStrictEqual({ id: folder!.id, name: 'Work' });
+  });
+
   it('creates nothing for an invalid user id', async () => {
     expect(await createFolder({ userId: 'nope', name: 'Work' }))
       .toBeUndefined();
@@ -34,6 +46,16 @@ describe('getUserFolder', () => {
   it('finds a folder of the user', async () => {
     const user = await createTestUser();
     const folder = await createTestFolder({ userId: user.id, name: 'Work' });
+
+    expect(await getUserFolder(user.id, folder.id))
+      .toStrictEqual({ id: folder.id, name: 'Work' });
+  });
+
+  it('finds a folder somebody else created for a member', async () => {
+    const user = await createTestUser();
+    const other = await createTestUser();
+    const folder = await createTestFolder({ userId: other.id, name: 'Work' });
+    await createTestFolderMember({ folderId: folder.id, userId: user.id });
 
     expect(await getUserFolder(user.id, folder.id))
       .toStrictEqual({ id: folder.id, name: 'Work' });

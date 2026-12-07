@@ -253,8 +253,8 @@ export const documentPins = pgTable('document_pins', {
 ]);
 
 /*
- * A folder a user keeps documents in. It belongs to that one user and
- * nobody else sees it.
+ * A folder people keep documents in. It belongs to its members
+ * (`folder_members`), who all own it alike. `user_id` is who created it.
  */
 export const folders = pgTable('folders', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -264,6 +264,23 @@ export const folders = pgTable('folders', {
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
 }, table => [
   index('folders_user_id_idx').on(table.userId),
+]);
+
+/*
+ * Who a folder belongs to. Every folder has at least one member, the one
+ * who created it, and nobody but its members sees it.
+ */
+export const folderMembers = pgTable('folder_members', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  folderId: uuid('folder_id')
+    .notNull()
+    .references(() => folders.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').notNull().references(() => users.id),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+}, table => [
+  uniqueIndex('folder_members_folder_id_user_id_idx')
+    .on(table.folderId, table.userId),
+  index('folder_members_user_id_idx').on(table.userId),
 ]);
 
 /*
