@@ -92,6 +92,19 @@ describe('renameFolder', () => {
       .toBeGreaterThanOrEqual(folder.updatedAt.getTime());
   });
 
+  it('renames a folder somebody else created for a member', async () => {
+    const user = await createTestUser();
+    const other = await createTestUser();
+    const folder = await createTestFolder({ userId: other.id, name: 'Work' });
+    await createTestFolderMember({ folderId: folder.id, userId: user.id });
+
+    await renameFolder({ id: folder.id, userId: user.id, name: 'Clients' });
+
+    expect(await getUserFolders(other.id)).toStrictEqual([
+      { id: folder.id, name: 'Clients' },
+    ]);
+  });
+
   it('leaves somebody else\'s folder alone', async () => {
     const user = await createTestUser();
     const other = await createTestUser();

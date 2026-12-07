@@ -447,7 +447,10 @@ the document repo for queries, in the service for a loaded document)
 is true for whoever created a document and for every member of its
 folder. A folder of one's own is a folder with one member.
 `documents.user_id` stays who created the document, which is what the
-free plan counts.
+free plan counts. Every member renames the folder, creates documents in
+it and deletes any of them (`softDeleteDocument`), and their row menu
+is the owner's. Restoring, moving and sharing a document still go by
+`documents.user_id`.
 
 **Inviting by e-mail — `app/services/document.ts`.** The share
 panel's invite form (`app/components/share-panel/invite-form.tsx`, the

@@ -145,8 +145,9 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     label: doc.title ?? 'Untitled',
     to: href('/doc/:id', { id: doc.id }),
     shareState: getShareState(doc),
-    isOwner: doc.userId === user?.id,
-    folderId: doc.userId === user?.id ? doc.folderId ?? null : null,
+    isOwner: doc.isOwner,
+    canMove: doc.userId === user?.id,
+    folderId: doc.isOwner ? doc.folderId ?? null : null,
     pinnedAt: doc.pinnedAt ?? null,
   }));
 
@@ -223,7 +224,10 @@ type NavigationItemData = {
   label: string;
   to: string;
   shareState: DocumentShareState;
+  /** Theirs, or filed in a folder they are a member of. */
   isOwner: boolean;
+  /** Only whoever created a document moves it. */
+  canMove: boolean;
   /** The user's folder it is filed in, never set for a shared document. */
   folderId: string | null;
   pinnedAt: Date | null;
@@ -595,6 +599,7 @@ function EditorSidebar({
                   }}
                   onDeleteOpen={() => setDeletingItem({ ...item, label })}
                   onDeleteClosed={() => setDeletingItem(undefined)}
+                  canMove={item.canMove}
                   folders={listedFolders}
                   folderId={getFolderId(item)}
                   onMove={folder => moveToFolder(item, folder)}

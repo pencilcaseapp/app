@@ -504,17 +504,18 @@ export async function setDocumentLinkAccess(
 
 /**
  * Marks the document deleted and turns the link off in the same update.
- * Scoped to the owner like `setDocumentLinkShared`; returns `undefined` when
- * the document does not exist or belongs to somebody else. Neither this
- * nor the restore touches `updatedAt`: the content did not change, and a
- * restored document should land back where it was in the navigation.
+ * Scoped to whom the document belongs, the members of its folder
+ * included; returns `undefined` when the document does not exist or
+ * belongs to somebody else. Neither this nor the restore touches
+ * `updatedAt`: the content did not change, and a restored document should
+ * land back where it was in the navigation.
  */
 export async function softDeleteDocument(
   documentId: string,
-  ownerId: string,
+  userId: string,
   executor: Executor = db,
 ) {
-  if (!isUuid(documentId) || !isUuid(ownerId)) {
+  if (!isUuid(documentId) || !isUuid(userId)) {
     return undefined;
   }
 
@@ -522,7 +523,7 @@ export async function softDeleteDocument(
     .set({ deletedAt: sql`NOW()`, linkShared: false })
     .where(and(
       eq(documents.id, documentId),
-      eq(documents.userId, ownerId),
+      isOwnedBy(userId),
     ))
     .returning({
       id: documents.id,
