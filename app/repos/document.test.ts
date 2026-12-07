@@ -510,6 +510,22 @@ describe('getDeletedDocumentList', () => {
     ]);
   });
 
+  it('lists what somebody else deleted in a folder of the user\'s', async () => {
+    const user = await createTestUser();
+    const other = await createTestUser();
+    const folder = await createTestFolder({ userId: other.id });
+    await createTestFolderMember({ folderId: folder.id, userId: user.id });
+    const deleted = await createDocumentInFolder(
+      other.id,
+      folder.id,
+      new Date(),
+    );
+
+    expect(await getDeletedDocumentList(user.id)).toStrictEqual([
+      { id: deleted.id, title: deleted.title, userId: other.id },
+    ]);
+  });
+
   it('returns an empty list for an invalid id', async () => {
     expect(await getDeletedDocumentList('not-a-uuid')).toStrictEqual([]);
   });
@@ -801,6 +817,19 @@ describe('countDocuments', () => {
       .toStrictEqual({ owned: 2, deleted: 1 });
   });
 
+  it('counts the deleted documents of the user\'s folders as well', async () => {
+    const user = await createTestUser();
+    const other = await createTestUser();
+    const folder = await createTestFolder({ userId: other.id });
+    await createTestFolderMember({ folderId: folder.id, userId: user.id });
+    await createDocumentWithTitle(user.id);
+    await createDocumentInFolder(other.id, folder.id);
+    await createDocumentInFolder(other.id, folder.id, new Date());
+
+    expect(await countDocuments(user.id))
+      .toStrictEqual({ owned: 1, deleted: 1 });
+  });
+
   it('counts nothing for an invalid id', async () => {
     expect(await countDocuments('not-a-uuid'))
       .toStrictEqual({ owned: 0, deleted: 0 });
@@ -980,6 +1009,24 @@ describe('restoreDocument', () => {
     expect(document?.updatedAt).toStrictEqual(older.updatedAt);
     const list = await getDocumentList(user.id);
     expect(list.map(item => item.id)).toStrictEqual([newer.id, older.id]);
+  });
+
+  it('restores a document of the user\'s folder back into the folder', async () => {
+    const creator = await createTestUser();
+    const member = await createTestUser();
+    const folder = await createTestFolder({ userId: creator.id });
+    await createTestFolderMember({ folderId: folder.id, userId: member.id });
+    const fixture = await createDocumentInFolder(
+      creator.id,
+      folder.id,
+      new Date(),
+    );
+
+    await restoreDocument(fixture.id, member.id);
+
+    expect(await getDocumentList(member.id, folder.id)).toMatchObject([
+      { id: fixture.id },
+    ]);
   });
 
   it('returns undefined for somebody who is not the owner', async () => {

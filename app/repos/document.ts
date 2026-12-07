@@ -242,8 +242,9 @@ export async function getDocumentList(userId: string, folderId?: string) {
 }
 
 /**
- * The deleted documents the user owns. Deleting drops the collaborators, so
- * a document somebody else deleted never shows up here.
+ * The deleted documents that are the user's, the ones of their folders
+ * included, whoever deleted them. Deleting drops the collaborators, so a
+ * document shared with the user never shows up here.
  */
 export async function getDeletedDocumentList(userId: string) {
   if (!isUuid(userId)) {
@@ -257,7 +258,7 @@ export async function getDeletedDocumentList(userId: string) {
   })
     .from(documents)
     .where(and(
-      eq(documents.userId, userId),
+      isOwnedBy(userId),
       isNotNull(documents.deletedAt),
     ))
     .orderBy(desc(documents.deletedAt));
@@ -295,22 +296,24 @@ export async function getSharedDocumentList(userId: string) {
 }
 
 /**
- * The user's own documents counted in one pass: the ones in use and the
- * deleted ones.
+ * The user's documents counted in one pass: the ones in use they created,
+ * and the deleted ones, which include those of their folders.
  */
 export async function countDocuments(userId: string) {
   if (!isUuid(userId)) {
     return { owned: 0, deleted: 0 };
   }
 
+  const isInUse = sql`${documents.deletedAt} is null`;
+  const isCreatedByUser = sql`${documents.userId} = ${userId}`;
   const [row] = await db.select({
-    owned: sql`count(*) filter (where ${documents.deletedAt} is null)`
+    owned: sql`count(*) filter (where ${isInUse} and ${isCreatedByUser})`
       .mapWith(Number),
     deleted: sql`count(*) filter (where ${documents.deletedAt} is not null)`
       .mapWith(Number),
   })
     .from(documents)
-    .where(eq(documents.userId, userId));
+    .where(isOwnedBy(userId));
 
   return { owned: row?.owned ?? 0, deleted: row?.deleted ?? 0 };
 }
@@ -558,11 +561,13 @@ export async function softDeleteFolderDocuments(
 }
 
 /**
- * Undoes the soft deletion. Sharing stays off — the owner has to share the
- * document again on purpose.
+ * Undoes the soft deletion, for whom the document belongs to like
+ * `softDeleteDocument`. It is still filed in its folder, so it comes back
+ * there. Sharing stays off — the owner has to share the document again on
+ * purpose.
  */
-export async function restoreDocument(documentId: string, ownerId: string) {
-  if (!isUuid(documentId) || !isUuid(ownerId)) {
+export async function restoreDocument(documentId: string, userId: string) {
+  if (!isUuid(documentId) || !isUuid(userId)) {
     return undefined;
   }
 
@@ -570,7 +575,7 @@ export async function restoreDocument(documentId: string, ownerId: string) {
     .set({ deletedAt: null })
     .where(and(
       eq(documents.id, documentId),
-      eq(documents.userId, ownerId),
+      isOwnedBy(userId),
     ))
     .returning({
       id: documents.id,
