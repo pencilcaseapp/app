@@ -6,7 +6,7 @@ import { AuthenticityTokenProvider } from 'remix-utils/csrf/react';
 import type { DocumentLinkAccess } from '~/constants/document';
 import { useIsMobile } from '~/hooks/use-is-mobile';
 import { ToastProvider } from '~/ui/toast/toast-provider';
-import type { InvitedPerson } from './people-with-access';
+import type { InvitedPerson, PersonWithAccess } from './people-with-access';
 import { SharePanel } from './share-panel';
 
 vi.mock('~/hooks/use-is-mobile');
@@ -40,7 +40,7 @@ function renderSharePanel({
   showUpgrade = false,
   isNativeApp = false,
   readOnly = false,
-  withPeople = true,
+  owners = [owner],
   invited = [],
   action = async () => ({ ok: true }),
   shareAction = async () => ({ ok: true }),
@@ -54,7 +54,7 @@ function renderSharePanel({
   showUpgrade?: boolean;
   isNativeApp?: boolean;
   readOnly?: boolean;
-  withPeople?: boolean;
+  owners?: PersonWithAccess[];
   invited?: InvitedPerson[];
   action?: Action;
   shareAction?: Action;
@@ -74,7 +74,7 @@ function renderSharePanel({
               linkShared={linkShared}
               linkAccess={linkAccess}
               shareUrl={shareUrl}
-              owner={withPeople ? owner : null}
+              owners={owners}
               invited={invited}
               readOnly={readOnly}
               showUpgrade={showUpgrade}
@@ -242,7 +242,7 @@ describe('SharePanel', () => {
                   linkShared
                   linkAccess="view"
                   shareUrl={shareUrl}
-                  owner={{ name, email: owner.email }}
+                  owners={[{ name, email: owner.email }]}
                   defaultOpen
                 />
               </ToastProvider>
@@ -682,6 +682,20 @@ describe('SharePanel', () => {
     expect(screen.queryByText('Grace Hopper')).not.toBeInTheDocument();
   });
 
+  test('lists every owner of a document in a shared folder', () => {
+    renderSharePanel({
+      owners: [owner, { name: 'Ben Member', email: 'ben@example.com' }],
+      invited: invitedPeople,
+    });
+
+    expect(screen.getByRole('heading', { name: 'People with access · 4' }))
+      .toBeInTheDocument();
+    expect(screen.getByText('Ada Lovelace').closest('li'))
+      .toHaveTextContent('Owner');
+    expect(screen.getByText('Ben Member').closest('li'))
+      .toHaveTextContent('Owner');
+  });
+
   test('disables the link switch for somebody who does not own it', () => {
     renderSharePanel({ readOnly: true, linkShared: true });
 
@@ -708,7 +722,7 @@ describe('SharePanel', () => {
   });
 
   test('leaves the people out for a visitor through the link', () => {
-    renderSharePanel({ readOnly: true, withPeople: false, linkShared: true });
+    renderSharePanel({ readOnly: true, owners: [], linkShared: true });
 
     expect(screen.queryByRole('heading', { name: /People with access/ }))
       .not.toBeInTheDocument();

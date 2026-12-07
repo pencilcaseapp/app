@@ -35,10 +35,10 @@ export interface SharePanelProps {
   linkAccess: DocumentLinkAccess;
   shareUrl: string;
   /**
-   * Heads the people with access. `null` for whoever came in through the
-   * link: they get no names.
+   * Whom the document belongs to, heading the people with access. Empty
+   * for whoever came in through the link: they get no names.
    */
-  owner: PersonWithAccess | null;
+  owners: PersonWithAccess[];
   invited?: InvitedPerson[];
   /**
    * For everybody the document does not belong to: they see how it is
@@ -58,7 +58,7 @@ export const SharePanel: React.FC<SharePanelProps> = ({
   linkShared,
   linkAccess,
   shareUrl,
-  owner,
+  owners,
   invited = [],
   readOnly,
   showUpgrade,
@@ -156,13 +156,13 @@ export const SharePanel: React.FC<SharePanelProps> = ({
           hasInvitedPeople={readOnly || invited.length > 0}
           readOnly={readOnly}
         />
-        {owner && (
+        {owners.length > 0 && (
           <>
             <Separator />
             {canInvite && <InviteForm />}
             <PeopleWithAccess
               documentId={documentId}
-              owner={owner}
+              owners={owners}
               invited={invited}
               readOnly={readOnly}
             />

@@ -104,6 +104,7 @@ export async function getDocumentForViewer(
     linkShared: documents.linkShared,
     linkAccess: documents.linkAccess,
     userId: documents.userId,
+    folderId: documents.folderId,
     deletedAt: documents.deletedAt,
     isFolderMember: sql<boolean>`${isFolderMember}`,
     collaborator: {

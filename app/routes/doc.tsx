@@ -144,17 +144,10 @@ export async function loader({ params, context, request }: Route.LoaderArgs) {
   }
 
   const isOwner = !!user && document.isOwner;
-  // The people with access are for whom the document belongs to, who
-  // head the list themselves, and for the people invited to it. Whoever
-  // came in through the link learns no names.
-  let owner = null;
-
-  if (isOwner) {
-    owner = { name: user.name, email: user.email };
-  }
-  else if (document.isInvited) {
-    owner = document.owner;
-  }
+  // The service names the owners to whom the document belongs to and to
+  // the people invited to it. Whoever came in through the link learns
+  // no names.
+  const seesPeople = document.owners.length > 0;
 
   return {
     ok: true as const,
@@ -162,8 +155,8 @@ export async function loader({ params, context, request }: Route.LoaderArgs) {
     signInUrl: user ? null : getSignInUrl(documentUrl),
     isSignedIn: !!user,
     isOwner,
-    owner,
-    invited: owner ? await listInvitedCollaborators(params.id) : [],
+    owners: document.owners,
+    invited: seesPeople ? await listInvitedCollaborators(params.id) : [],
     hasSubscription: user?.hasSubscription ?? false,
     isNativeApp: isNativeAppRequest(request),
     linkShared: document.linkShared,
@@ -299,7 +292,7 @@ export default function ({ params, loaderData }: Route.ComponentProps) {
         linkShared={loaderData.linkShared}
         linkAccess={loaderData.linkAccess}
         shareUrl={loaderData.shareUrl}
-        owner={loaderData.owner}
+        owners={loaderData.owners}
         invited={loaderData.invited}
         readOnly={!loaderData.isOwner}
         showUpgrade={!loaderData.hasSubscription}

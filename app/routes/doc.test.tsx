@@ -63,7 +63,7 @@ function renderDoc(context: RouterContextProvider) {
 
 function openedDocument(overrides?: Partial<{
   isOwner: boolean;
-  isInvited: boolean;
+  owners: { name: string | null; email: string }[];
   linkShared: boolean;
   deleted: boolean;
   readOnly: boolean;
@@ -76,8 +76,7 @@ function openedDocument(overrides?: Partial<{
     linkShared: false,
     linkAccess: 'view',
     isOwner: true,
-    isInvited: false,
-    owner: { name: 'Ada Lovelace', email: 'ada@example.com' },
+    owners: [{ name: 'Ada Lovelace', email: 'ada@example.com' }],
     deleted,
     // A deleted document opens read-only, the way the service reports it.
     readOnly: deleted,
@@ -150,7 +149,7 @@ test('does not look the invited people up for a visitor through the link', async
   const context = new RouterContextProvider();
   context.set(optionalUserSessionContext, userFixture);
   openDocumentMock.mockResolvedValue(
-    openedDocument({ isOwner: false, linkShared: true }),
+    openedDocument({ isOwner: false, owners: [], linkShared: true }),
   );
 
   await renderDoc(context);
@@ -163,7 +162,7 @@ test('lists the people with access for somebody invited', async () => {
   const context = new RouterContextProvider();
   context.set(optionalUserSessionContext, userFixture);
   openDocumentMock.mockResolvedValue(
-    openedDocument({ isOwner: false, isInvited: true }),
+    openedDocument({ isOwner: false }),
   );
 
   const { findByRole, findByText } = await renderDoc(context);

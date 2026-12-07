@@ -26,7 +26,7 @@ export type InvitedPerson = InvitedCollaborator;
 
 export interface PeopleWithAccessProps {
   documentId: string;
-  owner: PersonWithAccess;
+  owners: PersonWithAccess[];
   invited: InvitedPerson[];
   /** Lists what everybody may do without the menus that change it. */
   readOnly?: boolean;
@@ -38,13 +38,14 @@ const ACCESS_LABELS: Record<DocumentAccess, string> = {
 };
 
 /*
- * Everybody who can open the document by name: the owner, then the people
- * invited by e-mail in the order they were invited. Whoever came in
- * through the link is not listed — the link row above stands for them.
+ * Everybody who can open the document by name: whom it belongs to, which
+ * in a folder is every member, then the people invited by e-mail in the
+ * order they were invited. Whoever came in through the link is not
+ * listed — the link row above stands for them.
  */
 export const PeopleWithAccess: FC<PeopleWithAccessProps> = ({
   documentId,
-  owner,
+  owners,
   invited,
   readOnly,
 }) => {
@@ -60,14 +61,17 @@ export const PeopleWithAccess: FC<PeopleWithAccessProps> = ({
       >
         People with access
         <span className="font-normal">
-          {` · ${invited.length + 1}`}
+          {` · ${owners.length + invited.length}`}
         </span>
       </Typography>
       <ul className="flex flex-col gap-1">
-        <PersonRow
-          person={owner}
-          trailing={<AccessLabel>Owner</AccessLabel>}
-        />
+        {owners.map(owner => (
+          <PersonRow
+            key={owner.email}
+            person={owner}
+            trailing={<AccessLabel>Owner</AccessLabel>}
+          />
+        ))}
         {invited.map((person) => {
           if (readOnly) {
             return (

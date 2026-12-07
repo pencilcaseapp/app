@@ -144,6 +144,21 @@ export async function countOwnFolders(userId: string) {
   return row?.count ?? 0;
 }
 
+/** Who is in a folder, whoever has been in it longest first. */
+export async function getFolderMemberIds(folderId: string) {
+  if (!isUuid(folderId)) {
+    return [];
+  }
+
+  const members = await db
+    .select({ userId: folderMembers.userId })
+    .from(folderMembers)
+    .where(eq(folderMembers.folderId, folderId))
+    .orderBy(asc(folderMembers.createdAt));
+
+  return members.map(member => member.userId);
+}
+
 /**
  * The folders the user is a member of, in alphabetical order, regardless
  * of case.

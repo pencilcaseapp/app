@@ -83,6 +83,7 @@ import {
   countOwnFolders,
   createFolder as createFolderRow,
   deleteFolder as deleteFolderRow,
+  getFolderMemberIds,
   getUserFolder,
   getUserFolders,
   removeFolderMember as removeFolderMemberRow,
@@ -110,6 +111,8 @@ export enum OpenDocumentError {
   PermissionDenied,
 }
 
+export type DocumentOwner = Pick<User, 'name' | 'email'>;
+
 export interface OpenDocument {
   title: string | null;
   /** True when the document is published to anyone with the link. */
@@ -117,13 +120,11 @@ export interface OpenDocument {
   /** What anyone with the link may do while the link is on. */
   linkAccess: DocumentLinkAccess;
   isOwner: boolean;
-  /** The viewer was invited to the document by e-mail. */
-  isInvited: boolean;
   /**
-   * The account behind the document, which the share panel names as the
-   * owner to the people invited to it.
+   * Whom the document belongs to, for the share panel. Empty for a viewer
+   * who came in through the link, who learns no names.
    */
-  owner: Pick<User, 'name' | 'email'> | null;
+  owners: DocumentOwner[];
   /** A deleted document opens read-only, and only for its owner. */
   deleted: boolean;
   /** True when the viewer may read the document but not change it. */
@@ -181,6 +182,12 @@ export async function openDocument(
     hasJoined = true;
   }
 
+  let owners: DocumentOwner[] = [];
+
+  if (isOwner || isInvited(document)) {
+    owners = await getDocumentOwners(document);
+  }
+
   // The doc route redirects whoever just joined and opens the document
   // again, so nothing is drawn for the first of the two.
   let assetUrls: Record<string, string> = {};
@@ -199,14 +206,33 @@ export async function openDocument(
     linkShared: document.linkShared,
     linkAccess: document.linkAccess,
     isOwner,
-    isInvited: isInvited(document),
-    owner: document.owner,
+    owners,
     deleted: document.deletedAt !== null,
     readOnly: isReadOnlyFor(document, viewer),
     hasJoined,
     preview,
     assetUrls,
   }];
+}
+
+/**
+ * Whom a document belongs to, by name: the members of its folder, whoever
+ * has been in it longest first, or the account behind it.
+ */
+async function getDocumentOwners(
+  document: Pick<DocumentForViewer, 'userId' | 'folderId'>,
+): Promise<DocumentOwner[]> {
+  let ownerIds = [document.userId];
+
+  if (document.folderId) {
+    ownerIds = await getFolderMemberIds(document.folderId);
+  }
+
+  const accounts = await Promise.all(ownerIds.map(id => getUser(id)));
+
+  return accounts
+    .filter(account => account !== undefined)
+    .map(({ name, email }) => ({ name, email }));
 }
 
 /**
@@ -840,8 +866,8 @@ type DocumentAccessInfo = Pick<
 > & { ownerDeletedAt: Date | null };
 
 /**
- * The document as the viewer sees it, with the account behind it and when
- * that was deleted, which takes the document away from everybody.
+ * The document as the viewer sees it, with when its owner's account was
+ * deleted, which takes it away from everybody.
  */
 async function getDocumentForViewer(
   documentId: string,
@@ -853,18 +879,9 @@ async function getDocumentForViewer(
     return undefined;
   }
 
-  const account = await getUser(document.userId);
-  let owner: Pick<User, 'name' | 'email'> | null = null;
+  const owner = await getUser(document.userId);
 
-  if (account) {
-    owner = { name: account.name, email: account.email };
-  }
-
-  return {
-    ...document,
-    owner,
-    ownerDeletedAt: account?.deletedAt ?? null,
-  };
+  return { ...document, ownerDeletedAt: owner?.deletedAt ?? null };
 }
 
 /** Leaves out the documents of others whose account is deleted. */

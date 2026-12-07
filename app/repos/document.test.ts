@@ -1350,6 +1350,7 @@ describe('getDocumentForViewer', () => {
         linkShared: true,
         linkAccess: 'view',
         userId: owner.id,
+        folderId: null,
         deletedAt: null,
         isFolderMember: false,
         collaborator: null,
