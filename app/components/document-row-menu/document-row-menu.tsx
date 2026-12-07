@@ -32,6 +32,8 @@ export type DocumentRowMenuProps = {
   onDeleteOpen: () => void;
   /** The delete sheet is gone, after a delete or a cancel. */
   onDeleteClosed: () => void;
+  /** Only whoever created a document moves it. */
+  canMove: boolean;
   /** The user's own folders, which only their own documents move to. */
   folders: { id: string; name: string }[];
   /** The folder the document is filed in. */
@@ -61,6 +63,7 @@ export const DocumentRowMenu: FC<DocumentRowMenuProps> = ({
   triggerRef,
   onDeleteOpen,
   onDeleteClosed,
+  canMove,
   folders,
   folderId,
   onMove,
@@ -101,7 +104,7 @@ export const DocumentRowMenu: FC<DocumentRowMenuProps> = ({
           <DropdownMenuItem as="button" onClick={onPinnedChange} icon="pin">
             {isPinned ? 'Unpin' : 'Pin'}
           </DropdownMenuItem>
-          {document.isOwner && (
+          {canMove && (
             <DropdownMenuSub>
               <DropdownMenuSubTrigger icon="space">
                 Move to

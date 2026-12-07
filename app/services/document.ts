@@ -601,8 +601,9 @@ export type DeleteDocumentResult
   = [DeleteDocumentError] | [null, { id: string }];
 
 /**
- * Soft deletes a document. Only the owner may delete, collaborators are
- * rejected by the owner-scoped update. Deleting also turns the link off: the
+ * Soft deletes a document. Whoever it belongs to may delete it, which in
+ * a folder is every member, and collaborators are rejected by the scoped
+ * update. Deleting also turns the link off: the
  * connections made through the link are dropped and every live connection
  * is closed, so the document is gone for everybody at once. The invites
  * stay, and come back with the document when it is restored.
@@ -881,6 +882,8 @@ export interface NavigationDocument {
   id: string;
   title: string | null;
   userId: string;
+  /** Theirs: they created it, or it is in a folder they are a member of. */
+  isOwner: boolean;
   /** The owner's folder it is filed in, only listed for all documents. */
   folderId?: string | null;
   linkShared?: boolean;
@@ -955,12 +958,13 @@ export async function getDocumentNavigation(
     };
   }
 
-  const [counts, coOwnedCount, shared, listed] = await Promise.all([
+  const [counts, coOwnedCount, sharedRows, listed] = await Promise.all([
     countDocuments(userId),
     countCoOwnedDocuments(userId),
     getSharedDocumentList(userId),
     listFolderDocuments(userId, folder),
   ]);
+  const shared = sharedRows.map(document => ({ ...document, isOwner: false }));
 
   return {
     folder,
@@ -1007,7 +1011,9 @@ async function listFolderDocuments(
   folder: string,
 ): Promise<NavigationDocument[]> {
   if (folder === 'deleted') {
-    return await getDeletedDocumentList(userId);
+    const deleted = await getDeletedDocumentList(userId);
+
+    return deleted.map(document => ({ ...document, isOwner: true }));
   }
 
   return isDocumentFolder(folder) ? [] : await getDocumentRows(userId, folder);

@@ -1300,7 +1300,9 @@ describe('getDocumentNavigation', () => {
 
     const navigation = await getDocumentNavigation(userFixture.id, 'shared');
 
-    expect(navigation.documents.map(({ id }) => id)).toStrictEqual(['shared']);
+    expect(navigation.documents).toStrictEqual([
+      { id: 'shared', userId: otherUserId, isOwner: false },
+    ]);
     expect(navigation.counts).toStrictEqual({ all: 7, shared: 1, deleted: 0 });
     expect(getDocumentListMock).not.toHaveBeenCalled();
     expect(getDeletedDocumentListMock).not.toHaveBeenCalled();
@@ -1314,8 +1316,8 @@ describe('getDocumentNavigation', () => {
 
     const navigation = await getDocumentNavigation(userFixture.id, 'deleted');
 
-    expect(navigation.documents.map(({ id }) => id))
-      .toStrictEqual(['deleted']);
+    expect(navigation.documents)
+      .toStrictEqual([{ id: 'deleted', isOwner: true }]);
     expect(navigation.counts).toStrictEqual({ all: 2, shared: 0, deleted: 1 });
     expect(getDocumentListMock).not.toHaveBeenCalled();
   });

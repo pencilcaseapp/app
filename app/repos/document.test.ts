@@ -934,6 +934,21 @@ describe('softDeleteDocument', () => {
     expect(document?.linkShared).toBe(true);
   });
 
+  it('deletes a document of the user\'s folder somebody else created', async () => {
+    const creator = await createTestUser();
+    const member = await createTestUser();
+    const folder = await createTestFolder({ userId: creator.id });
+    await createTestFolderMember({ folderId: folder.id, userId: member.id });
+    const fixture = await createDocumentInFolder(creator.id, folder.id);
+
+    const deleted = await softDeleteDocument(fixture.id, member.id);
+
+    expect(deleted?.id).toBe(fixture.id);
+
+    const document = await getDocument(fixture.id);
+    expect(document?.deletedAt).toBeInstanceOf(Date);
+  });
+
   it('returns undefined for an invalid id', async () => {
     expect(await softDeleteDocument('not-a-uuid', 'not-a-uuid')).toBeUndefined();
   });

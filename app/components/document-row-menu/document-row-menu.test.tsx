@@ -51,6 +51,7 @@ const newFolder = {
 function renderMenu({
   onPinnedChange = vi.fn(),
   isOwner = true,
+  canMove = true,
   folderList = folders,
   folderId = null as string | null,
   isFolderLimitReached = false,
@@ -74,6 +75,7 @@ function renderMenu({
                 onPinnedChange={onPinnedChange}
                 onDeleteOpen={onDeleteOpen}
                 onDeleteClosed={onDeleteClosed}
+                canMove={canMove}
                 folders={folderList}
                 folderId={folderId}
                 onMove={onMove}
@@ -157,6 +159,22 @@ describe('DocumentRowMenu', () => {
       );
 
       expect(onRemoveFromFolder).toHaveBeenCalledOnce();
+    });
+
+    // The dropdown has no layout in happy-dom, which hides its items, so
+    // this opens the menu as the sheet.
+    test('is left out for a folder document somebody else created', async () => {
+      setViewportWidth(390);
+      const user = userEvent.setup();
+      renderMenu({ canMove: false });
+
+      await user.click(screen.getByRole('button', { name: 'Item options' }));
+      const menu = screen.getByRole('dialog', { name: 'Meeting notes' });
+
+      expect(within(menu).getByRole('button', { name: 'Delete' }))
+        .toBeInTheDocument();
+      expect(within(menu).queryByRole('group', { name: 'Move to' }))
+        .not.toBeInTheDocument();
     });
 
     test('offers a new folder without folders yet', async () => {
@@ -265,7 +283,7 @@ describe('DocumentRowMenu', () => {
     test('does not move a document shared with the user', async () => {
       setViewportWidth(390);
       const user = userEvent.setup();
-      renderMenu({ isOwner: false });
+      renderMenu({ isOwner: false, canMove: false });
 
       await user.click(screen.getByRole('button', { name: 'Item options' }));
       const menu = screen.getByRole('dialog', { name: 'Meeting notes' });
