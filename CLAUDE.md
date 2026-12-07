@@ -447,7 +447,11 @@ the document repo for queries, in the service for a loaded document)
 is true for whoever created a document and for every member of its
 folder. A folder of one's own is a folder with one member.
 `documents.user_id` stays who created the document, which is what the
-free plan counts. Every member renames the folder, creates documents in
+free plan counts, but only outside a folder others are in too: the
+documents of a shared folder count toward nobody's five and the folder
+toward nobody's two (`countOwnedDocuments`, `countOwnFolders`), so a
+free account at its limit still creates documents in a shared folder.
+Every member renames the folder, creates documents in
 it and deletes any of them (`softDeleteDocument`), and their row menu
 is the owner's. A deleted document stays filed in its folder, so it
 shows in every member's Deleted and any of them restores it, back into

@@ -140,6 +140,8 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   } = user
     ? await getDocumentNavigation(user.id, requestedFolder)
     : EMPTY_NAVIGATION;
+  const openFolder = folders.find(({ id }) => id === folder);
+  const ownFolders = folders.filter(({ isShared }) => !isShared);
   const navigation = documents.map(doc => ({
     id: doc.id,
     label: doc.title ?? 'Untitled',
@@ -159,10 +161,10 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     navigation,
     ownedDocumentCount,
     documentLimitReached: user
-      ? hasReachedDocumentLimit(user, ownedDocumentCount)
+      ? hasReachedDocumentLimit(user, ownedDocumentCount, openFolder)
       : false,
     folderLimitReached: user
-      ? hasReachedFolderLimit(user, folders.length)
+      ? hasReachedFolderLimit(user, ownFolders.length)
       : false,
     isNativeApp: isNativeAppRequest(request),
   };
@@ -428,10 +430,12 @@ function EditorSidebar({
           sensitivity: 'base',
         }));
   // The native apps sell nothing, so they show no Pro badge and do not
-  // count the folders the free plan has.
+  // count the folders the free plan has, which are the user's own.
+  const ownFolderCount
+    = listedFolders.filter(({ isShared }) => !isShared).length;
   const folderCheckoutUrl = isNativeApp ? undefined : checkoutUrl;
   const newFolderHint = showUpgrade && !isNativeApp
-    ? folderCopies.freePlanHint(listedFolders.length + 1)
+    ? folderCopies.freePlanHint(ownFolderCount + 1)
     : undefined;
   // The counts follow a move still on its way. Once the navigation lists
   // the document in its new folder there is nothing left to count.

@@ -32,7 +32,6 @@ import { closeDocumentConnections } from '~/live/connections';
 import {
   acceptInvite,
   connectCollaborator,
-  countCoOwnedDocuments,
   countDocuments,
   countFolderDocuments,
   countOwnedDocuments,
@@ -81,7 +80,7 @@ import {
 } from '~/repos/document-report';
 import { countEmailLogsByUser } from '~/repos/email-log';
 import {
-  countUserFolders,
+  countOwnFolders,
   createFolder as createFolderRow,
   deleteFolder as deleteFolderRow,
   getUserFolder,
@@ -928,7 +927,8 @@ export interface DocumentNavigation {
  * the two and does not need its list. The user's own are the ones they
  * created and the ones others filed in a folder they are a member of.
  * `ownedCount` is what the free plan's meter counts, the ones they
- * created. A folder lists the documents filed in it.
+ * created that are not in a shared folder. A folder lists the documents
+ * filed in it.
  */
 export async function getDocumentNavigation(
   userId: string,
@@ -967,9 +967,8 @@ export async function getDocumentNavigation(
     };
   }
 
-  const [counts, coOwnedCount, sharedRows, listed] = await Promise.all([
+  const [counts, sharedRows, listed] = await Promise.all([
     countDocuments(userId),
-    countCoOwnedDocuments(userId),
     getSharedDocumentList(userId),
     listFolderDocuments(userId, folder),
   ]);
@@ -980,7 +979,7 @@ export async function getDocumentNavigation(
     documents: folder === 'shared' ? shared : listed,
     ownedCount: counts.owned,
     counts: {
-      all: counts.owned + coOwnedCount + shared.length,
+      all: counts.total + shared.length,
       shared: shared.length,
       deleted: counts.deleted,
     },
@@ -1029,8 +1028,9 @@ async function listFolderDocuments(
 }
 
 /**
- * A free account may have `FREE_FOLDER_LIMIT` folders at a time, so
- * deleting one frees a place again.
+ * A free account may have `FREE_FOLDER_LIMIT` folders of its own at a
+ * time, so deleting one frees a place again. A folder others are in too
+ * does not count.
  */
 export function hasReachedFolderLimit(
   user: Pick<User, 'hasSubscription'>,
@@ -1056,7 +1056,7 @@ export async function createFolder(
 ): Promise<CreateFolderResult> {
   const folderCount = user.hasSubscription
     ? 0
-    : await countUserFolders(user.id);
+    : await countOwnFolders(user.id);
 
   if (hasReachedFolderLimit(user, folderCount)) {
     return [CreateFolderError.LimitReached];
@@ -1356,13 +1356,20 @@ function isReadOnlyFor(document: DocumentAccessInfo, viewer?: DocumentViewer) {
 
 /**
  * A free account may own `FREE_DOCUMENT_LIMIT` documents at a time. The
- * deleted ones do not count, so deleting one frees a place again.
+ * deleted ones do not count, so deleting one frees a place again, and
+ * neither do the ones in a shared folder, so a new one there is never
+ * over the limit.
  */
 export function hasReachedDocumentLimit(
   user: Pick<User, 'hasSubscription'>,
   ownedDocumentCount: number,
+  folder?: Pick<NavigationFolder, 'isShared'>,
 ) {
-  return !user.hasSubscription && ownedDocumentCount >= FREE_DOCUMENT_LIMIT;
+  if (user.hasSubscription || folder?.isShared) {
+    return false;
+  }
+
+  return ownedDocumentCount >= FREE_DOCUMENT_LIMIT;
 }
 
 export enum CreateDocumentError {
@@ -1381,17 +1388,17 @@ export async function createDocument(
   user: Pick<User, 'id' | 'hasSubscription'>,
   folder?: string,
 ): Promise<CreateDocumentResult> {
+  const userFolder = folder && !isDocumentFolder(folder)
+    ? await getUserFolder(user.id, folder)
+    : undefined;
   const ownedDocumentCount = user.hasSubscription
     ? 0
     : await countOwnedDocuments(user.id);
 
-  if (hasReachedDocumentLimit(user, ownedDocumentCount)) {
+  if (hasReachedDocumentLimit(user, ownedDocumentCount, userFolder)) {
     return [CreateDocumentError.LimitReached];
   }
 
-  const userFolder = folder && !isDocumentFolder(folder)
-    ? await getUserFolder(user.id, folder)
-    : undefined;
   const document = await transaction(async (tx) => {
     const row = await createDocumentRow(
       { userId: user.id, folderId: userFolder?.id ?? null },

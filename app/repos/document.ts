@@ -151,6 +151,18 @@ function isInFolderOf(userId: string) {
   );
 }
 
+/** The document is filed in a folder somebody but the user is in too. */
+function isInSharedFolder(userId: string) {
+  return exists(
+    db.select({ one: sql`1` })
+      .from(folderMembers)
+      .where(and(
+        eq(folderMembers.folderId, documents.folderId),
+        ne(folderMembers.userId, userId),
+      )),
+  );
+}
+
 /**
  * The document is the user's: they created it, or it is filed in a folder
  * they are a member of, whose documents belong to every member alike.
@@ -296,18 +308,24 @@ export async function getSharedDocumentList(userId: string) {
 }
 
 /**
- * The user's documents counted in one pass: the ones in use they created,
- * and the deleted ones, which include those of their folders.
+ * The user's documents counted in one pass: the ones in use, the ones of
+ * them that count toward the free plan (`owned`, see
+ * `countOwnedDocuments`), and the deleted ones, which include those of
+ * their folders.
  */
 export async function countDocuments(userId: string) {
   if (!isUuid(userId)) {
-    return { owned: 0, deleted: 0 };
+    return { total: 0, owned: 0, deleted: 0 };
   }
 
   const isInUse = sql`${documents.deletedAt} is null`;
-  const isCreatedByUser = sql`${documents.userId} = ${userId}`;
+  const isOnAllowance = and(
+    eq(documents.userId, userId),
+    not(isInSharedFolder(userId)),
+  );
   const [row] = await db.select({
-    owned: sql`count(*) filter (where ${isInUse} and ${isCreatedByUser})`
+    total: sql`count(*) filter (where ${isInUse})`.mapWith(Number),
+    owned: sql`count(*) filter (where ${isInUse} and ${isOnAllowance})`
       .mapWith(Number),
     deleted: sql`count(*) filter (where ${documents.deletedAt} is not null)`
       .mapWith(Number),
@@ -315,27 +333,11 @@ export async function countDocuments(userId: string) {
     .from(documents)
     .where(isOwnedBy(userId));
 
-  return { owned: row?.owned ?? 0, deleted: row?.deleted ?? 0 };
-}
-
-/**
- * How many documents somebody else created are the user's through a
- * folder they are a member of, deleted ones left out.
- */
-export async function countCoOwnedDocuments(userId: string) {
-  if (!isUuid(userId)) {
-    return 0;
-  }
-
-  const [row] = await db.select({ count: count() })
-    .from(documents)
-    .where(and(
-      ne(documents.userId, userId),
-      isInFolderOf(userId),
-      isNull(documents.deletedAt),
-    ));
-
-  return row?.count ?? 0;
+  return {
+    total: row?.total ?? 0,
+    owned: row?.owned ?? 0,
+    deleted: row?.deleted ?? 0,
+  };
 }
 
 /**
@@ -362,9 +364,10 @@ export async function countFolderDocuments(userId: string) {
 }
 
 /**
- * How many documents the user created themselves, deleted ones left out.
- * The free plan's usage meter counts these, so a shared document somebody
- * else owns does not eat into the allowance.
+ * How many documents count toward the user's free plan, which is what
+ * its usage meter shows: the ones they created, deleted ones left out. A
+ * document filed in a shared folder counts toward nobody's allowance,
+ * and neither does one somebody else shared with them.
  */
 export async function countOwnedDocuments(userId: string) {
   if (!isUuid(userId)) {
@@ -375,6 +378,7 @@ export async function countOwnedDocuments(userId: string) {
     .from(documents)
     .where(and(
       eq(documents.userId, userId),
+      not(isInSharedFolder(userId)),
       isNull(documents.deletedAt),
     ));
 

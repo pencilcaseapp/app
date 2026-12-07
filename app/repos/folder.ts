@@ -128,14 +128,18 @@ export async function removeFolderMember(
   return { longestMemberId: staying[0].userId };
 }
 
-export async function countUserFolders(userId: string) {
+/**
+ * How many folders only the user is a member of, which is what the free
+ * plan counts: a folder others are in too counts toward nobody's.
+ */
+export async function countOwnFolders(userId: string) {
   if (!isUuid(userId)) {
     return 0;
   }
 
   const [row] = await db.select({ count: count() })
     .from(folders)
-    .where(hasMember(userId));
+    .where(and(hasMember(userId), not(hasOtherMember(userId))));
 
   return row?.count ?? 0;
 }

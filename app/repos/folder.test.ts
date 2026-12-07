@@ -9,7 +9,7 @@ import {
 } from '~/test/data-factories/folder';
 import { createTestUser } from '~/test/data-factories/user';
 import {
-  countUserFolders,
+  countOwnFolders,
   createFolder,
   deleteFolder,
   deleteUserFolders,
@@ -177,7 +177,7 @@ describe('deleteFolder', () => {
   });
 });
 
-describe('countUserFolders', () => {
+describe('countOwnFolders', () => {
   it('counts only the user\'s folders', async () => {
     const user = await createTestUser();
     const other = await createTestUser();
@@ -185,11 +185,22 @@ describe('countUserFolders', () => {
     await createTestFolder({ userId: user.id });
     await createTestFolder({ userId: other.id });
 
-    expect(await countUserFolders(user.id)).toBe(2);
+    expect(await countOwnFolders(user.id)).toBe(2);
+  });
+
+  it('leaves out a folder others are in too', async () => {
+    const user = await createTestUser();
+    const other = await createTestUser();
+    await createTestFolder({ userId: user.id });
+    const shared = await createTestFolder({ userId: user.id });
+    await createTestFolderMember({ folderId: shared.id, userId: other.id });
+
+    expect(await countOwnFolders(user.id)).toBe(1);
+    expect(await countOwnFolders(other.id)).toBe(0);
   });
 
   it('counts nothing for an invalid user id', async () => {
-    expect(await countUserFolders('nope')).toBe(0);
+    expect(await countOwnFolders('nope')).toBe(0);
   });
 });
 
