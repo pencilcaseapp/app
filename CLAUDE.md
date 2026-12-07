@@ -462,8 +462,10 @@ and the same `removeFolderMember` lets every member take any other out:
 their live connections to the folder's documents close, their pins on
 them go, and the documents that point at their account pass to whoever
 has been in the folder longest, so they stay for the others. Only its
-last member deletes a folder. Sharing a document still goes by
-`documents.user_id`.
+last member deletes a folder. Deleting an account leaves every folder
+others are in too (`leaveSharedFolders`), for good: signing in again
+restores the account, not its place in them. Sharing a document still
+goes by `documents.user_id`.
 
 **Inviting by e-mail — `app/services/document.ts`.** The share
 panel's invite form (`app/components/share-panel/invite-form.tsx`, the
@@ -552,7 +554,9 @@ Creem subscription at period end first and refuses to go on if Creem
 fails, then stamps `users.deleted_at` and expires every session in one
 transaction, closes the live connections and queues the confirmation
 e-mail (`send-account-deleted-email`, an on-demand job, so a send that
-fails is retried with backoff). The
+fails is retried with backoff). The transaction also takes the account
+out of the folders it shares with others, whose documents stay theirs
+(see **Folders**). The
 documents of a deleted account are gone for everybody (`isGone` reads
 the owner's `deletedAt` through the user repo, and the service's
 `getDocumentList` leaves them out, so the document repo never joins `users`) but nothing
@@ -562,8 +566,11 @@ is removed: signing in again with the same address clears the stamp in
 `DELETED_ACCOUNT_RETENTION_DAYS`, one transaction each, with every row
 tied to them (documents, images and their files, collaborators and
 invites, sessions, codes, email change requests, email logs,
-subscriptions, folders); reports keep their row
-with the reporter set null. Anything new that stores data about a user
+subscriptions, the folders only they are in); reports keep their row
+with the reporter set null. A folder the account created and others
+still have passes its `folders.user_id` on to whoever has been in it
+longest (`reassignCreatedFolders`), or the reference would block the
+purge. Anything new that stores data about a user
 joins that purge.
 
 **Sidebar ordering — `app/layouts/editor.tsx`.** `getDocumentList` sorts by

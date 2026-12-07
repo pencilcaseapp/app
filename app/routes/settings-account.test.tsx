@@ -16,6 +16,12 @@ vi.mock('~/services/auth', async importOriginal => ({
   updateProfile: (...args: unknown[]) => updateProfileMock(...args),
 }));
 
+const isInSharedFolderMock = vi.fn();
+
+vi.mock('~/services/document', () => ({
+  isInSharedFolder: (...args: unknown[]) => isInSharedFolderMock(...args),
+}));
+
 const MOBILE_QUERY = '(width < 40rem)';
 
 const useMediaMock = vi.fn().mockReturnValue(false);
@@ -35,7 +41,11 @@ const user = {
   newsletter: false,
 };
 
-async function renderAccount({ isMobile = false } = {}) {
+async function renderAccount({
+  isMobile = false,
+  isInSharedFolder = false,
+} = {}) {
+  isInSharedFolderMock.mockResolvedValue(isInSharedFolder);
   useMediaMock.mockImplementation(
     (query: string) => isMobile && query === MOBILE_QUERY,
   );
@@ -150,6 +160,24 @@ describe('the settings account route', () => {
     ).toHaveAttribute('type', 'submit');
     expect(dialog.querySelector('form'))
       .toHaveAttribute('action', '/account/delete');
+    expect(dialog).not.toHaveTextContent('shared folders');
     vi.useRealTimers();
+  });
+
+  test('say that deleting the account leaves the shared folders', async () => {
+    const person = await renderAccount({ isInSharedFolder: true });
+
+    await person.click(
+      await screen.findByRole('button', { name: 'Delete account' }),
+    );
+
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Delete your account?',
+    });
+    expect(isInSharedFolderMock).toHaveBeenCalledWith(user.id);
+    expect(dialog).toHaveTextContent(
+      'You also leave your shared folders for good. '
+      + 'Their documents stay for everyone else in them.',
+    );
   });
 });
