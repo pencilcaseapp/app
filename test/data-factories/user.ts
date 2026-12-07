@@ -5,9 +5,15 @@ import crypto from 'node:crypto';
 import argon2 from 'argon2';
 import { sessions } from '~/db/schema';
 
+// users.email is unique, and faker repeats addresses often enough to
+// collide with a user an earlier test left in the database.
+export function uniqueEmail() {
+  return `${crypto.randomUUID()}@${faker.internet.domainName()}`;
+}
+
 export async function createTestUser() {
   const [user] = await db.insert(users).values({
-    email: faker.internet.email(),
+    email: uniqueEmail(),
     name: faker.person.fullName(),
     newsletter: faker.datatype.boolean(),
   }).returning();

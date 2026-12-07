@@ -3,7 +3,12 @@ import { createUserSession, deleteSessionsExpiredBefore, expireAllUserSessions, 
 import { db, transaction } from '~/db';
 import { users } from '~/db/schema';
 import { eq } from 'drizzle-orm';
-import { createExpiredUserSession, createTestUser, createValidUserSession } from '~/test/data-factories/user';
+import {
+  createExpiredUserSession,
+  createTestUser,
+  createValidUserSession,
+  uniqueEmail,
+} from '~/test/data-factories/user';
 import { faker } from '@faker-js/faker';
 
 describe('getUser', () => {
@@ -51,7 +56,7 @@ describe('getOrCreateUserByEmail', () => {
   });
 
   it('creates a new user if one does not exist', async () => {
-    const email = faker.internet.email();
+    const email = uniqueEmail();
     const { user, created } = await getOrCreateUserByEmail(email);
 
     expect(created).toBe(true);
@@ -75,7 +80,7 @@ describe('updateUser', () => {
     const userFixture = await createTestUser();
 
     const userInput = {
-      email: faker.internet.email(),
+      email: uniqueEmail(),
     };
 
     const user = await updateUser(userFixture.id, userInput);
