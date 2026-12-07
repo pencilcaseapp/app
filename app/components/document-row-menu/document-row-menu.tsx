@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import type { FC, Ref } from 'react';
 import { CreateFolderDialog } from '~/components/create-folder-dialog/create-folder-dialog';
 import { FolderLimitDialog } from '~/components/folder-limit-dialog/folder-limit-dialog';
+import { ReportDocumentDialog } from '~/components/report-document-dialog/report-document-dialog';
 import { useIsMobile } from '~/hooks/use-is-mobile';
 import {
   DeleteDocumentDialog,
@@ -48,10 +49,10 @@ export type DocumentRowMenuProps = {
 };
 
 /*
- * The menu of a document's row in the sidebar. On mobile the delete and
- * new folder sheets stack on the menu's own sheet, which takes rendering
- * them inside the menu, and Cancel goes back to the menu. A delete or a
- * new folder closes both.
+ * The menu of a document's row in the sidebar. On mobile the delete,
+ * report and new folder sheets stack on the menu's own sheet, which takes
+ * rendering them inside the menu, and Cancel goes back to the menu. A
+ * delete, a report or a new folder closes both.
  */
 export const DocumentRowMenu: FC<DocumentRowMenuProps> = ({
   document,
@@ -77,6 +78,7 @@ export const DocumentRowMenu: FC<DocumentRowMenuProps> = ({
   const [documentToDelete, setDocumentToDelete] = useState(document);
   const [isCreateFolderOpen, setIsCreateFolderOpen] = useState(false);
   const [isFolderLimitOpen, setIsFolderLimitOpen] = useState(false);
+  const [isReportOpen, setIsReportOpen] = useState(false);
   // The document moves once the dialog is gone: in a folder the move
   // takes the row out of the list, and the dialog along with it.
   const createdFolderRef = useRef<NavigationFolder>(undefined);
@@ -91,7 +93,7 @@ export const DocumentRowMenu: FC<DocumentRowMenuProps> = ({
           onCloseAutoFocus={(event) => {
             // The menu closes as a dialog opens, and would take the focus
             // back from the dialog to its button.
-            if (isCreateFolderOpen || isFolderLimitOpen) {
+            if (isCreateFolderOpen || isFolderLimitOpen || isReportOpen) {
               event.preventDefault();
             }
           }}
@@ -184,6 +186,20 @@ export const DocumentRowMenu: FC<DocumentRowMenuProps> = ({
             </DropdownMenuSub>
           )}
           <DropdownMenuSeparator />
+          {!document.isOwner && (
+            <DropdownMenuItem
+              as="button"
+              onSelect={(event) => {
+                if (isMobile) {
+                  event.preventDefault();
+                }
+                setIsReportOpen(true);
+              }}
+              icon="flag"
+            >
+              Report
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem
             as="button"
             onSelect={(event) => {
@@ -208,6 +224,14 @@ export const DocumentRowMenu: FC<DocumentRowMenuProps> = ({
         onDeleted={() => setIsMenuOpen(false)}
         onClosed={onDeleteClosed}
       />
+      {!document.isOwner && (
+        <ReportDocumentDialog
+          documentId={document.id}
+          open={isReportOpen}
+          onOpenChange={setIsReportOpen}
+          onSent={() => setIsMenuOpen(false)}
+        />
+      )}
       <CreateFolderDialog
         open={isCreateFolderOpen}
         onOpenChange={setIsCreateFolderOpen}

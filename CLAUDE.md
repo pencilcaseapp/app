@@ -468,9 +468,10 @@ detached. `docs/emails.md` covers the e-mail.
 
 **Reporting a document — `app/services/document.ts`.** The app stores
 treat shared documents as user generated content (Apple 1.2, Google
-Play's UGC policy), so everybody but the owner gets a Report button in
-the top bar where the owner has Share
-(`app/components/report-document-dialog/`). Its form (a native select
+Play's UGC policy), so everybody but the owner gets Report in the
+document's row menu in the sidebar
+(`app/components/report-document-dialog/`), stacked on the menu's sheet
+on mobile like Delete. Its form (a native select
 for the reason, checked by the zod schema) posts a reason and optional
 details to `/doc/:id/report`; `reportDocument` checks the reporter may
 open the document and does not own it, caps reports per account
@@ -479,8 +480,9 @@ e-mails it to our inbox, keyed by the row, with the reporter as
 reply-to. Both of the row's references are set null rather than
 blocking the purge of the document or the account, and the
 `clean-up-old-document-reports` job deletes reports after
-`DOCUMENT_REPORT_RETENTION_DAYS`. A signed out visitor is asked to sign
-in first.
+`DOCUMENT_REPORT_RETENTION_DAYS`. A signed out visitor has no sidebar
+and signs in first: opening the document then lists it under Shared
+with you.
 
 **Deletion — `app/services/document.ts`.** Documents are soft deleted:
 `deleteDocument` stamps `documents.deleted_at` and turns the link off in the

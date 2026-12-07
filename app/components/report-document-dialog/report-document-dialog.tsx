@@ -18,7 +18,6 @@ import {
   ResponsiveDialogClose,
   ResponsiveDialogDescription,
   ResponsiveDialogTitle,
-  ResponsiveDialogTrigger,
 } from '~/ui/responsive-dialog/responsive-dialog';
 import { ResponsiveDialogContent } from '~/ui/responsive-dialog/responsive-dialog-content';
 import { ResponsiveDialogContentInner } from '~/ui/responsive-dialog/responsive-dialog-content-inner';
@@ -42,60 +41,49 @@ const REASON_ITEMS = DOCUMENT_REPORT_REASONS.map(reason => ({
 
 export interface ReportDocumentDialogProps {
   documentId: string;
-  /** Where a signed out visitor signs in first; null when signed in. */
-  signInUrl: string | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** The report went out, right before the dialog closes. */
+  onSent?: () => void;
 }
 
 /*
- * What the top bar offers in place of Share on a document somebody else
- * owns: a report to us, which the app stores ask of content people share
- * with each other. On mobile it opens as tall as the sidebar, like the
- * delete sheet.
+ * A report to us about a document somebody else owns, which the app
+ * stores ask of content people share with each other. Render it inside
+ * the row menu, like the delete dialog: on mobile it then opens as a
+ * sheet stacked on the menu's, as tall as the sidebar.
  */
 export const ReportDocumentDialog: FC<ReportDocumentDialogProps> = ({
   documentId,
-  signInUrl,
+  open,
+  onOpenChange,
+  onSent,
 }) => {
-  const [open, setOpen] = useState(false);
   const [closings, setClosings] = useState(0);
 
   return (
     <ResponsiveDialog
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={onOpenChange}
       onOpenChangeComplete={(nextOpen) => {
         if (!nextOpen) {
           setClosings(count => count + 1);
         }
       }}
     >
-      <ResponsiveDialogTrigger
-        render={(
-          <Button
-            type="button"
-            icon="flag"
-            colorLight="glass"
-            hideLabelOnMobile
-          >
-            Report
-          </Button>
-        )}
-      />
       <ResponsiveDialogContent
         minHeight={SIDEBAR_DRAWER_MAX_HEIGHT}
         maxHeight={SIDEBAR_DRAWER_MAX_HEIGHT}
-        forceBackdrop
       >
-        {signInUrl
-          ? <SignInToReport signInUrl={signInUrl} />
-          : (
-              <ReportForm
-                // Starts afresh each time it opens.
-                key={closings}
-                documentId={documentId}
-                onSent={() => setOpen(false)}
-              />
-            )}
+        <ReportForm
+          // Starts afresh each time it opens.
+          key={closings}
+          documentId={documentId}
+          onSent={() => {
+            onSent?.();
+            onOpenChange(false);
+          }}
+        />
       </ResponsiveDialogContent>
     </ResponsiveDialog>
   );
@@ -221,20 +209,3 @@ const ReportForm: FC<{ documentId: string; onSent: () => void }> = ({
     </ResponsiveDialogContentInner>
   );
 };
-
-const SignInToReport: FC<{ signInUrl: string }> = ({ signInUrl }) => (
-  <ResponsiveDialogContentInner
-    footerArea={(
-      <div className="flex items-center justify-end gap-2">
-        <CancelButton />
-        <Button as="a" href={signInUrl}>Sign in</Button>
-      </div>
-    )}
-  >
-    <ReportTitle />
-    <ReportDescription>
-      Sign in to report this document, so we can get back to you about it.
-      It opens again right after.
-    </ReportDescription>
-  </ResponsiveDialogContentInner>
-);

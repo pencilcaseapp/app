@@ -15,7 +15,7 @@ export const middleware: MiddlewareFunction[] = [
 
 /**
  * Reports a document somebody else owns. Posted to from the report sheet
- * of the top bar, whose fetcher shows the answer.
+ * of the sidebar's row menu, whose fetcher shows the answer.
  */
 export async function action({ request, params, context }: Route.ActionArgs) {
   const user = context.get(userSessionContext);

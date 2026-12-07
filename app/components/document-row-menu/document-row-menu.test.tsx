@@ -4,7 +4,9 @@ import { userEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { createRoutesStub } from 'react-router';
 import { AuthenticityTokenProvider } from 'remix-utils/csrf/react';
+import { documentReportCopies } from '~/constants/document';
 import { LeavingDocumentProvider } from '~/contexts/leaving-document';
+import { ToastProvider } from '~/ui/toast/toast-provider';
 import { setViewportWidth } from '~/utils/testing';
 import {
   DocumentRowMenu,
@@ -66,20 +68,22 @@ function renderMenu({
       Component: () => (
         <AuthenticityTokenProvider token="test-token">
           <LeavingDocumentProvider>
-            <MenuHarness
-              isOwner={isOwner}
-              onPinnedChange={onPinnedChange}
-              onDeleteOpen={onDeleteOpen}
-              onDeleteClosed={onDeleteClosed}
-              folders={folderList}
-              folderId={folderId}
-              onMove={onMove}
-              onMoveToNewFolder={onMoveToNewFolder}
-              onRemoveFromFolder={onRemoveFromFolder}
-              isFolderLimitReached={isFolderLimitReached}
-              checkoutUrl={checkoutUrl}
-              newFolderHint={newFolderHint}
-            />
+            <ToastProvider>
+              <MenuHarness
+                isOwner={isOwner}
+                onPinnedChange={onPinnedChange}
+                onDeleteOpen={onDeleteOpen}
+                onDeleteClosed={onDeleteClosed}
+                folders={folderList}
+                folderId={folderId}
+                onMove={onMove}
+                onMoveToNewFolder={onMoveToNewFolder}
+                onRemoveFromFolder={onRemoveFromFolder}
+                isFolderLimitReached={isFolderLimitReached}
+                checkoutUrl={checkoutUrl}
+                newFolderHint={newFolderHint}
+              />
+            </ToastProvider>
           </LeavingDocumentProvider>
         </AuthenticityTokenProvider>
       ),
@@ -91,6 +95,10 @@ function renderMenu({
     {
       path: '/folders',
       action: async () => ({ ok: true, folder: newFolder }),
+    },
+    {
+      path: '/doc/:id/report',
+      action: async () => ({ ok: true }),
     },
   ]);
 
@@ -285,6 +293,36 @@ describe('DocumentRowMenu', () => {
     });
   });
 
+  describe('Report', () => {
+    // The dropdown has no layout in happy-dom, which hides its items, so
+    // these open the menu as the sheet.
+    test('offers Report on a document shared with the user', async () => {
+      setViewportWidth(390);
+      const user = userEvent.setup();
+      renderMenu({ isOwner: false });
+
+      await user.click(screen.getByRole('button', { name: 'Item options' }));
+      const menu = screen.getByRole('dialog', { name: 'Meeting notes' });
+
+      expect(within(menu).getByRole('button', { name: 'Report' }))
+        .toBeInTheDocument();
+    });
+
+    test('offers no Report on the user\'s own document', async () => {
+      setViewportWidth(390);
+      const user = userEvent.setup();
+      renderMenu();
+
+      await user.click(screen.getByRole('button', { name: 'Item options' }));
+      const menu = screen.getByRole('dialog', { name: 'Meeting notes' });
+
+      expect(within(menu).getByRole('button', { name: 'Delete' }))
+        .toBeInTheDocument();
+      expect(within(menu).queryByRole('button', { name: 'Report' }))
+        .not.toBeInTheDocument();
+    });
+  });
+
   describe('on mobile', () => {
     test('stacks the delete sheet on the menu sheet', async () => {
       setViewportWidth(390);
@@ -336,6 +374,48 @@ describe('DocumentRowMenu', () => {
       await vi.waitFor(() => expect(onDeleteClosed).toHaveBeenCalledOnce());
       await vi.waitFor(() =>
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    });
+
+    test('stacks the report sheet on the menu sheet', async () => {
+      setViewportWidth(390);
+      const user = userEvent.setup();
+      renderMenu({ isOwner: false });
+
+      await user.click(screen.getByRole('button', { name: 'Item options' }));
+      await user.click(screen.getByRole('button', { name: 'Report' }));
+
+      expect(await screen.findByRole('dialog', { name: 'Report document' }))
+        .toBeInTheDocument();
+      expect(screen.getByRole('dialog', { name: 'Meeting notes', hidden: true }))
+        .toBeInTheDocument();
+    });
+
+    test('closes both sheets after the report', async () => {
+      setViewportWidth(390);
+      const user = userEvent.setup();
+      renderMenu({ isOwner: false });
+
+      await user.click(screen.getByRole('button', { name: 'Item options' }));
+      await user.click(screen.getByRole('button', { name: 'Report' }));
+      const reportSheet = await screen.findByRole('dialog', {
+        name: 'Report document',
+      });
+      await user.selectOptions(
+        within(reportSheet).getByLabelText('Reason'),
+        'spam',
+      );
+      await user.click(
+        within(reportSheet).getByRole('button', { name: 'Report' }),
+      );
+
+      expect(await screen.findByText(documentReportCopies.sent))
+        .toBeInTheDocument();
+      await vi.waitFor(() => {
+        expect(screen.queryByRole('dialog', { name: 'Report document' }))
+          .not.toBeInTheDocument();
+        expect(screen.queryByRole('dialog', { name: 'Meeting notes' }))
+          .not.toBeInTheDocument();
+      });
     });
 
     test('stacks the new folder sheet on the menu sheet', async () => {

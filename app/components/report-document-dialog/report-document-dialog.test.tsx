@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { useState, type FC } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { createRoutesStub, type ActionFunctionArgs } from 'react-router';
 import { AuthenticityTokenProvider } from 'remix-utils/csrf/react';
@@ -9,12 +10,29 @@ import { ReportDocumentDialog } from './report-document-dialog';
 
 const documentId = '11111111-1111-1111-1111-111111111111';
 
+// Opens the dialog from a button, the way the row menu does.
+const DialogHarness: FC<{ onSent?: () => void }> = ({ onSent }) => {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>Report</button>
+      <ReportDocumentDialog
+        documentId={documentId}
+        open={open}
+        onOpenChange={setOpen}
+        onSent={onSent}
+      />
+    </>
+  );
+};
+
 function renderDialog({
-  signInUrl = null,
   action = async () => ({ ok: true }),
+  onSent = vi.fn(),
 }: {
-  signInUrl?: string | null;
   action?: (args: ActionFunctionArgs) => unknown;
+  onSent?: () => void;
 } = {}) {
   const Stub = createRoutesStub([
     {
@@ -22,10 +40,7 @@ function renderDialog({
       Component: () => (
         <AuthenticityTokenProvider token="test-token">
           <ToastProvider>
-            <ReportDocumentDialog
-              documentId={documentId}
-              signInUrl={signInUrl}
-            />
+            <DialogHarness onSent={onSent} />
           </ToastProvider>
         </AuthenticityTokenProvider>
       ),
@@ -44,7 +59,7 @@ afterEach(() => {
 });
 
 describe('ReportDocumentDialog', () => {
-  test('opens from the Report button', async () => {
+  test('opens with no reason chosen', async () => {
     const user = userEvent.setup();
     renderDialog();
 
@@ -90,7 +105,8 @@ describe('ReportDocumentDialog', () => {
         fields: Object.fromEntries(formData),
       };
     });
-    renderDialog({ action });
+    const onSent = vi.fn();
+    renderDialog({ action, onSent });
 
     await user.click(screen.getByRole('button', { name: 'Report' }));
     await user.selectOptions(
@@ -119,6 +135,7 @@ describe('ReportDocumentDialog', () => {
       expect(screen.queryByRole('dialog', { name: 'Report document' }))
         .not.toBeInTheDocument();
     });
+    expect(onSent).toHaveBeenCalledOnce();
   });
 
   test('stays open and says so when the limit is reached', async () => {
@@ -140,16 +157,5 @@ describe('ReportDocumentDialog', () => {
     expect(await screen.findByRole('alert'))
       .toHaveTextContent(documentReportCopies.tooManyReports);
     expect(screen.getByRole('dialog')).toBeInTheDocument();
-  });
-
-  test('asks a signed out visitor to sign in first', async () => {
-    const user = userEvent.setup();
-    renderDialog({ signInUrl: '/signin?returnUrl=%2Fdoc' });
-
-    await user.click(screen.getByRole('button', { name: 'Report' }));
-
-    expect(await screen.findByRole('link', { name: 'Sign in' }))
-      .toHaveAttribute('href', '/signin?returnUrl=%2Fdoc');
-    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
   });
 });
