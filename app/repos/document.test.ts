@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   acceptInvite,
   connectCollaborator,
-  countCoOwnedDocuments,
   countDocuments,
   countFolderDocuments,
   countOwnedDocuments,
@@ -904,25 +903,6 @@ describe('countFolderDocuments', () => {
   });
 });
 
-describe('countCoOwnedDocuments', () => {
-  it('counts what others filed in the folders of the user', async () => {
-    const user = await createTestUser();
-    const other = await createTestUser();
-    const folder = await createTestFolder({ userId: other.id });
-    await createTestFolderMember({ folderId: folder.id, userId: user.id });
-    await createDocumentInFolder(other.id, folder.id);
-    await createDocumentInFolder(other.id, folder.id, new Date());
-    await createDocumentInFolder(user.id, folder.id);
-    await createDocumentWithTitle(other.id);
-
-    expect(await countCoOwnedDocuments(user.id)).toBe(1);
-  });
-
-  it('counts nothing for an invalid id', async () => {
-    expect(await countCoOwnedDocuments('nope')).toBe(0);
-  });
-});
-
 describe('countDocuments', () => {
   it('counts the user\'s documents in use and deleted', async () => {
     const user = await createTestUser();
@@ -933,7 +913,7 @@ describe('countDocuments', () => {
     await createDocumentWithTitle(other.id);
 
     expect(await countDocuments(user.id))
-      .toStrictEqual({ owned: 2, deleted: 1 });
+      .toStrictEqual({ total: 2, owned: 2, deleted: 1 });
   });
 
   it('counts the deleted documents of the user\'s folders as well', async () => {
@@ -946,12 +926,26 @@ describe('countDocuments', () => {
     await createDocumentInFolder(other.id, folder.id, new Date());
 
     expect(await countDocuments(user.id))
-      .toStrictEqual({ owned: 1, deleted: 1 });
+      .toStrictEqual({ total: 2, owned: 1, deleted: 1 });
+  });
+
+  it('keeps the documents of a shared folder off the allowance', async () => {
+    const user = await createTestUser();
+    const other = await createTestUser();
+    const shared = await createTestFolder({ userId: user.id });
+    await createTestFolderMember({ folderId: shared.id, userId: other.id });
+    const own = await createTestFolder({ userId: user.id });
+    await createDocumentInFolder(user.id, shared.id);
+    await createDocumentInFolder(other.id, shared.id);
+    await createDocumentInFolder(user.id, own.id);
+
+    expect(await countDocuments(user.id))
+      .toStrictEqual({ total: 3, owned: 1, deleted: 0 });
   });
 
   it('counts nothing for an invalid id', async () => {
     expect(await countDocuments('not-a-uuid'))
-      .toStrictEqual({ owned: 0, deleted: 0 });
+      .toStrictEqual({ total: 0, owned: 0, deleted: 0 });
   });
 });
 
@@ -978,6 +972,26 @@ describe('countOwnedDocuments', () => {
     const user = await createTestUser();
     await createDocumentWithTitle(user.id);
     await createDeletedDocument(user.id);
+
+    expect(await countOwnedDocuments(user.id)).toBe(1);
+  });
+
+  it('leaves out the documents of a shared folder', async () => {
+    const user = await createTestUser();
+    const other = await createTestUser();
+    const shared = await createTestFolder({ userId: user.id });
+    await createTestFolderMember({ folderId: shared.id, userId: other.id });
+    await createDocumentInFolder(user.id, shared.id);
+    await createDocumentWithTitle(user.id);
+
+    expect(await countOwnedDocuments(user.id)).toBe(1);
+    expect(await countOwnedDocuments(other.id)).toBe(0);
+  });
+
+  it('counts the documents of a folder of the user\'s own', async () => {
+    const user = await createTestUser();
+    const own = await createTestFolder({ userId: user.id });
+    await createDocumentInFolder(user.id, own.id);
 
     expect(await countOwnedDocuments(user.id)).toBe(1);
   });

@@ -30,7 +30,8 @@ import type { Route } from './+types/editor';
 import { optionalUserSessionContext } from '~/contexts/user-session';
 import {
   getDocumentNavigation,
-  hasReachedDocumentLimit,
+  CreateDocumentError,
+  getCreateDocumentError,
   hasReachedFolderLimit,
   type DocumentNavigation,
   type NavigationFolder,
@@ -140,6 +141,11 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   } = user
     ? await getDocumentNavigation(user.id, requestedFolder)
     : EMPTY_NAVIGATION;
+  const openFolder = folders.find(({ id }) => id === folder);
+  const ownFolders = folders.filter(({ isShared }) => !isShared);
+  const createDocumentError = user
+    ? await getCreateDocumentError(user, openFolder, ownedDocumentCount)
+    : null;
   const navigation = documents.map(doc => ({
     id: doc.id,
     label: doc.title ?? 'Untitled',
@@ -158,11 +164,12 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     folders,
     navigation,
     ownedDocumentCount,
-    documentLimitReached: user
-      ? hasReachedDocumentLimit(user, ownedDocumentCount)
-      : false,
+    documentLimitReached:
+      createDocumentError === CreateDocumentError.LimitReached,
+    folderNeedsPro:
+      createDocumentError === CreateDocumentError.SubscriptionRequired,
     folderLimitReached: user
-      ? hasReachedFolderLimit(user, folders.length)
+      ? hasReachedFolderLimit(user, ownFolders.length)
       : false,
     isNativeApp: isNativeAppRequest(request),
   };
@@ -178,6 +185,7 @@ export default function LayoutEditor({
     navigation,
     ownedDocumentCount,
     documentLimitReached,
+    folderNeedsPro,
     folderLimitReached,
     isNativeApp,
   },
@@ -202,6 +210,7 @@ export default function LayoutEditor({
                       navigation={navigation}
                       ownedDocumentCount={ownedDocumentCount}
                       documentLimitReached={documentLimitReached}
+                      folderNeedsPro={folderNeedsPro}
                       folderLimitReached={folderLimitReached}
                       showUpgrade={!user.hasSubscription}
                       isNativeApp={isNativeApp}
@@ -244,6 +253,8 @@ export interface EditorSidebarProps extends PropsWithChildren {
   ownedDocumentCount: number;
   /** "Create Doc" opens the upgrade dialog instead of `/new`. */
   documentLimitReached: boolean;
+  /** So it does in a shared folder none of whose members is on Pro. */
+  folderNeedsPro: boolean;
   /** "New folder" opens the upgrade dialog instead of creating one. */
   folderLimitReached: boolean;
   showUpgrade?: boolean;
@@ -276,6 +287,7 @@ function EditorSidebar({
   navigation,
   ownedDocumentCount,
   documentLimitReached,
+  folderNeedsPro,
   folderLimitReached,
   showUpgrade,
   isNativeApp,
@@ -428,10 +440,12 @@ function EditorSidebar({
           sensitivity: 'base',
         }));
   // The native apps sell nothing, so they show no Pro badge and do not
-  // count the folders the free plan has.
+  // count the folders the free plan has, which are the user's own.
+  const ownFolderCount
+    = listedFolders.filter(({ isShared }) => !isShared).length;
   const folderCheckoutUrl = isNativeApp ? undefined : checkoutUrl;
   const newFolderHint = showUpgrade && !isNativeApp
-    ? folderCopies.freePlanHint(listedFolders.length + 1)
+    ? folderCopies.freePlanHint(ownFolderCount + 1)
     : undefined;
   // The counts follow a move still on its way. Once the navigation lists
   // the document in its new folder there is nothing left to count.
@@ -738,6 +752,7 @@ function EditorSidebar({
                   renders a second time. */}
           <DocumentLimitDialog
             checkoutUrl={isNativeApp ? undefined : checkoutUrl}
+            reason={folderNeedsPro ? 'sharedFolder' : 'limit'}
             open={isLimitDialogOpen}
             onOpenChange={setIsLimitDialogOpen}
           />
@@ -755,7 +770,7 @@ function EditorSidebar({
               to={upgradeUrl}
             />
           )}
-          {documentLimitReached
+          {documentLimitReached || folderNeedsPro
             ? (
                 <NavigationItem
                   // The sidebar stays open on mobile, the drawer

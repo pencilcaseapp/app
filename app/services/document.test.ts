@@ -103,7 +103,6 @@ const getDocumentListMock = vi.fn();
 const getSharedDocumentListMock = vi.fn();
 const getDeletedDocumentListMock = vi.fn();
 const countDocumentsMock = vi.fn();
-const countCoOwnedDocumentsMock = vi.fn().mockResolvedValue(0);
 const countFolderDocumentsMock = vi.fn().mockResolvedValue(new Map());
 const hardDeleteDocumentsMock = vi.fn();
 const getInvitedCollaboratorsMock = vi.fn();
@@ -159,8 +158,6 @@ vi.mock('~/repos/document', () => ({
   getDeletedDocumentList: (...args: unknown[]) =>
     getDeletedDocumentListMock(...args),
   countDocuments: (...args: unknown[]) => countDocumentsMock(...args),
-  countCoOwnedDocuments: (...args: unknown[]) =>
-    countCoOwnedDocumentsMock(...args),
   countFolderDocuments: (...args: unknown[]) =>
     countFolderDocumentsMock(...args),
   hardDeleteDocuments: (...args: unknown[]) =>
@@ -193,10 +190,12 @@ vi.mock('~/clients/storage', () => ({
 const getUserByEmailMock = vi.fn();
 const getUserMock = vi.fn();
 const getDeletedUserIdsMock = vi.fn().mockResolvedValue([]);
+const hasSubscriberMock = vi.fn().mockResolvedValue(false);
 vi.mock('~/repos/user', () => ({
   getUserByEmail: (...args: unknown[]) => getUserByEmailMock(...args),
   getUser: (...args: unknown[]) => getUserMock(...args),
   getDeletedUserIds: (...args: unknown[]) => getDeletedUserIdsMock(...args),
+  hasSubscriber: (...args: unknown[]) => hasSubscriberMock(...args),
 }));
 
 vi.mock('~/db', () => ({
@@ -221,7 +220,8 @@ const countEmailLogsByUserMock = vi.fn();
 const getUserFoldersMock = vi.fn().mockResolvedValue([]);
 const getUserFolderMock = vi.fn();
 const createFolderRowMock = vi.fn();
-const countUserFoldersMock = vi.fn().mockResolvedValue(0);
+const countOwnFoldersMock = vi.fn().mockResolvedValue(0);
+const getFolderMemberIdsMock = vi.fn().mockResolvedValue([]);
 const renameFolderRowMock = vi.fn();
 const deleteFolderRowMock = vi.fn();
 const removeFolderMemberRowMock = vi.fn();
@@ -229,7 +229,9 @@ vi.mock('~/repos/folder', () => ({
   getUserFolder: (...args: unknown[]) => getUserFolderMock(...args),
   getUserFolders: (...args: unknown[]) => getUserFoldersMock(...args),
   createFolder: (...args: unknown[]) => createFolderRowMock(...args),
-  countUserFolders: (...args: unknown[]) => countUserFoldersMock(...args),
+  countOwnFolders: (...args: unknown[]) => countOwnFoldersMock(...args),
+  getFolderMemberIds: (...args: unknown[]) =>
+    getFolderMemberIdsMock(...args),
   renameFolder: (...args: unknown[]) => renameFolderRowMock(...args),
   deleteFolder: (...args: unknown[]) => deleteFolderRowMock(...args),
   removeFolderMember: (...args: unknown[]) =>
@@ -1253,6 +1255,50 @@ describe('createDocument', () => {
 
     expect(result).toEqual([null, { id: documentFixture.id }]);
   });
+
+  describe('in a shared folder', () => {
+    const folder = { id: randomUUID(), name: 'Team', isShared: true };
+    const memberIds = [userFixture.id, randomUUID()];
+    const freeUser = { ...userFixture, hasSubscription: false };
+
+    beforeEach(() => {
+      getUserFolderMock.mockResolvedValueOnce(folder);
+      getFolderMemberIdsMock.mockResolvedValueOnce(memberIds);
+      countOwnedDocumentsMock.mockResolvedValue(FREE_DOCUMENT_LIMIT);
+    });
+
+    it('lets a free account at its limit create one', async () => {
+      hasSubscriberMock.mockResolvedValueOnce(true);
+
+      const result = await createDocument(freeUser, folder.id);
+
+      expect(getFolderMemberIdsMock).toHaveBeenCalledWith(folder.id);
+      expect(hasSubscriberMock).toHaveBeenCalledWith(memberIds);
+      expect(result).toEqual([null, { id: documentFixture.id }]);
+      expect(createDocumentRowMock).toHaveBeenCalledWith({
+        userId: userFixture.id,
+        folderId: folder.id,
+      }, 'tx');
+    });
+
+    it('refuses when none of its members is on the paid plan', async () => {
+      hasSubscriberMock.mockResolvedValueOnce(false);
+
+      const result = await createDocument(freeUser, folder.id);
+
+      expect(result).toEqual([CreateDocumentError.SubscriptionRequired]);
+      expect(createDocumentRowMock).not.toHaveBeenCalled();
+    });
+
+    it('does not ask about the others for a subscribed account', async () => {
+      const user = { ...userFixture, hasSubscription: true };
+
+      const result = await createDocument(user, folder.id);
+
+      expect(result).toEqual([null, { id: documentFixture.id }]);
+      expect(hasSubscriberMock).not.toHaveBeenCalled();
+    });
+  });
 });
 
 describe('getDocumentList', () => {
@@ -1288,7 +1334,7 @@ describe('getSharedDocumentList', () => {
 
 describe('getDocumentNavigation', () => {
   it('lists all documents and counts the folders from them', async () => {
-    countDocumentsMock.mockResolvedValue({ owned: 1, deleted: 3 });
+    countDocumentsMock.mockResolvedValue({ total: 2, owned: 1, deleted: 3 });
     getDocumentListMock.mockResolvedValue([
       { id: 'own', userId: userFixture.id, isOwner: true },
       { id: 'co-owned', userId: otherUserId, isOwner: true },
@@ -1307,8 +1353,7 @@ describe('getDocumentNavigation', () => {
   });
 
   it('lists the shared documents without loading all of them', async () => {
-    countDocumentsMock.mockResolvedValue({ owned: 4, deleted: 0 });
-    countCoOwnedDocumentsMock.mockResolvedValueOnce(2);
+    countDocumentsMock.mockResolvedValue({ total: 6, owned: 4, deleted: 0 });
     getSharedDocumentListMock.mockResolvedValue([
       { id: 'shared', userId: otherUserId },
     ]);
@@ -1325,7 +1370,7 @@ describe('getDocumentNavigation', () => {
   });
 
   it('lists the deleted documents', async () => {
-    countDocumentsMock.mockResolvedValue({ owned: 2, deleted: 1 });
+    countDocumentsMock.mockResolvedValue({ total: 2, owned: 2, deleted: 1 });
     getSharedDocumentListMock.mockResolvedValue([]);
     getDeletedDocumentListMock.mockResolvedValue([{ id: 'deleted' }]);
     getDeletedUserIdsMock.mockResolvedValueOnce([]);
@@ -1339,7 +1384,7 @@ describe('getDocumentNavigation', () => {
   });
 
   it('lists the documents filed in a folder of the user\'s own', async () => {
-    countDocumentsMock.mockResolvedValue({ owned: 2, deleted: 1 });
+    countDocumentsMock.mockResolvedValue({ total: 2, owned: 2, deleted: 1 });
     getSharedDocumentListMock.mockResolvedValue([]);
     getDeletedUserIdsMock.mockResolvedValueOnce([]);
     const folder = { id: randomUUID(), name: 'Work' };
@@ -1366,7 +1411,7 @@ describe('getDocumentNavigation', () => {
   });
 
   it('lists all documents for a folder that is not the user\'s', async () => {
-    countDocumentsMock.mockResolvedValue({ owned: 1, deleted: 0 });
+    countDocumentsMock.mockResolvedValue({ total: 1, owned: 1, deleted: 0 });
     getDocumentListMock.mockResolvedValue([
       { id: 'own', userId: userFixture.id },
     ]);
@@ -1459,7 +1504,7 @@ describe('createFolder', () => {
   });
 
   it('creates a folder below the free limit', async () => {
-    countUserFoldersMock.mockResolvedValueOnce(FREE_FOLDER_LIMIT - 1);
+    countOwnFoldersMock.mockResolvedValueOnce(FREE_FOLDER_LIMIT - 1);
     createFolderRowMock.mockResolvedValueOnce({ id: randomUUID() });
 
     const [error] = await createFolder(
@@ -1468,11 +1513,11 @@ describe('createFolder', () => {
     );
 
     expect(error).toBeNull();
-    expect(countUserFoldersMock).toHaveBeenCalledWith(userFixture.id);
+    expect(countOwnFoldersMock).toHaveBeenCalledWith(userFixture.id);
   });
 
   it('refuses a free account at the limit', async () => {
-    countUserFoldersMock.mockResolvedValueOnce(FREE_FOLDER_LIMIT);
+    countOwnFoldersMock.mockResolvedValueOnce(FREE_FOLDER_LIMIT);
 
     const result = await createFolder(
       { ...userFixture, hasSubscription: false },
@@ -1493,7 +1538,7 @@ describe('createFolder', () => {
     );
 
     expect(error).toBeNull();
-    expect(countUserFoldersMock).not.toHaveBeenCalled();
+    expect(countOwnFoldersMock).not.toHaveBeenCalled();
   });
 
   it('counts the folder in the daily stats', async () => {

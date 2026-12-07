@@ -9,10 +9,11 @@ import {
 } from '~/test/data-factories/folder';
 import { createTestUser } from '~/test/data-factories/user';
 import {
-  countUserFolders,
+  countOwnFolders,
   createFolder,
   deleteFolder,
   deleteUserFolders,
+  getFolderMemberIds,
   getUserFolder,
   getUserFolders,
   reassignCreatedFolders,
@@ -177,7 +178,7 @@ describe('deleteFolder', () => {
   });
 });
 
-describe('countUserFolders', () => {
+describe('countOwnFolders', () => {
   it('counts only the user\'s folders', async () => {
     const user = await createTestUser();
     const other = await createTestUser();
@@ -185,11 +186,39 @@ describe('countUserFolders', () => {
     await createTestFolder({ userId: user.id });
     await createTestFolder({ userId: other.id });
 
-    expect(await countUserFolders(user.id)).toBe(2);
+    expect(await countOwnFolders(user.id)).toBe(2);
+  });
+
+  it('leaves out a folder others are in too', async () => {
+    const user = await createTestUser();
+    const other = await createTestUser();
+    await createTestFolder({ userId: user.id });
+    const shared = await createTestFolder({ userId: user.id });
+    await createTestFolderMember({ folderId: shared.id, userId: other.id });
+
+    expect(await countOwnFolders(user.id)).toBe(1);
+    expect(await countOwnFolders(other.id)).toBe(0);
   });
 
   it('counts nothing for an invalid user id', async () => {
-    expect(await countUserFolders('nope')).toBe(0);
+    expect(await countOwnFolders('nope')).toBe(0);
+  });
+});
+
+describe('getFolderMemberIds', () => {
+  it('lists who is in the folder', async () => {
+    const user = await createTestUser();
+    const other = await createTestUser();
+    const folder = await createTestFolder({ userId: user.id });
+    await createTestFolderMember({ folderId: folder.id, userId: other.id });
+
+    const memberIds = await getFolderMemberIds(folder.id);
+
+    expect(memberIds.sort()).toStrictEqual([user.id, other.id].sort());
+  });
+
+  it('lists nobody for an invalid id', async () => {
+    expect(await getFolderMemberIds('nope')).toStrictEqual([]);
   });
 });
 

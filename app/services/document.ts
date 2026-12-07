@@ -32,7 +32,6 @@ import { closeDocumentConnections } from '~/live/connections';
 import {
   acceptInvite,
   connectCollaborator,
-  countCoOwnedDocuments,
   countDocuments,
   countFolderDocuments,
   countOwnedDocuments,
@@ -81,7 +80,8 @@ import {
 } from '~/repos/document-report';
 import { countEmailLogsByUser } from '~/repos/email-log';
 import {
-  countUserFolders,
+  countOwnFolders,
+  getFolderMemberIds,
   createFolder as createFolderRow,
   deleteFolder as deleteFolderRow,
   getUserFolder,
@@ -91,6 +91,7 @@ import {
 } from '~/repos/folder';
 import {
   getDeletedUserIds,
+  hasSubscriber,
   getUser,
   getUserByEmail,
   type User,
@@ -928,7 +929,8 @@ export interface DocumentNavigation {
  * the two and does not need its list. The user's own are the ones they
  * created and the ones others filed in a folder they are a member of.
  * `ownedCount` is what the free plan's meter counts, the ones they
- * created. A folder lists the documents filed in it.
+ * created that are not in a shared folder. A folder lists the documents
+ * filed in it.
  */
 export async function getDocumentNavigation(
   userId: string,
@@ -967,9 +969,8 @@ export async function getDocumentNavigation(
     };
   }
 
-  const [counts, coOwnedCount, sharedRows, listed] = await Promise.all([
+  const [counts, sharedRows, listed] = await Promise.all([
     countDocuments(userId),
-    countCoOwnedDocuments(userId),
     getSharedDocumentList(userId),
     listFolderDocuments(userId, folder),
   ]);
@@ -980,7 +981,7 @@ export async function getDocumentNavigation(
     documents: folder === 'shared' ? shared : listed,
     ownedCount: counts.owned,
     counts: {
-      all: counts.owned + coOwnedCount + shared.length,
+      all: counts.total + shared.length,
       shared: shared.length,
       deleted: counts.deleted,
     },
@@ -1029,8 +1030,9 @@ async function listFolderDocuments(
 }
 
 /**
- * A free account may have `FREE_FOLDER_LIMIT` folders at a time, so
- * deleting one frees a place again.
+ * A free account may have `FREE_FOLDER_LIMIT` folders of its own at a
+ * time, so deleting one frees a place again. A folder others are in too
+ * does not count.
  */
 export function hasReachedFolderLimit(
   user: Pick<User, 'hasSubscription'>,
@@ -1056,7 +1058,7 @@ export async function createFolder(
 ): Promise<CreateFolderResult> {
   const folderCount = user.hasSubscription
     ? 0
-    : await countUserFolders(user.id);
+    : await countOwnFolders(user.id);
 
   if (hasReachedFolderLimit(user, folderCount)) {
     return [CreateFolderError.LimitReached];
@@ -1356,7 +1358,8 @@ function isReadOnlyFor(document: DocumentAccessInfo, viewer?: DocumentViewer) {
 
 /**
  * A free account may own `FREE_DOCUMENT_LIMIT` documents at a time. The
- * deleted ones do not count, so deleting one frees a place again.
+ * deleted ones do not count, so deleting one frees a place again, and
+ * neither do the ones in a shared folder.
  */
 export function hasReachedDocumentLimit(
   user: Pick<User, 'hasSubscription'>,
@@ -1367,10 +1370,38 @@ export function hasReachedDocumentLimit(
 
 export enum CreateDocumentError {
   LimitReached,
+  SubscriptionRequired,
 }
 
 export type CreateDocumentResult
   = [CreateDocumentError] | [null, { id: string }];
+
+/**
+ * What keeps the user from creating a document in a folder, if anything.
+ * A shared folder takes new documents as long as one of its members is
+ * on the paid plan, whoever creates them. Anywhere else a free account
+ * stops at its limit.
+ */
+export async function getCreateDocumentError(
+  user: Pick<User, 'hasSubscription'>,
+  folder: Pick<NavigationFolder, 'id' | 'isShared'> | undefined,
+  ownedDocumentCount: number,
+) {
+  if (folder?.isShared) {
+    if (user.hasSubscription) {
+      return null;
+    }
+
+    const memberIds = await getFolderMemberIds(folder.id);
+    const hasProMember = await hasSubscriber(memberIds);
+
+    return hasProMember ? null : CreateDocumentError.SubscriptionRequired;
+  }
+
+  return hasReachedDocumentLimit(user, ownedDocumentCount)
+    ? CreateDocumentError.LimitReached
+    : null;
+}
 
 /**
  * Creates a document of the user's own, filed in `folder` when that names
@@ -1381,17 +1412,19 @@ export async function createDocument(
   user: Pick<User, 'id' | 'hasSubscription'>,
   folder?: string,
 ): Promise<CreateDocumentResult> {
-  const ownedDocumentCount = user.hasSubscription
-    ? 0
-    : await countOwnedDocuments(user.id);
-
-  if (hasReachedDocumentLimit(user, ownedDocumentCount)) {
-    return [CreateDocumentError.LimitReached];
-  }
-
   const userFolder = folder && !isDocumentFolder(folder)
     ? await getUserFolder(user.id, folder)
     : undefined;
+  const ownedDocumentCount = user.hasSubscription
+    ? 0
+    : await countOwnedDocuments(user.id);
+  const error
+    = await getCreateDocumentError(user, userFolder, ownedDocumentCount);
+
+  if (error !== null) {
+    return [error];
+  }
+
   const document = await transaction(async (tx) => {
     const row = await createDocumentRow(
       { userId: user.id, folderId: userFolder?.id ?? null },
