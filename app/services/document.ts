@@ -117,6 +117,13 @@ export interface OpenDocument {
   /** What anyone with the link may do while the link is on. */
   linkAccess: DocumentLinkAccess;
   isOwner: boolean;
+  /** The viewer was invited to the document by e-mail. */
+  isInvited: boolean;
+  /**
+   * The account behind the document, which the share panel names as the
+   * owner to the people invited to it.
+   */
+  owner: Pick<User, 'name' | 'email'> | null;
   /** A deleted document opens read-only, and only for its owner. */
   deleted: boolean;
   /** True when the viewer may read the document but not change it. */
@@ -192,6 +199,8 @@ export async function openDocument(
     linkShared: document.linkShared,
     linkAccess: document.linkAccess,
     isOwner,
+    isInvited: isInvited(document),
+    owner: document.owner,
     deleted: document.deletedAt !== null,
     readOnly: isReadOnlyFor(document, viewer),
     hasJoined,
@@ -831,8 +840,8 @@ type DocumentAccessInfo = Pick<
 > & { ownerDeletedAt: Date | null };
 
 /**
- * The document as the viewer sees it, with when its owner's account was
- * deleted, which takes it away from everybody.
+ * The document as the viewer sees it, with the account behind it and when
+ * that was deleted, which takes the document away from everybody.
  */
 async function getDocumentForViewer(
   documentId: string,
@@ -844,9 +853,18 @@ async function getDocumentForViewer(
     return undefined;
   }
 
-  const owner = await getUser(document.userId);
+  const account = await getUser(document.userId);
+  let owner: Pick<User, 'name' | 'email'> | null = null;
 
-  return { ...document, ownerDeletedAt: owner?.deletedAt ?? null };
+  if (account) {
+    owner = { name: account.name, email: account.email };
+  }
+
+  return {
+    ...document,
+    owner,
+    ownerDeletedAt: account?.deletedAt ?? null,
+  };
 }
 
 /** Leaves out the documents of others whose account is deleted. */

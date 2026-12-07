@@ -35,12 +35,16 @@ export interface SharePanelProps {
   linkAccess: DocumentLinkAccess;
   shareUrl: string;
   /**
-   * Whom the document belongs to, for the people list. `null` for
-   * everybody else: they see how the link is set and can hand it on, but
-   * change nothing and get no names.
+   * Heads the people with access. `null` for whoever came in through the
+   * link: they get no names.
    */
   owner: PersonWithAccess | null;
   invited?: InvitedPerson[];
+  /**
+   * For everybody the document does not belong to: they see how it is
+   * shared and can hand the link on, but change nothing.
+   */
+  readOnly?: boolean;
   /** Offer the paid plan instead of the features behind it. */
   showUpgrade?: boolean;
   /** The native apps sell nothing: the features stay hidden on the free
@@ -56,6 +60,7 @@ export const SharePanel: React.FC<SharePanelProps> = ({
   shareUrl,
   owner,
   invited = [],
+  readOnly,
   showUpgrade,
   isNativeApp,
   defaultOpen,
@@ -98,7 +103,7 @@ export const SharePanel: React.FC<SharePanelProps> = ({
     );
   };
 
-  const readOnly = owner === null;
+  const canInvite = !readOnly && !showUpgrade;
   const showsUpgradeTeaser = !readOnly && showUpgrade && !isNativeApp;
 
   // The link is always worth handing on: invited people open it whatever
@@ -154,11 +159,12 @@ export const SharePanel: React.FC<SharePanelProps> = ({
         {owner && (
           <>
             <Separator />
-            {!showUpgrade && <InviteForm />}
+            {canInvite && <InviteForm />}
             <PeopleWithAccess
               documentId={documentId}
               owner={owner}
               invited={invited}
+              readOnly={readOnly}
             />
           </>
         )}

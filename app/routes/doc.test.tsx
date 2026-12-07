@@ -63,6 +63,7 @@ function renderDoc(context: RouterContextProvider) {
 
 function openedDocument(overrides?: Partial<{
   isOwner: boolean;
+  isInvited: boolean;
   linkShared: boolean;
   deleted: boolean;
   readOnly: boolean;
@@ -75,6 +76,8 @@ function openedDocument(overrides?: Partial<{
     linkShared: false,
     linkAccess: 'view',
     isOwner: true,
+    isInvited: false,
+    owner: { name: 'Ada Lovelace', email: 'ada@example.com' },
     deleted,
     // A deleted document opens read-only, the way the service reports it.
     readOnly: deleted,
@@ -143,7 +146,7 @@ test('shows Share without its controls to a signed in viewer', async () => {
     .toHaveAttribute('aria-disabled', 'true');
 });
 
-test('does not look the invited people up for anybody but the owner', async () => {
+test('does not look the invited people up for a visitor through the link', async () => {
   const context = new RouterContextProvider();
   context.set(optionalUserSessionContext, userFixture);
   openDocumentMock.mockResolvedValue(
@@ -153,6 +156,22 @@ test('does not look the invited people up for anybody but the owner', async () =
   await renderDoc(context);
 
   expect(listInvitedCollaboratorsMock).not.toHaveBeenCalled();
+});
+
+test('lists the people with access for somebody invited', async () => {
+  const user = userEvent.setup();
+  const context = new RouterContextProvider();
+  context.set(optionalUserSessionContext, userFixture);
+  openDocumentMock.mockResolvedValue(
+    openedDocument({ isOwner: false, isInvited: true }),
+  );
+
+  const { findByRole, findByText } = await renderDoc(context);
+  await user.click(await findByRole('button', { name: 'Share' }));
+
+  expect(listInvitedCollaboratorsMock)
+    .toHaveBeenCalledWith(documentFixture.id);
+  expect(await findByText('Ada Lovelace')).toBeInTheDocument();
 });
 
 test('shows no Report in the top bar', async () => {

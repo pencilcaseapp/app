@@ -40,6 +40,7 @@ function renderSharePanel({
   showUpgrade = false,
   isNativeApp = false,
   readOnly = false,
+  withPeople = true,
   invited = [],
   action = async () => ({ ok: true }),
   shareAction = async () => ({ ok: true }),
@@ -53,6 +54,7 @@ function renderSharePanel({
   showUpgrade?: boolean;
   isNativeApp?: boolean;
   readOnly?: boolean;
+  withPeople?: boolean;
   invited?: InvitedPerson[];
   action?: Action;
   shareAction?: Action;
@@ -72,8 +74,9 @@ function renderSharePanel({
               linkShared={linkShared}
               linkAccess={linkAccess}
               shareUrl={shareUrl}
-              owner={readOnly ? null : owner}
+              owner={withPeople ? owner : null}
               invited={invited}
+              readOnly={readOnly}
               showUpgrade={showUpgrade}
               isNativeApp={isNativeApp}
               defaultOpen={defaultOpen}
@@ -693,8 +696,19 @@ describe('SharePanel', () => {
     expect(screen.getByText('Can edit')).toBeInTheDocument();
   });
 
-  test('leaves the people with access out for them', () => {
-    renderSharePanel({ readOnly: true });
+  test('lists the people for them without the access menus', () => {
+    renderSharePanel({ readOnly: true, invited: invitedPeople });
+
+    expect(screen.getByText('Ada Lovelace')).toBeInTheDocument();
+    expect(screen.getByText('Grace Hopper').closest('li'))
+      .toHaveTextContent('Can edit');
+    expect(screen.getAllByText('Invited')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Access for Grace Hopper' }))
+      .not.toBeInTheDocument();
+  });
+
+  test('leaves the people out for a visitor through the link', () => {
+    renderSharePanel({ readOnly: true, withPeople: false, linkShared: true });
 
     expect(screen.queryByRole('heading', { name: /People with access/ }))
       .not.toBeInTheDocument();

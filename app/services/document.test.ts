@@ -414,6 +414,8 @@ describe('openDocument', () => {
       linkShared: false,
       linkAccess: 'view',
       isOwner: true,
+      isInvited: false,
+      owner: null,
       deleted: false,
       readOnly: false,
       hasJoined: false,
@@ -555,6 +557,39 @@ describe('openDocument', () => {
       documentId: documentFixture.id,
       userId: userFixture.id,
     });
+  });
+
+  it('names the account behind the document to an invited viewer', async () => {
+    getDocumentForViewerMock.mockResolvedValue(viewerDocument({
+      userId: otherUserId,
+      collaborator: invite('view', { accepted: true }),
+    }));
+    getUserMock.mockResolvedValueOnce({
+      id: otherUserId,
+      name: 'Ada Lovelace',
+      email: 'ada@example.com',
+      deletedAt: null,
+    });
+
+    const [, document] = await openDocument(documentFixture.id, viewer);
+
+    expect(document).toMatchObject({
+      isOwner: false,
+      isInvited: true,
+      owner: { name: 'Ada Lovelace', email: 'ada@example.com' },
+    });
+  });
+
+  it('does not count a visitor through the link as invited', async () => {
+    getDocumentForViewerMock.mockResolvedValue(viewerDocument({
+      userId: otherUserId,
+      linkShared: true,
+      collaborator: linkCollaborator(),
+    }));
+
+    const [, document] = await openDocument(documentFixture.id, viewer);
+
+    expect(document?.isInvited).toBe(false);
   });
 
   it('opens a document of the viewer\'s folder as their own', async () => {

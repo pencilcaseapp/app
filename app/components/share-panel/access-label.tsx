@@ -3,7 +3,7 @@ import { Typography } from '~/ui/typography/typography';
 
 /*
  * What somebody may do, as plain copy at the end of a row: for the owner,
- * and for the link when the viewer of the panel cannot change it.
+ * and for everything a viewer of the panel cannot change.
  */
 export const AccessLabel: FC<{ children: ReactNode }> = ({ children }) => {
   return (
