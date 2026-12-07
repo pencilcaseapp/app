@@ -144,13 +144,19 @@ export async function loader({ params, context, request }: Route.LoaderArgs) {
   }
 
   const isOwner = !!user && document.isOwner;
+  // The service names the owners to whom the document belongs to and to
+  // the people invited to it. Whoever came in through the link learns
+  // no names.
+  const seesPeople = document.owners.length > 0;
 
   return {
     ok: true as const,
     documentTitle: document.title,
     signInUrl: user ? null : getSignInUrl(documentUrl),
-    owner: isOwner ? { name: user.name, email: user.email } : null,
-    invited: isOwner ? await listInvitedCollaborators(params.id) : [],
+    isSignedIn: !!user,
+    isOwner,
+    owners: document.owners,
+    invited: seesPeople ? await listInvitedCollaborators(params.id) : [],
     hasSubscription: user?.hasSubscription ?? false,
     isNativeApp: isNativeAppRequest(request),
     linkShared: document.linkShared,
@@ -275,18 +281,20 @@ export default function ({ params, loaderData }: Route.ComponentProps) {
       signInUrl={loaderData.ok ? loaderData.signInUrl : null}
     />
   );
-  // Only the owner shares. Everybody else reports from the row menu.
+  // Everybody signed in sees how the document is shared, and only whom
+  // it belongs to changes that.
   let topbarRight: ReactNode = null;
 
-  if (loaderData.ok && loaderData.owner && !deleted) {
+  if (loaderData.ok && loaderData.isSignedIn && !deleted) {
     topbarRight = (
       <SharePanel
         documentId={params.id}
         linkShared={loaderData.linkShared}
         linkAccess={loaderData.linkAccess}
         shareUrl={loaderData.shareUrl}
-        owner={loaderData.owner}
+        owners={loaderData.owners}
         invited={loaderData.invited}
+        readOnly={!loaderData.isOwner}
         showUpgrade={!loaderData.hasSubscription}
         isNativeApp={loaderData.isNativeApp}
       />

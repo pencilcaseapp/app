@@ -15,6 +15,7 @@ import { DropdownMenuTrigger } from '~/ui/dropdown-menu/dropdown-menu-trigger';
 import { Icon } from '~/ui/icon/icon';
 import { Typography } from '~/ui/typography/typography';
 import { getDisplayName } from '~/utils/display-name';
+import { AccessLabel } from './access-label';
 
 export interface PersonWithAccess {
   name: string | null;
@@ -25,8 +26,10 @@ export type InvitedPerson = InvitedCollaborator;
 
 export interface PeopleWithAccessProps {
   documentId: string;
-  owner: PersonWithAccess;
+  owners: PersonWithAccess[];
   invited: InvitedPerson[];
+  /** Lists what everybody may do without the menus that change it. */
+  readOnly?: boolean;
 }
 
 const ACCESS_LABELS: Record<DocumentAccess, string> = {
@@ -35,14 +38,16 @@ const ACCESS_LABELS: Record<DocumentAccess, string> = {
 };
 
 /*
- * Everybody who can open the document by name: the owner, then the people
- * invited by e-mail in the order they were invited. Whoever came in
- * through the link is not listed — the link row above stands for them.
+ * Everybody who can open the document by name: whom it belongs to, which
+ * in a folder is every member, then the people invited by e-mail in the
+ * order they were invited. Whoever came in through the link is not
+ * listed — the link row above stands for them.
  */
 export const PeopleWithAccess: FC<PeopleWithAccessProps> = ({
   documentId,
-  owner,
+  owners,
   invited,
+  readOnly,
 }) => {
   return (
     <section>
@@ -56,31 +61,39 @@ export const PeopleWithAccess: FC<PeopleWithAccessProps> = ({
       >
         People with access
         <span className="font-normal">
-          {` · ${invited.length + 1}`}
+          {` · ${owners.length + invited.length}`}
         </span>
       </Typography>
       <ul className="flex flex-col gap-1">
-        <PersonRow
-          person={owner}
-          trailing={(
-            <Typography
-              variant="bodySmall"
-              as="span"
-              textColorLight="grey-600"
-              textColorDark="grey-400"
-              className="shrink-0 pr-1"
-            >
-              Owner
-            </Typography>
-          )}
-        />
-        {invited.map(person => (
-          <InvitedPersonRow
-            key={person.id}
-            documentId={documentId}
-            person={person}
+        {owners.map(owner => (
+          <PersonRow
+            key={owner.email}
+            person={owner}
+            trailing={<AccessLabel>Owner</AccessLabel>}
           />
         ))}
+        {invited.map((person) => {
+          if (readOnly) {
+            return (
+              <PersonRow
+                key={person.id}
+                person={person}
+                badge={person.pending && <InvitedBadge />}
+                trailing={(
+                  <AccessLabel>{ACCESS_LABELS[person.access]}</AccessLabel>
+                )}
+              />
+            );
+          }
+
+          return (
+            <InvitedPersonRow
+              key={person.id}
+              documentId={documentId}
+              person={person}
+            />
+          );
+        })}
       </ul>
     </section>
   );
@@ -141,9 +154,7 @@ const InvitedPersonRow: FC<{
   return (
     <PersonRow
       person={person}
-      badge={person.pending && (
-        <Badge variant="neutral" size="small">Invited</Badge>
-      )}
+      badge={person.pending && <InvitedBadge />}
       trailing={(
         <DropdownMenu isDropdownOnMobile>
           <DropdownMenuTrigger>
@@ -190,6 +201,10 @@ const InvitedPersonRow: FC<{
       )}
     />
   );
+};
+
+const InvitedBadge: FC = () => {
+  return <Badge variant="neutral" size="small">Invited</Badge>;
 };
 
 const PersonRow: FC<{

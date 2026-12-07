@@ -5,6 +5,7 @@ import { Icon } from '~/ui/icon/icon';
 import { Select } from '~/ui/select/select';
 import { Switch } from '~/ui/switch/switch';
 import { Typography } from '~/ui/typography/typography';
+import { AccessLabel } from './access-label';
 
 const SWITCH_ID = 'document-sharing';
 
@@ -20,6 +21,9 @@ export interface ShareLinkAccessProps {
   onLinkAccessChange: (linkAccess: DocumentLinkAccess) => void;
   /** Somebody besides the owner can open the document while it is private. */
   hasInvitedPeople?: boolean;
+  /** Shows the state of the link without the controls that change it. */
+  readOnly?: boolean;
+  className?: string;
 }
 
 /*
@@ -33,13 +37,39 @@ export const ShareLinkAccess: FC<ShareLinkAccessProps> = ({
   linkAccess,
   onLinkAccessChange,
   hasInvitedPeople,
+  readOnly,
+  className,
 }) => {
+  const linkAccessLabel = LINK_ACCESS_ITEMS
+    .find(({ value }) => value === linkAccess)?.label;
   const privateHint = hasInvitedPeople
     ? 'Right now only invited people can open it'
     : 'Right now only you can open it';
 
+  let linkAccessControl = <AccessLabel>{linkAccessLabel}</AccessLabel>;
+
+  if (!readOnly) {
+    linkAccessControl = (
+      <Select
+        aria-label="Link access"
+        items={LINK_ACCESS_ITEMS}
+        value={linkAccess}
+        onValueChange={onLinkAccessChange}
+        variant="solid"
+        /*
+         * Pulls the trigger's own padding out so the chevron lines up
+         * with the switch above. The panel's scroll area insets its
+         * content by the same 4px to keep focus rings out of the
+         * overflow, and taking more than that back scrolls the panel
+         * sideways.
+         */
+        className="-mr-1"
+      />
+    );
+  }
+
   return (
-    <div>
+    <div className={className}>
       <div className="flex items-center gap-3">
         <span
           className={classNames(
@@ -60,7 +90,10 @@ export const ShareLinkAccess: FC<ShareLinkAccessProps> = ({
           */}
         <label
           htmlFor={SWITCH_ID}
-          className="flex min-w-0 flex-1 cursor-pointer flex-col"
+          className={classNames(
+            'flex min-w-0 flex-1 flex-col',
+            !readOnly && 'cursor-pointer',
+          )}
         >
           <Typography variant="bodySmall" fontWeight="medium" as="span">
             Anyone with the link
@@ -79,6 +112,7 @@ export const ShareLinkAccess: FC<ShareLinkAccessProps> = ({
           id={SWITCH_ID}
           aria-label="Anyone with the link"
           checked={isShared}
+          disabled={readOnly}
           onCheckedChange={onSharedChange}
         />
       </div>
@@ -100,21 +134,7 @@ export const ShareLinkAccess: FC<ShareLinkAccessProps> = ({
               What anyone with the link can do
             </Typography>
           </div>
-          <Select
-            aria-label="Link access"
-            items={LINK_ACCESS_ITEMS}
-            value={linkAccess}
-            onValueChange={onLinkAccessChange}
-            variant="solid"
-            /*
-             * Pulls the trigger's own padding out so the chevron lines up
-             * with the switch above. The panel's scroll area insets its
-             * content by the same 4px to keep focus rings out of the
-             * overflow, and taking more than that back scrolls the panel
-             * sideways.
-             */
-            className="-mr-1"
-          />
+          {linkAccessControl}
         </div>
       )}
     </div>

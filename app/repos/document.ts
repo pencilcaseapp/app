@@ -104,6 +104,7 @@ export async function getDocumentForViewer(
     linkShared: documents.linkShared,
     linkAccess: documents.linkAccess,
     userId: documents.userId,
+    folderId: documents.folderId,
     deletedAt: documents.deletedAt,
     isFolderMember: sql<boolean>`${isFolderMember}`,
     collaborator: {
@@ -403,13 +404,14 @@ export interface SetDocumentLinkSharedInput {
 }
 
 /**
- * Turns the link on or off, only when the document belongs to `ownerId`, so
- * the authorisation check does not need a query of its own. Returns
- * `undefined` when the document does not exist, is deleted, or is owned by
- * somebody else. Turning the link on resets the link access, so a link
- * turned on again never hands out editing because it did the last time.
- * Like the soft deletion this leaves `updatedAt` alone: sharing is not an
- * edit and should not move the document in the navigation.
+ * Turns the link on or off, only when the document belongs to `ownerId`,
+ * the members of its folder included, so the authorisation check does not
+ * need a query of its own. Returns `undefined` when the document does not
+ * exist, is deleted, or belongs to somebody else. Turning the link on
+ * resets the link access, so a link turned on again never hands out
+ * editing because it did the last time. Like the soft deletion this
+ * leaves `updatedAt` alone: sharing is not an edit and should not move
+ * the document in the navigation.
  */
 export async function setDocumentLinkShared(
   input: SetDocumentLinkSharedInput,
@@ -425,7 +427,7 @@ export async function setDocumentLinkShared(
     .set({ linkShared, linkAccess: DEFAULT_DOCUMENT_LINK_ACCESS })
     .where(and(
       eq(documents.id, documentId),
-      eq(documents.userId, ownerId),
+      isOwnedBy(ownerId),
       isNull(documents.deletedAt),
     ))
     .returning({
@@ -524,7 +526,7 @@ export async function setDocumentLinkAccess(
     .set({ linkAccess })
     .where(and(
       eq(documents.id, documentId),
-      eq(documents.userId, ownerId),
+      isOwnedBy(ownerId),
       eq(documents.linkShared, true),
       isNull(documents.deletedAt),
     ))
@@ -864,9 +866,9 @@ export interface OwnedCollaboratorInput {
 }
 
 /**
- * The collaborator row belongs to a document `ownerId` owns and has not
- * deleted, which lets the updates below carry their authorisation check
- * like `setDocumentLinkShared` does.
+ * The collaborator row belongs to a document that is `ownerId`'s, the
+ * members of its folder included, and not deleted, which lets the updates
+ * below carry their authorisation check like `setDocumentLinkShared` does.
  */
 function ownedCollaborator(input: OwnedCollaboratorInput) {
   const { documentId, ownerId, collaboratorId } = input;
@@ -879,7 +881,7 @@ function ownedCollaborator(input: OwnedCollaboratorInput) {
         .from(documents)
         .where(and(
           eq(documents.id, documentId),
-          eq(documents.userId, ownerId),
+          isOwnedBy(ownerId),
           isNull(documents.deletedAt),
         )),
     ),

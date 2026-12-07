@@ -6,7 +6,7 @@ import { AuthenticityTokenProvider } from 'remix-utils/csrf/react';
 import type { DocumentLinkAccess } from '~/constants/document';
 import { useIsMobile } from '~/hooks/use-is-mobile';
 import { ToastProvider } from '~/ui/toast/toast-provider';
-import type { InvitedPerson } from './people-with-access';
+import type { InvitedPerson, PersonWithAccess } from './people-with-access';
 import { SharePanel } from './share-panel';
 
 vi.mock('~/hooks/use-is-mobile');
@@ -39,6 +39,8 @@ function renderSharePanel({
   defaultOpen = true,
   showUpgrade = false,
   isNativeApp = false,
+  readOnly = false,
+  owners = [owner],
   invited = [],
   action = async () => ({ ok: true }),
   shareAction = async () => ({ ok: true }),
@@ -51,6 +53,8 @@ function renderSharePanel({
   defaultOpen?: boolean;
   showUpgrade?: boolean;
   isNativeApp?: boolean;
+  readOnly?: boolean;
+  owners?: PersonWithAccess[];
   invited?: InvitedPerson[];
   action?: Action;
   shareAction?: Action;
@@ -70,8 +74,9 @@ function renderSharePanel({
               linkShared={linkShared}
               linkAccess={linkAccess}
               shareUrl={shareUrl}
-              owner={owner}
+              owners={owners}
               invited={invited}
+              readOnly={readOnly}
               showUpgrade={showUpgrade}
               isNativeApp={isNativeApp}
               defaultOpen={defaultOpen}
@@ -237,7 +242,7 @@ describe('SharePanel', () => {
                   linkShared
                   linkAccess="view"
                   shareUrl={shareUrl}
-                  owner={{ name, email: owner.email }}
+                  owners={[{ name, email: owner.email }]}
                   defaultOpen
                 />
               </ToastProvider>
@@ -675,5 +680,80 @@ describe('SharePanel', () => {
     ));
     // The row is gone while the removal is on its way.
     expect(screen.queryByText('Grace Hopper')).not.toBeInTheDocument();
+  });
+
+  test('lists every owner of a document in a shared folder', () => {
+    renderSharePanel({
+      owners: [owner, { name: 'Ben Member', email: 'ben@example.com' }],
+      invited: invitedPeople,
+    });
+
+    expect(screen.getByRole('heading', { name: 'People with access · 4' }))
+      .toBeInTheDocument();
+    expect(screen.getByText('Ada Lovelace').closest('li'))
+      .toHaveTextContent('Owner');
+    expect(screen.getByText('Ben Member').closest('li'))
+      .toHaveTextContent('Owner');
+  });
+
+  test('disables the link switch for somebody who does not own it', () => {
+    renderSharePanel({ readOnly: true, linkShared: true });
+
+    expect(screen.getByRole('switch')).toBeChecked();
+    expect(screen.getByRole('switch')).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  test('shows them what the link allows without the chooser', () => {
+    renderSharePanel({ readOnly: true, linkShared: true, linkAccess: 'edit' });
+
+    expect(screen.queryByLabelText('Link access')).not.toBeInTheDocument();
+    expect(screen.getByText('Can edit')).toBeInTheDocument();
+  });
+
+  test('lists the people for them without the access menus', () => {
+    renderSharePanel({ readOnly: true, invited: invitedPeople });
+
+    expect(screen.getByText('Ada Lovelace')).toBeInTheDocument();
+    expect(screen.getByText('Grace Hopper').closest('li'))
+      .toHaveTextContent('Can edit');
+    expect(screen.getAllByText('Invited')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Access for Grace Hopper' }))
+      .not.toBeInTheDocument();
+  });
+
+  test('leaves the people out for a visitor through the link', () => {
+    renderSharePanel({ readOnly: true, owners: [], linkShared: true });
+
+    expect(screen.queryByRole('heading', { name: /People with access/ }))
+      .not.toBeInTheDocument();
+    expect(screen.queryByText('Ada Lovelace')).not.toBeInTheDocument();
+  });
+
+  test('tells them a private document is open to invited people', () => {
+    renderSharePanel({ readOnly: true, linkShared: false });
+
+    expect(screen.getByText('Right now only invited people can open it'))
+      .toBeInTheDocument();
+  });
+
+  test('leaves the invite form out for them', () => {
+    renderSharePanel({ readOnly: true });
+
+    expect(screen.queryByRole('textbox', { name: 'Email address' }))
+      .not.toBeInTheDocument();
+  });
+
+  test('offers them no upgrade', () => {
+    renderSharePanel({ readOnly: true, showUpgrade: true });
+
+    expect(
+      screen.queryByRole('link', { name: /Invite people by email/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  test('still hands them the link', () => {
+    renderSharePanel({ readOnly: true });
+
+    expect(screen.getByRole('button', { name: 'Copy link' })).toBeEnabled();
   });
 });

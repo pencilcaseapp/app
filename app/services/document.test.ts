@@ -222,7 +222,10 @@ const countOwnFoldersMock = vi.fn().mockResolvedValue(0);
 const renameFolderRowMock = vi.fn();
 const deleteFolderRowMock = vi.fn();
 const removeFolderMemberRowMock = vi.fn();
+const getFolderMemberIdsMock = vi.fn().mockResolvedValue([]);
 vi.mock('~/repos/folder', () => ({
+  getFolderMemberIds: (...args: unknown[]) =>
+    getFolderMemberIdsMock(...args),
   getUserFolder: (...args: unknown[]) => getUserFolderMock(...args),
   getUserFolders: (...args: unknown[]) => getUserFoldersMock(...args),
   createFolder: (...args: unknown[]) => createFolderRowMock(...args),
@@ -266,6 +269,7 @@ function viewerDocument(overrides?: Partial<{
   linkShared: boolean;
   linkAccess: DocumentLinkAccess;
   userId: string;
+  folderId: string | null;
   deletedAt: Date | null;
   isFolderMember: boolean;
   collaborator: Collaborator | null;
@@ -273,6 +277,7 @@ function viewerDocument(overrides?: Partial<{
   return {
     id: documentFixture.id,
     title: documentFixture.title,
+    folderId: null,
     linkShared: false,
     linkAccess: 'view' as DocumentLinkAccess,
     userId: userFixture.id,
@@ -414,6 +419,7 @@ describe('openDocument', () => {
       linkShared: false,
       linkAccess: 'view',
       isOwner: true,
+      owners: [],
       deleted: false,
       readOnly: false,
       hasJoined: false,
@@ -555,6 +561,80 @@ describe('openDocument', () => {
       documentId: documentFixture.id,
       userId: userFixture.id,
     });
+  });
+
+  it('names the account behind the document to an invited viewer', async () => {
+    const ada = {
+      id: otherUserId,
+      name: 'Ada Lovelace',
+      email: 'ada@example.com',
+      deletedAt: null,
+    };
+    getDocumentForViewerMock.mockResolvedValue(viewerDocument({
+      userId: otherUserId,
+      collaborator: invite('view', { accepted: true }),
+    }));
+    getUserMock.mockResolvedValueOnce(ada).mockResolvedValueOnce(ada);
+
+    const [, document] = await openDocument(documentFixture.id, viewer);
+
+    expect(document?.owners).toStrictEqual([
+      { name: 'Ada Lovelace', email: 'ada@example.com' },
+    ]);
+    expect(getFolderMemberIdsMock).not.toHaveBeenCalled();
+  });
+
+  it('names every member of the document\'s folder as an owner', async () => {
+    const folderId = 'f0f0f0f0-0000-4000-8000-000000000000';
+    const ada = {
+      id: otherUserId,
+      name: 'Ada Lovelace',
+      email: 'ada@example.com',
+      deletedAt: null,
+    };
+    const grace = {
+      id: viewer.id,
+      name: null,
+      email: viewer.email,
+      deletedAt: null,
+    };
+    getDocumentForViewerMock.mockResolvedValue(viewerDocument({
+      userId: otherUserId,
+      folderId,
+      isFolderMember: true,
+    }));
+    getFolderMemberIdsMock.mockResolvedValueOnce([otherUserId, viewer.id]);
+    getUserMock
+      .mockResolvedValueOnce(ada)
+      .mockResolvedValueOnce(ada)
+      .mockResolvedValueOnce(grace);
+
+    const [, document] = await openDocument(documentFixture.id, viewer);
+
+    expect(getFolderMemberIdsMock).toHaveBeenCalledWith(folderId);
+    expect(document?.owners).toStrictEqual([
+      { name: 'Ada Lovelace', email: 'ada@example.com' },
+      { name: null, email: viewer.email },
+    ]);
+  });
+
+  it('names nobody to a visitor through the link', async () => {
+    getDocumentForViewerMock.mockResolvedValue(viewerDocument({
+      userId: otherUserId,
+      linkShared: true,
+      collaborator: linkCollaborator(),
+    }));
+    getUserMock.mockResolvedValueOnce({
+      id: otherUserId,
+      name: 'Ada Lovelace',
+      email: 'ada@example.com',
+      deletedAt: null,
+    });
+
+    const [, document] = await openDocument(documentFixture.id, viewer);
+
+    expect(document?.owners).toStrictEqual([]);
+    expect(getUserMock).toHaveBeenCalledTimes(1);
   });
 
   it('opens a document of the viewer\'s folder as their own', async () => {
@@ -1956,6 +2036,7 @@ describe('invites', () => {
 
   function ownedDocument(overrides?: Partial<{
     userId: string;
+    isFolderMember: boolean;
     deletedAt: Date | null;
   }>) {
     return {
@@ -1964,6 +2045,7 @@ describe('invites', () => {
       linkShared: false,
       linkAccess: 'view',
       userId: owner.id,
+      isFolderMember: false,
       deletedAt: null,
       ownerDeletedAt: null,
       collaborator: null,
@@ -2091,6 +2173,17 @@ describe('invites', () => {
 
       expect(error).toBe(InviteCollaboratorError.PermissionDenied);
       expect(insertInviteMock).not.toHaveBeenCalled();
+    });
+
+    it('invites for a member of the document\'s folder', async () => {
+      getDocumentForViewerMock.mockResolvedValue(
+        ownedDocument({ userId: otherUserId, isFolderMember: true }),
+      );
+
+      const [error] = await inviteAddress('grace@example.com');
+
+      expect(error).toBeNull();
+      expect(insertInviteMock).toHaveBeenCalled();
     });
 
     it('refuses a deleted document', async () => {

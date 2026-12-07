@@ -34,8 +34,17 @@ export interface SharePanelProps {
   linkShared: boolean;
   linkAccess: DocumentLinkAccess;
   shareUrl: string;
-  owner: PersonWithAccess;
+  /**
+   * Whom the document belongs to, heading the people with access. Empty
+   * for whoever came in through the link: they get no names.
+   */
+  owners: PersonWithAccess[];
   invited?: InvitedPerson[];
+  /**
+   * For everybody the document does not belong to: they see how it is
+   * shared and can hand the link on, but change nothing.
+   */
+  readOnly?: boolean;
   /** Offer the paid plan instead of the features behind it. */
   showUpgrade?: boolean;
   /** The native apps sell nothing: the features stay hidden on the free
@@ -49,8 +58,9 @@ export const SharePanel: React.FC<SharePanelProps> = ({
   linkShared,
   linkAccess,
   shareUrl,
-  owner,
+  owners,
   invited = [],
+  readOnly,
   showUpgrade,
   isNativeApp,
   defaultOpen,
@@ -92,6 +102,10 @@ export const SharePanel: React.FC<SharePanelProps> = ({
       },
     );
   };
+
+  const showsPeople = owners.length > 0;
+  const canInvite = !readOnly && !showUpgrade;
+  const showsUpgradeTeaser = !readOnly && showUpgrade && !isNativeApp;
 
   // The link is always worth handing on: invited people open it whatever
   // the switch says, and the owner can flip the switch afterwards.
@@ -138,16 +152,27 @@ export const SharePanel: React.FC<SharePanelProps> = ({
           onSharedChange={handleToggle}
           linkAccess={currentLinkAccess}
           onLinkAccessChange={handleLinkAccessChange}
-          hasInvitedPeople={invited.length > 0}
+          // Whoever sees a private document that is not theirs was
+          // invited to it.
+          hasInvitedPeople={readOnly || invited.length > 0}
+          readOnly={readOnly}
+          // Without the people below, the link section ends the panel
+          // and keeps the distance to the link button their rows keep.
+          className={showsPeople ? undefined : 'pb-1'}
         />
-        <Separator />
-        {!showUpgrade && <InviteForm />}
-        <PeopleWithAccess
-          documentId={documentId}
-          owner={owner}
-          invited={invited}
-        />
-        {showUpgrade && !isNativeApp && (
+        {showsPeople && (
+          <>
+            <Separator />
+            {canInvite && <InviteForm />}
+            <PeopleWithAccess
+              documentId={documentId}
+              owners={owners}
+              invited={invited}
+              readOnly={readOnly}
+            />
+          </>
+        )}
+        {showsUpgradeTeaser && (
           <UpgradeTeaser
             as={Link}
             to={href('/doc/:id/settings/subscription', { id: documentId })}

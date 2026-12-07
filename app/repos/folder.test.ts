@@ -13,6 +13,7 @@ import {
   createFolder,
   deleteFolder,
   deleteUserFolders,
+  getFolderMemberIds,
   getUserFolder,
   getUserFolders,
   reassignCreatedFolders,
@@ -201,6 +202,26 @@ describe('countOwnFolders', () => {
 
   it('counts nothing for an invalid user id', async () => {
     expect(await countOwnFolders('nope')).toBe(0);
+  });
+});
+
+describe('getFolderMemberIds', () => {
+  it('lists who is in the folder, longest in it first', async () => {
+    const user = await createTestUser();
+    const other = await createTestUser();
+    const folder = await createTestFolder({ userId: user.id });
+    await createTestFolderMember({
+      folderId: folder.id,
+      userId: other.id,
+      createdAt: new Date(Date.now() - 60_000),
+    });
+
+    expect(await getFolderMemberIds(folder.id))
+      .toStrictEqual([other.id, user.id]);
+  });
+
+  it('lists nobody for an invalid id', async () => {
+    expect(await getFolderMemberIds('nope')).toStrictEqual([]);
   });
 });
 
