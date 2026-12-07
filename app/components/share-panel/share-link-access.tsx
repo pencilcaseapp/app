@@ -23,6 +23,7 @@ export interface ShareLinkAccessProps {
   hasInvitedPeople?: boolean;
   /** Shows the state of the link without the controls that change it. */
   readOnly?: boolean;
+  className?: string;
 }
 
 /*
@@ -37,6 +38,7 @@ export const ShareLinkAccess: FC<ShareLinkAccessProps> = ({
   onLinkAccessChange,
   hasInvitedPeople,
   readOnly,
+  className,
 }) => {
   const linkAccessLabel = LINK_ACCESS_ITEMS
     .find(({ value }) => value === linkAccess)?.label;
@@ -67,7 +69,7 @@ export const ShareLinkAccess: FC<ShareLinkAccessProps> = ({
   }
 
   return (
-    <div>
+    <div className={className}>
       <div className="flex items-center gap-3">
         <span
           className={classNames(

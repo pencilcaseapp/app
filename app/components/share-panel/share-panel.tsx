@@ -103,6 +103,7 @@ export const SharePanel: React.FC<SharePanelProps> = ({
     );
   };
 
+  const showsPeople = owners.length > 0;
   const canInvite = !readOnly && !showUpgrade;
   const showsUpgradeTeaser = !readOnly && showUpgrade && !isNativeApp;
 
@@ -155,8 +156,11 @@ export const SharePanel: React.FC<SharePanelProps> = ({
           // invited to it.
           hasInvitedPeople={readOnly || invited.length > 0}
           readOnly={readOnly}
+          // Without the people below, the link section ends the panel
+          // and keeps the distance to the link button their rows keep.
+          className={showsPeople ? undefined : 'pb-1'}
         />
-        {owners.length > 0 && (
+        {showsPeople && (
           <>
             <Separator />
             {canInvite && <InviteForm />}
