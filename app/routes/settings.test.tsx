@@ -21,6 +21,7 @@ vi.mock('~/services/document', async (importOriginal) => {
     ...await importOriginal<typeof import('~/services/document')>(),
     openDocument: (...args: unknown[]) => openDocumentMock(...args),
     listInvitedCollaborators: vi.fn().mockResolvedValue([]),
+    isInSharedFolder: vi.fn().mockResolvedValue(false),
   };
 });
 

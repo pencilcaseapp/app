@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { db, transaction } from '~/db';
-import { documents } from '~/db/schema';
+import { documents, folders } from '~/db/schema';
 import { createDocumentInFolder } from '~/test/data-factories/document';
 import {
   createTestFolder,
@@ -15,6 +15,7 @@ import {
   deleteUserFolders,
   getUserFolder,
   getUserFolders,
+  reassignCreatedFolders,
   removeFolderMember,
   renameFolder,
 } from './folder';
@@ -301,5 +302,58 @@ describe('deleteUserFolders', () => {
     expect(await deleteUserFolders(user.id)).toBe(1);
     expect(await getUserFolders(user.id)).toStrictEqual([]);
     expect(await getUserFolders(other.id)).toHaveLength(1);
+  });
+
+  it('keeps a folder others are in too', async () => {
+    const user = await createTestUser();
+    const other = await createTestUser();
+    const shared = await createTestFolder({ userId: user.id });
+    await createTestFolderMember({ folderId: shared.id, userId: other.id });
+
+    expect(await deleteUserFolders(user.id)).toBe(0);
+    expect(await getUserFolder(user.id, shared.id)).toBeDefined();
+    expect(await getUserFolder(other.id, shared.id)).toBeDefined();
+  });
+});
+
+describe('reassignCreatedFolders', () => {
+  it('passes a folder the user created on to its longest member', async () => {
+    const creator = await createTestUser();
+    const early = await createTestUser();
+    const late = await createTestUser();
+    const folder = await createTestFolder({ userId: creator.id });
+    await createTestFolderMember({
+      folderId: folder.id,
+      userId: late.id,
+      createdAt: new Date(Date.now() + 2000),
+    });
+    await createTestFolderMember({
+      folderId: folder.id,
+      userId: early.id,
+      createdAt: new Date(Date.now() + 1000),
+    });
+    await transaction(tx => removeFolderMember(
+      { folderId: folder.id, userId: creator.id },
+      tx,
+    ));
+
+    await reassignCreatedFolders(creator.id);
+
+    const [stored] = await db.select().from(folders)
+      .where(eq(folders.id, folder.id));
+    expect(stored.userId).toBe(early.id);
+  });
+
+  it('leaves the folders others created alone', async () => {
+    const user = await createTestUser();
+    const other = await createTestUser();
+    const folder = await createTestFolder({ userId: other.id });
+    await createTestFolderMember({ folderId: folder.id, userId: user.id });
+
+    await reassignCreatedFolders(user.id);
+
+    const [stored] = await db.select().from(folders)
+      .where(eq(folders.id, folder.id));
+    expect(stored.userId).toBe(other.id);
   });
 });

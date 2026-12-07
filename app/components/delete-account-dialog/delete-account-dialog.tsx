@@ -18,6 +18,8 @@ export interface DeleteAccountDialogProps {
   onOpenChange: (open: boolean) => void;
   /** The last day signing in restores the account, written out. */
   restoreUntil: string;
+  /** They are in a folder with others, which the deletion takes them out of. */
+  isInSharedFolder: boolean;
 }
 
 /*
@@ -34,6 +36,7 @@ export const DeleteAccountDialog: FC<DeleteAccountDialogProps> = ({
   open,
   onOpenChange,
   restoreUntil,
+  isInSharedFolder,
 }) => {
   const location = useLocation();
   const [isDeleting, setIsDeleting] = useState(false);
@@ -97,6 +100,12 @@ export const DeleteAccountDialog: FC<DeleteAccountDialogProps> = ({
               This signs you out on all your devices. Documents you shared
               are no longer available to the people you shared them with.
             </p>
+            {isInSharedFolder && (
+              <p>
+                You also leave your shared folders for good. Their documents
+                stay for everyone else in them.
+              </p>
+            )}
             <p>
               <strong className="font-semibold text-pca-grey-900 dark:text-pca-white">
                 Changed your mind? Sign in again by

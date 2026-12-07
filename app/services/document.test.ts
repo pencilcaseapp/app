@@ -19,6 +19,8 @@ import {
   removeFolderMember,
   renameFolder,
   deleteFolder,
+  isInSharedFolder,
+  leaveSharedFolders,
   getSharedDocumentList,
   getLatestDocumentId,
   getRecentDocument,
@@ -1764,6 +1766,65 @@ describe('removeFolderMember', () => {
     expect(reassignFolderDocumentsMock).not.toHaveBeenCalled();
     expect(deleteFolderPinsMock).not.toHaveBeenCalled();
     expect(closeDocumentConnectionsMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('leaveSharedFolders', () => {
+  const shared = { id: randomUUID(), name: 'Team', isShared: true };
+  const own = { id: randomUUID(), name: 'Mine', isShared: false };
+  const longestMemberId = randomUUID();
+
+  it('takes the user out of the folders others are in too', async () => {
+    const documentIds = [randomUUID(), randomUUID()];
+    getUserFoldersMock.mockResolvedValueOnce([own, shared]);
+    removeFolderMemberRowMock.mockResolvedValueOnce({ longestMemberId });
+    getFolderDocumentIdsMock.mockResolvedValueOnce(documentIds);
+
+    const left = await leaveSharedFolders(userFixture.id, 'tx' as never);
+
+    expect(getUserFoldersMock).toHaveBeenCalledWith(userFixture.id, 'tx');
+    expect(removeFolderMemberRowMock).toHaveBeenCalledExactlyOnceWith(
+      { folderId: shared.id, userId: userFixture.id },
+      'tx',
+    );
+    expect(reassignFolderDocumentsMock).toHaveBeenCalledWith({
+      folderId: shared.id,
+      fromUserId: userFixture.id,
+      toUserId: longestMemberId,
+    }, 'tx');
+    expect(deleteFolderPinsMock).toHaveBeenCalledWith(
+      { folderId: shared.id, userId: userFixture.id },
+      'tx',
+    );
+    expect(left).toStrictEqual(documentIds);
+  });
+
+  it('leaves a user without a shared folder where they are', async () => {
+    getUserFoldersMock.mockResolvedValueOnce([own]);
+
+    const left = await leaveSharedFolders(userFixture.id, 'tx' as never);
+
+    expect(left).toStrictEqual([]);
+    expect(removeFolderMemberRowMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('isInSharedFolder', () => {
+  it('is true for a member of a folder others are in too', async () => {
+    getUserFoldersMock.mockResolvedValueOnce([
+      { id: randomUUID(), name: 'Mine', isShared: false },
+      { id: randomUUID(), name: 'Team', isShared: true },
+    ]);
+
+    expect(await isInSharedFolder(userFixture.id)).toBe(true);
+  });
+
+  it('is false for a user whose folders are all their own', async () => {
+    getUserFoldersMock.mockResolvedValueOnce([
+      { id: randomUUID(), name: 'Mine', isShared: false },
+    ]);
+
+    expect(await isInSharedFolder(userFixture.id)).toBe(false);
   });
 });
 

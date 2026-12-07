@@ -1220,25 +1220,9 @@ export async function removeFolderMember(
     return undefined;
   }
 
-  const documentIds = await transaction(async (tx) => {
-    const removed = await removeFolderMemberRow(
-      { folderId, userId: memberId },
-      tx,
-    );
-
-    if (!removed) {
-      return undefined;
-    }
-
-    await reassignFolderDocuments({
-      folderId,
-      fromUserId: memberId,
-      toUserId: removed.longestMemberId,
-    }, tx);
-    await deleteFolderPins({ folderId, userId: memberId }, tx);
-
-    return getFolderDocumentIds(folderId, tx);
-  });
+  const documentIds = await transaction(
+    tx => takeOutOfFolder(folderId, memberId, tx),
+  );
 
   if (!documentIds) {
     return undefined;
@@ -1249,6 +1233,63 @@ export async function removeFolderMember(
   });
 
   return { documentIds };
+}
+
+/** Whether the user is a member of a folder others are in too. */
+export async function isInSharedFolder(userId: string) {
+  const folders = await getUserFolders(userId);
+
+  return folders.some(folder => folder.isShared);
+}
+
+/**
+ * The database side of taking a member out of a folder. Returns the
+ * folder's documents, whose connections of the member the caller closes
+ * after the commit, or undefined when nobody was taken out.
+ */
+async function takeOutOfFolder(
+  folderId: string,
+  memberId: string,
+  tx: Transaction,
+) {
+  const removed = await removeFolderMemberRow(
+    { folderId, userId: memberId },
+    tx,
+  );
+
+  if (!removed) {
+    return undefined;
+  }
+
+  await reassignFolderDocuments({
+    folderId,
+    fromUserId: memberId,
+    toUserId: removed.longestMemberId,
+  }, tx);
+  await deleteFolderPins({ folderId, userId: memberId }, tx);
+
+  return getFolderDocumentIds(folderId, tx);
+}
+
+/**
+ * Takes an account that is deleted out of every folder others are in
+ * too, inside the deletion's transaction, which is the same as leaving
+ * each of them: the documents stay for the others, and signing in again
+ * does not bring the folders back. Returns the documents of those
+ * folders for `closeAccountConnections`.
+ */
+export async function leaveSharedFolders(userId: string, tx: Transaction) {
+  const folders = await getUserFolders(userId, tx);
+  const sharedFolders = folders.filter(folder => folder.isShared);
+  const leftDocumentIds: string[] = [];
+
+  for (const folder of sharedFolders) {
+    const documentIds = await takeOutOfFolder(folder.id, userId, tx);
+
+    leftDocumentIds.push(...documentIds ?? []);
+  }
+
+  return leftDocumentIds;
 }
 
 /**
@@ -1425,9 +1466,13 @@ export async function purgeDeletedDocuments(before: Date) {
 /**
  * Closes every live connection to the documents of an account that was
  * just deleted, everybody's on its own documents and its own on the
- * documents of others, so nobody keeps editing what is gone for them.
+ * documents of others, the ones of the shared folders it left with the
+ * deletion included, so nobody keeps editing what is gone for them.
  */
-export async function closeAccountConnections(userId: string) {
+export async function closeAccountConnections(
+  userId: string,
+  leftDocumentIds: string[],
+) {
   const [ownedIds, collaboratingIds] = await Promise.all([
     getOwnedDocumentIds(userId),
     getCollaboratingDocumentIds(userId),
@@ -1437,17 +1482,18 @@ export async function closeAccountConnections(userId: string) {
     closeDocumentConnections({ documentId });
   }
 
-  for (const documentId of collaboratingIds) {
+  for (const documentId of [...collaboratingIds, ...leftDocumentIds]) {
     closeDocumentConnections({ documentId, userId });
   }
 }
 
 /**
  * The document side of purging an account, inside the purge's transaction:
- * hard deletes every document it owns (deleted or not, with their images'
- * rows, invites, connections and pins), drops it from the documents of
- * others, removes its pins and forgets it uploaded the images it added
- * there. Returns the storage
+ * takes it out of the folders others are in too, should it still be in
+ * one, so their documents stay, hard deletes every document that is left
+ * to it (deleted or not, with their images' rows, invites, connections
+ * and pins), drops it from the documents of others, removes its pins and
+ * forgets it uploaded the images it added there. Returns the storage
  * keys of the deleted images, whose files the caller deletes right before
  * the commit, like `purgeDeletedDocuments` does.
  */
@@ -1455,6 +1501,8 @@ export async function deleteAccountDocuments(
   user: Pick<User, 'id' | 'email'>,
   tx: Transaction,
 ) {
+  await leaveSharedFolders(user.id, tx);
+
   const ids = await getOwnedDocumentIds(user.id, tx);
   const assets = await getDocumentAssets(ids, tx);
   const deletedCount = await hardDeleteDocuments(ids, tx);

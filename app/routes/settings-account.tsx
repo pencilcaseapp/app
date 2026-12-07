@@ -12,6 +12,7 @@ import { useEmitToast } from '~/hooks/use-toast';
 import { DELETED_ACCOUNT_RETENTION_DAYS } from '~/constants/account';
 import { getAccountRestoreDeadline } from '~/services/account';
 import { updateProfile } from '~/services/auth';
+import { isInSharedFolder } from '~/services/document';
 import { DangerZone } from '~/ui/danger-zone/danger-zone';
 import { Button } from '~/ui/button/button';
 import { Icon } from '~/ui/icon/icon';
@@ -35,12 +36,13 @@ export const middleware: MiddlewareFunction[] = [
   authMiddleware,
 ];
 
-export function loader({ context }: Route.LoaderArgs) {
-  const { name, email, newsletter } = context.get(userSessionContext);
+export async function loader({ context }: Route.LoaderArgs) {
+  const { id, name, email, newsletter } = context.get(userSessionContext);
 
   return {
     user: { name, email, newsletter },
     restoreUntil: formatLongDate(getAccountRestoreDeadline(new Date())),
+    isInSharedFolder: await isInSharedFolder(id),
   };
 }
 
@@ -70,7 +72,7 @@ const chevron = (
  * verified flow stacked on this page.
  */
 export default function SettingsAccountRoute({
-  loaderData: { user, restoreUntil },
+  loaderData: { user, restoreUntil, isInSharedFolder },
   params,
 }: Route.ComponentProps) {
   const actionData = useActionData() as { saved?: boolean } | undefined;
@@ -180,6 +182,7 @@ export default function SettingsAccountRoute({
         open={isDeleteDialogOpen}
         onOpenChange={setIsDeleteDialogOpen}
         restoreUntil={restoreUntil}
+        isInSharedFolder={isInSharedFolder}
       />
     </SettingsDialogContentInner>
   );

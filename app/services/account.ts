@@ -5,7 +5,7 @@ import { enqueueJob } from '~/jobs/queue';
 import { incrementDailyStat } from '~/repos/daily-stat';
 import { deleteUserEmailChangeRequests } from '~/repos/email-change-request';
 import { deleteUserEmailLogs } from '~/repos/email-log';
-import { deleteUserFolders } from '~/repos/folder';
+import { deleteUserFolders, reassignCreatedFolders } from '~/repos/folder';
 import { deleteUserOtps } from '~/repos/otp';
 import { deleteUserSubscriptions } from '~/repos/subscription';
 import {
@@ -17,7 +17,11 @@ import {
   markUserDeleted,
   type User,
 } from '~/repos/user';
-import { closeAccountConnections, deleteAccountDocuments } from './document';
+import {
+  closeAccountConnections,
+  deleteAccountDocuments,
+  leaveSharedFolders,
+} from './document';
 import { sendEmailAccountDeleted } from './email-templates';
 import { cancelRenewingSubscriptions } from './subscription';
 
@@ -36,25 +40,29 @@ export type DeleteAccountResult
 /**
  * Deletes the account the user asked to delete: the PRO subscription is
  * cancelled at the end of its paid period first, because an account Creem
- * could still charge must not go, then the account is marked deleted and
- * signed out everywhere in one transaction. Its live connections close
- * after the commit, which is when its documents are gone for everybody,
- * and the confirmation e-mail is handed to a background job last
- * (`sendAccountDeletedEmail`), which retries it with backoff: the
+ * could still charge must not go, then the account is marked deleted,
+ * signed out everywhere and taken out of the folders it shares with
+ * others (`leaveSharedFolders`) in one transaction. Its live connections
+ * close after the commit, which is when its documents are gone for
+ * everybody, and the confirmation e-mail is handed to a background job
+ * last (`sendAccountDeletedEmail`), which retries it with backoff: the
  * deletion stands whether or not it arrives. Signing in again before
- * `restoreUntil` takes it back (`verifyMagicCode`), after that
- * `purgeDeletedAccounts` removes it.
+ * `restoreUntil` takes it back (`verifyMagicCode`) but not into those
+ * folders, after that `purgeDeletedAccounts` removes it.
  */
 export async function deleteAccount(user: User): Promise<DeleteAccountResult> {
   if (!await cancelRenewingSubscriptions(user)) {
     return [DeleteAccountError.CancelSubscriptionFailed];
   }
 
-  const deletedAt = await transaction(async (tx) => {
+  const { deletedAt, leftDocumentIds } = await transaction(async (tx) => {
     const markedAt = await markUserDeleted(user.id, tx);
     await expireAllUserSessions(user.id, tx);
 
-    return markedAt;
+    return {
+      deletedAt: markedAt,
+      leftDocumentIds: await leaveSharedFolders(user.id, tx),
+    };
   });
 
   // Deleted twice, from two devices at once: the first one counts.
@@ -64,7 +72,7 @@ export async function deleteAccount(user: User): Promise<DeleteAccountResult> {
     }];
   }
 
-  await closeAccountConnections(user.id);
+  await closeAccountConnections(user.id, leftDocumentIds);
 
   await enqueueJob('send-account-deleted-email', {
     userId: user.id,
@@ -108,7 +116,8 @@ export async function sendAccountDeletedEmail(
  *   codes and logs sent to its address included,
  * - its subscriptions (the stored Creem events go after 30 days with
  *   all the others),
- * - its folders,
+ * - the folders only it is a member of (a folder others are in too is
+ *   theirs, and one it created passes to whoever has been in it longest),
  * - and the user row, which clears its name from the reports it sent
  *   (the reports themselves are kept for their retention period).
  *
@@ -154,6 +163,7 @@ async function purgeDeletedAccount(id: string, before: Date) {
 
     await deleteUserSubscriptions(user.id, tx);
     const deletedFolderCount = await deleteUserFolders(user.id, tx);
+    await reassignCreatedFolders(user.id, tx);
 
     await hardDeleteUser(user.id, tx);
 

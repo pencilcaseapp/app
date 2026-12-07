@@ -1,4 +1,4 @@
-import { and, asc, count, eq, exists, ne, sql } from 'drizzle-orm';
+import { and, asc, count, eq, exists, ne, not, sql } from 'drizzle-orm';
 import { validate as isUuid } from 'uuid';
 import { db, type Executor } from '~/db';
 import { folderMembers, folders } from '~/db/schema';
@@ -144,12 +144,15 @@ export async function countUserFolders(userId: string) {
  * The folders the user is a member of, in alphabetical order, regardless
  * of case.
  */
-export async function getUserFolders(userId: string) {
+export async function getUserFolders(
+  userId: string,
+  executor: Executor = db,
+) {
   if (!isUuid(userId)) {
     return [];
   }
 
-  return db
+  return executor
     .select({
       id: folders.id,
       name: folders.name,
@@ -164,6 +167,10 @@ export async function getUserFolders(userId: string) {
     );
 }
 
+/**
+ * Deletes the folders only the user is a member of and returns how many.
+ * A folder others are in too is theirs as well and stays.
+ */
 export async function deleteUserFolders(
   userId: string,
   executor: Executor = db,
@@ -173,10 +180,36 @@ export async function deleteUserFolders(
   }
 
   const deleted = await executor.delete(folders)
-    .where(hasMember(userId))
+    .where(and(hasMember(userId), not(hasOtherMember(userId))))
     .returning({ id: folders.id });
 
   return deleted.length;
+}
+
+/**
+ * Passes the folders the user created on to whoever has been in each of
+ * them longest. `folders.user_id` only says who created a folder, but it
+ * references the account, which could not be purged while a folder the
+ * others keep still points at it.
+ */
+export async function reassignCreatedFolders(
+  userId: string,
+  executor: Executor = db,
+) {
+  if (!isUuid(userId)) {
+    return;
+  }
+
+  const longestMember = db
+    .select({ userId: folderMembers.userId })
+    .from(folderMembers)
+    .where(eq(folderMembers.folderId, folders.id))
+    .orderBy(asc(folderMembers.createdAt), asc(folderMembers.id))
+    .limit(1);
+
+  await executor.update(folders)
+    .set({ userId: sql`(${longestMember})` })
+    .where(eq(folders.userId, userId));
 }
 
 function hasMember(userId: string) {

@@ -11,6 +11,7 @@ import {
   documentPins,
   documentReports,
   documents,
+  folderMembers,
   folders,
   emailChangeRequests,
   emailLogs,
@@ -27,6 +28,7 @@ import { createTestAsset } from '~/test/data-factories/document-asset';
 import {
   connectDocumentCollaborator,
   createDeletedDocument,
+  createDocumentInFolder,
   createDocumentWithTitle,
   createSharedDocument,
   inviteDocumentCollaborator,
@@ -34,7 +36,10 @@ import {
 } from '~/test/data-factories/document';
 import { createDocumentReport } from '~/test/data-factories/document-report';
 import { createTestEmailChangeRequest } from '~/test/data-factories/email-change-request';
-import { createTestFolder } from '~/test/data-factories/folder';
+import {
+  createTestFolder,
+  createTestFolderMember,
+} from '~/test/data-factories/folder';
 import { createValidOtp } from '~/test/data-factories/otp';
 import { createTestSubscription } from '~/test/data-factories/subscription';
 import { createTestUser, createValidUserSession } from '~/test/data-factories/user';
@@ -144,6 +149,50 @@ describe('deleteAccount', () => {
       .toHaveBeenCalledWith({ documentId: own.id });
     expect(closeDocumentConnectionsMock)
       .toHaveBeenCalledWith({ documentId: theirs.id, userId: user.id });
+  });
+
+  it('leaves the folders others are in too, whose documents stay', async () => {
+    const user = await createTestUser();
+    const other = await createTestUser();
+    const shared = await createTestFolder({ userId: user.id });
+    await createTestFolderMember({ folderId: shared.id, userId: other.id });
+    const created = await createDocumentInFolder(user.id, shared.id);
+    const theirs = await createDocumentInFolder(other.id, shared.id);
+    await pinTestDocument(theirs.id, user.id);
+
+    await deleteAccount(user);
+
+    const members = await db.select().from(folderMembers)
+      .where(eq(folderMembers.folderId, shared.id));
+    expect(members.map(member => member.userId)).toStrictEqual([other.id]);
+    const [handedOver] = await db.select().from(documents)
+      .where(eq(documents.id, created.id));
+    expect(handedOver.userId).toBe(other.id);
+    expect(handedOver.folderId).toBe(shared.id);
+    expect(await db.select().from(documentPins)
+      .where(eq(documentPins.userId, user.id))).toStrictEqual([]);
+    for (const document of [created, theirs]) {
+      expect(closeDocumentConnectionsMock).toHaveBeenCalledWith({
+        documentId: document.id,
+        userId: user.id,
+      });
+      expect(closeDocumentConnectionsMock)
+        .not.toHaveBeenCalledWith({ documentId: document.id });
+    }
+  });
+
+  it('stays in a folder of its own, which comes back with it', async () => {
+    const user = await createTestUser();
+    const own = await createTestFolder({ userId: user.id });
+    const document = await createDocumentInFolder(user.id, own.id);
+
+    await deleteAccount(user);
+
+    expect(await db.select().from(folderMembers)
+      .where(eq(folderMembers.folderId, own.id))).toHaveLength(1);
+    const [stored] = await db.select().from(documents)
+      .where(eq(documents.id, document.id));
+    expect(stored.userId).toBe(user.id);
   });
 
   it('hands the confirmation e-mail to a background job', async () => {
@@ -341,6 +390,63 @@ describe('purgeDeletedAccounts', () => {
       .where(eq(documentReports.id, report.id));
     expect(keptReport.userId).toBeNull();
     expect(await getUser(other.id)).toBeDefined();
+  });
+
+  it('keeps a folder others are in too with its documents', async () => {
+    const user = await createTestUser();
+    const other = await createTestUser();
+    const shared = await createTestFolder({ userId: user.id });
+    await createTestFolderMember({ folderId: shared.id, userId: other.id });
+    const created = await createDocumentInFolder(user.id, shared.id);
+    const theirs = await createDocumentInFolder(other.id, shared.id);
+    await deleteUserAt(user.id, longAgo);
+
+    expect(await purgeDeletedAccounts(before)).toBeGreaterThanOrEqual(1);
+
+    expect(await getUser(user.id)).toBeUndefined();
+    const members = await db.select().from(folderMembers)
+      .where(eq(folderMembers.folderId, shared.id));
+    expect(members.map(member => member.userId)).toStrictEqual([other.id]);
+    const kept = await db.select().from(documents)
+      .where(inArray(documents.id, [created.id, theirs.id]));
+    expect(kept).toHaveLength(2);
+    for (const document of kept) {
+      expect(document.userId).toBe(other.id);
+      expect(document.folderId).toBe(shared.id);
+    }
+  });
+
+  it('passes a folder it created and left on to the others', async () => {
+    const user = await createTestUser();
+    const other = await createTestUser();
+    const shared = await createTestFolder({ userId: user.id });
+    await createTestFolderMember({ folderId: shared.id, userId: other.id });
+    await deleteAccount(user);
+    await deleteUserAt(user.id, longAgo);
+
+    await purgeDeletedAccounts(before);
+
+    expect(await getUser(user.id)).toBeUndefined();
+    const [stored] = await db.select().from(folders)
+      .where(eq(folders.id, shared.id));
+    expect(stored.userId).toBe(other.id);
+  });
+
+  it('removes a folder with its last member', async () => {
+    const user = await createTestUser();
+    const other = await createTestUser();
+    const shared = await createTestFolder({ userId: other.id });
+    await createTestFolderMember({ folderId: shared.id, userId: user.id });
+    await deleteAccount(other);
+    const document = await createDocumentInFolder(user.id, shared.id);
+    await deleteUserAt(user.id, longAgo);
+
+    await purgeDeletedAccounts(before);
+
+    expect(await db.select().from(folders)
+      .where(eq(folders.id, shared.id))).toStrictEqual([]);
+    expect(await db.select().from(documents)
+      .where(eq(documents.id, document.id))).toStrictEqual([]);
   });
 
   it('counts the account, documents and folders in the stats', async () => {
