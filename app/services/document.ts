@@ -80,12 +80,17 @@ import {
 } from '~/repos/document-report';
 import { countEmailLogsByUser } from '~/repos/email-log';
 import {
+  acceptFolderInvite as acceptFolderInviteRow,
   countOwnFolders,
   createFolder as createFolderRow,
   deleteFolder as deleteFolderRow,
+  deleteFolderInvite,
   getFolderMemberIds,
+  getFolderPeople,
+  getFolderPerson,
   getUserFolder,
   getUserFolders,
+  insertFolderInvite,
   removeFolderMember as removeFolderMemberRow,
   renameFolder as renameFolderRow,
 } from '~/repos/folder';
@@ -449,16 +454,18 @@ export async function listInvitedCollaborators(
   });
 }
 
-export enum InviteCollaboratorError {
+/** Why an invite to a document or to a folder was not sent. */
+export enum InviteError {
   PermissionDenied,
   SubscriptionRequired,
   Owner,
   TooManyInvites,
+  /** In a folder also somebody who is a member of it by now. */
   AlreadyInvited,
 }
 
 export type InviteCollaboratorResult
-  = [InviteCollaboratorError] | [null, { email: string }];
+  = [InviteError] | [null, { email: string }];
 
 export interface InviteCollaboratorInput {
   documentId: string;
@@ -487,19 +494,13 @@ export async function inviteCollaborator(
   const document = await getDocumentForViewer(documentId, user);
 
   if (!document || !isOwnedBy(document, user) || document.deletedAt) {
-    return [InviteCollaboratorError.PermissionDenied];
+    return [InviteError.PermissionDenied];
   }
 
-  if (!user.hasSubscription) {
-    return [InviteCollaboratorError.SubscriptionRequired];
-  }
+  const refusal = await checkInvite(user, email);
 
-  if (email === normalizeEmail(user.email)) {
-    return [InviteCollaboratorError.Owner];
-  }
-
-  if (!await canInvite(user.id)) {
-    return [InviteCollaboratorError.TooManyInvites];
+  if (refusal !== undefined) {
+    return [refusal];
   }
 
   const invitee = await getUserByEmail(email);
@@ -511,7 +512,7 @@ export async function inviteCollaborator(
   });
 
   if (!invite) {
-    return [InviteCollaboratorError.AlreadyInvited];
+    return [InviteError.AlreadyInvited];
   }
 
   await queueEmail({
@@ -529,10 +530,31 @@ export async function inviteCollaborator(
   return [null, { email }];
 }
 
+/**
+ * What keeps a user from inviting an address, to a document and to a
+ * folder alike: inviting is part of the paid plan, nobody invites
+ * themselves, and the two kinds of invite share one daily limit.
+ */
+async function checkInvite(user: User, email: string) {
+  if (!user.hasSubscription) {
+    return InviteError.SubscriptionRequired;
+  }
+
+  if (email === normalizeEmail(user.email)) {
+    return InviteError.Owner;
+  }
+
+  if (!await canInvite(user.id)) {
+    return InviteError.TooManyInvites;
+  }
+
+  return undefined;
+}
+
 async function canInvite(userId: string) {
   const count = await countEmailLogsByUser({
     userId,
-    template: EmailTemplate.DocumentInvite,
+    templates: [EmailTemplate.DocumentInvite, EmailTemplate.FolderInvite],
     since: new Date(Date.now() - DOCUMENT_INVITE_WINDOW_MS),
   });
 
@@ -1048,6 +1070,25 @@ export async function getRecentDocument(userId: string, folder: string) {
 }
 
 /**
+ * The document the link to a folder opens: the one worked on last in
+ * it, or in all documents when it holds none or is not the user's. An
+ * account without a document gets its first one, so somebody new who
+ * follows an invite lands in the folder as well.
+ */
+export async function getFolderDocumentId(
+  user: Pick<User, 'id' | 'hasSubscription'>,
+  folderId: string,
+) {
+  const recent = await getRecentDocument(user.id, folderId);
+
+  if (recent) {
+    return recent.id;
+  }
+
+  return getLatestDocumentId(user);
+}
+
+/**
  * The documents of a folder other than all documents and the shared
  * ones, which the navigation lists anyway.
  */
@@ -1270,6 +1311,177 @@ export async function removeFolderMember(
   });
 
   return { documentIds };
+}
+
+export interface FolderPerson {
+  /** The id of their place in the folder, not of their account. */
+  id: string;
+  name: string | null;
+  email: string;
+  /** True until the invited address has opened the folder. */
+  pending: boolean;
+  /** The one asking, who leaves the folder rather than being removed. */
+  isSelf: boolean;
+}
+
+/**
+ * The people of a folder for its share dialog: the members, whoever has
+ * been in it longest first, then the addresses invited to it. Undefined
+ * when the user is not in the folder.
+ */
+export async function listFolderPeople(
+  user: { id: string },
+  folderId: string,
+): Promise<FolderPerson[] | undefined> {
+  const folder = await getUserFolder(user.id, folderId);
+
+  if (!folder) {
+    return undefined;
+  }
+
+  const rows = await getFolderPeople(folderId);
+  const people = await Promise.all(rows.map(async (row) => {
+    if (row.userId === null) {
+      return {
+        id: row.id,
+        name: null,
+        email: row.email ?? '',
+        pending: true,
+        isSelf: false,
+      };
+    }
+
+    const account = await getUser(row.userId);
+
+    if (!account) {
+      return undefined;
+    }
+
+    return {
+      id: row.id,
+      name: account.name,
+      email: account.email,
+      pending: false,
+      isSelf: account.id === user.id,
+    };
+  }));
+
+  return people.filter(person => person !== undefined);
+}
+
+export type InviteToFolderResult
+  = [InviteError] | [null, { email: string }];
+
+export interface InviteToFolderInput {
+  folderId: string;
+  user: User;
+  email: string;
+}
+
+/**
+ * Invites somebody to a folder by e-mail, which every member may do on
+ * the paid plan. It works like the invite to a document
+ * (`inviteCollaborator`) and counts toward the same daily limit. The
+ * address is no member until whoever signs in with it opens the folder
+ * (`acceptFolderInvite`).
+ */
+export async function inviteToFolder(
+  input: InviteToFolderInput,
+): Promise<InviteToFolderResult> {
+  const { folderId, user } = input;
+  const email = normalizeEmail(input.email);
+  const folder = await getUserFolder(user.id, folderId);
+
+  if (!folder) {
+    return [InviteError.PermissionDenied];
+  }
+
+  const refusal = await checkInvite(user, email);
+
+  if (refusal !== undefined) {
+    return [refusal];
+  }
+
+  const invitee = await getUserByEmail(email);
+  const memberIds = await getFolderMemberIds(folderId);
+  const isMember = invitee !== undefined && memberIds.includes(invitee.id);
+
+  if (isMember) {
+    return [InviteError.AlreadyInvited];
+  }
+
+  const invite = await insertFolderInvite({ folderId, email });
+
+  if (!invite) {
+    return [InviteError.AlreadyInvited];
+  }
+
+  await queueEmail({
+    template: EmailTemplate.FolderInvite,
+    input: {
+      to: { email },
+      inviteId: invite.id,
+      folderId,
+      folderName: folder.name,
+      inviterName: user.name ?? user.email,
+      inviterId: user.id,
+    },
+  });
+
+  return [null, { email }];
+}
+
+/**
+ * Makes the user a member of a folder their address is invited to,
+ * which is what opening the link of the invite does. Returns whether
+ * they are in the folder afterwards.
+ */
+export async function acceptFolderInvite(
+  user: Pick<User, 'id' | 'email'>,
+  folderId: string,
+) {
+  const folder = await getUserFolder(user.id, folderId);
+
+  if (folder) {
+    return true;
+  }
+
+  const member = await acceptFolderInviteRow({
+    folderId,
+    email: normalizeEmail(user.email),
+    userId: user.id,
+  });
+
+  return member !== undefined;
+}
+
+/**
+ * Takes somebody out of a folder's people: a member the way
+ * `removeFolderMember` does, an invite nobody accepted yet by deleting
+ * it. Every member may, on any plan. Returns whether somebody was
+ * removed.
+ */
+export async function removeFolderPerson(
+  user: { id: string },
+  folderId: string,
+  personId: string,
+) {
+  const folder = await getUserFolder(user.id, folderId);
+  const person = await getFolderPerson(folderId, personId);
+
+  if (!folder || !person) {
+    return false;
+  }
+
+  if (person.userId === null) {
+    const invite = await deleteFolderInvite({ folderId, id: personId });
+
+    return invite !== undefined;
+  }
+
+  const removed = await removeFolderMember(user, folderId, person.userId);
+
+  return removed !== undefined;
 }
 
 /** Whether the user is a member of a folder others are in too. */

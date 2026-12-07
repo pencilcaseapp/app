@@ -2,8 +2,10 @@ import classNames from 'classnames';
 import { useState, type FC } from 'react';
 import { DeleteFolderDialog } from '~/components/delete-folder-dialog/delete-folder-dialog';
 import { RenameFolderDialog } from '~/components/rename-folder-dialog/rename-folder-dialog';
+import { ShareFolderDialog } from '~/components/share-folder-dialog/share-folder-dialog';
 import { useIsMobile } from '~/hooks/use-is-mobile';
 import type { NavigationFolder } from '~/services/document';
+import { Badge } from '~/ui/badge/badge';
 import { DropdownMenu } from '~/ui/dropdown-menu/dropdown-menu';
 import { DropdownMenuContent } from '~/ui/dropdown-menu/dropdown-menu-content';
 import { DropdownMenuItem } from '~/ui/dropdown-menu/dropdown-menu-item';
@@ -14,6 +16,10 @@ import { Icon } from '~/ui/icon/icon';
 
 export type FolderMenuProps = {
   folder: NavigationFolder;
+  /** Inviting to a folder is part of the paid plan, which is offered. */
+  showUpgrade?: boolean;
+  /** Where the paid plan is offered, left out in the native apps. */
+  upgradeUrl?: string;
   /** The delete sheet opens, and the menu has to stay until it is gone. */
   onDeleteOpen?: () => void;
   /**
@@ -27,13 +33,15 @@ export type FolderMenuProps = {
 
 /*
  * The menu of the open folder, on the folder switch. A folder others are
- * in too is left instead of deleted. On mobile the rename and delete
- * sheets stack on the menu's own sheet, which takes rendering them
- * inside the menu, and Cancel goes back to the menu. A rename or a
+ * in too is left instead of deleted. On mobile the rename, share and
+ * delete sheets stack on the menu's own sheet, which takes rendering
+ * them inside the menu, and Cancel goes back to the menu. A rename or a
  * delete closes both.
  */
 export const FolderMenu: FC<FolderMenuProps> = ({
   folder,
+  showUpgrade,
+  upgradeUrl,
   onDeleteOpen,
   onDeleted,
   onDeleteClosed,
@@ -41,6 +49,7 @@ export const FolderMenu: FC<FolderMenuProps> = ({
   const isMobile = useIsMobile();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isRenameOpen, setIsRenameOpen] = useState(false);
+  const [isShareOpen, setIsShareOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   // The sheet keeps the folder as it was when Delete was chosen, so its
   // copy stays put while the folder goes and the sidebar switches.
@@ -101,6 +110,21 @@ export const FolderMenu: FC<FolderMenuProps> = ({
           >
             Rename
           </DropdownMenuItem>
+          <DropdownMenuItem
+            as="button"
+            icon="share"
+            trailing={showUpgrade && upgradeUrl && (
+              <Badge variant="pro" size="small">Pro</Badge>
+            )}
+            onSelect={(event) => {
+              if (isMobile) {
+                event.preventDefault();
+              }
+              setIsShareOpen(true);
+            }}
+          >
+            Share
+          </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
             as="button"
@@ -124,6 +148,14 @@ export const FolderMenu: FC<FolderMenuProps> = ({
         open={isRenameOpen}
         onOpenChange={setIsRenameOpen}
         onRenamed={() => setIsMenuOpen(false)}
+      />
+      <ShareFolderDialog
+        folder={folder}
+        open={isShareOpen}
+        onOpenChange={setIsShareOpen}
+        showUpgrade={showUpgrade}
+        upgradeUrl={upgradeUrl}
+        onUpgrade={() => setIsMenuOpen(false)}
       />
       <DeleteFolderDialog
         folder={folderToDelete}

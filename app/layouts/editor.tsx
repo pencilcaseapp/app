@@ -665,6 +665,8 @@ function EditorSidebar({
                 <div className={openFolder ? 'contents' : 'invisible'}>
                   <FolderMenu
                     folder={menuFolder}
+                    showUpgrade={showUpgrade}
+                    upgradeUrl={isNativeApp ? undefined : upgradeUrl}
                     onDeleteOpen={() => setDeletingFolder(openFolder)}
                     onDeleted={() => switchFolder('all')}
                     onDeleteClosed={() => setDeletingFolder(undefined)}

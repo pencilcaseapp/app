@@ -204,11 +204,28 @@ describe('countEmailLogsByUser', () => {
 
     const count = await countEmailLogsByUser({
       userId: user.id,
-      template,
+      templates: [template],
       since,
     });
 
     expect(count).toBe(3);
+  });
+
+  it('counts several templates together', async () => {
+    const user = await createTestUser();
+    await invite(user.id);
+    await claimEmailLog(logInput({
+      userId: user.id,
+      template: EmailTemplate.FolderInvite,
+    }));
+
+    const count = await countEmailLogsByUser({
+      userId: user.id,
+      templates: [template, EmailTemplate.FolderInvite],
+      since: new Date(Date.now() - 60 * 1000),
+    });
+
+    expect(count).toBe(2);
   });
 
   it('leaves out the e-mails before the date', async () => {
@@ -222,7 +239,7 @@ describe('countEmailLogsByUser', () => {
 
     const count = await countEmailLogsByUser({
       userId: user.id,
-      template,
+      templates: [template],
       since: new Date(Date.now() - 60 * 1000),
     });
 
@@ -232,7 +249,7 @@ describe('countEmailLogsByUser', () => {
   it('returns 0 for an id that is not a uuid', async () => {
     const count = await countEmailLogsByUser({
       userId: 'nobody',
-      template,
+      templates: [template],
       since: new Date(0),
     });
 

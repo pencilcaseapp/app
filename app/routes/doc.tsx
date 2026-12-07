@@ -11,7 +11,7 @@ import {
 import { CollaborativeEditor } from '~/components/collaborative-editor/collaborative-editor';
 import {
   inviteCollaborator,
-  InviteCollaboratorError,
+  InviteError,
   listInvitedCollaborators,
   openDocument,
   OpenDocumentError,
@@ -53,12 +53,12 @@ const DELETED_DOCUMENT_NOTICE = 'This document is deleted and will be'
   + ` removed for good in ${DELETED_DOCUMENT_RETENTION_DAYS} days.`;
 
 const inviteErrorMessages = {
-  [InviteCollaboratorError.SubscriptionRequired]:
+  [InviteError.SubscriptionRequired]:
     documentInviteCopies.subscriptionRequired,
-  [InviteCollaboratorError.Owner]: documentInviteCopies.owner,
-  [InviteCollaboratorError.TooManyInvites]:
+  [InviteError.Owner]: documentInviteCopies.owner,
+  [InviteError.TooManyInvites]:
     documentInviteCopies.tooManyInvites,
-  [InviteCollaboratorError.AlreadyInvited]:
+  [InviteError.AlreadyInvited]:
     documentInviteCopies.alreadyInvited,
 };
 
@@ -195,7 +195,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     access: form.data.access,
   });
 
-  if (error === InviteCollaboratorError.PermissionDenied) {
+  if (error === InviteError.PermissionDenied) {
     throw data('Forbidden', { status: 403 });
   }
 

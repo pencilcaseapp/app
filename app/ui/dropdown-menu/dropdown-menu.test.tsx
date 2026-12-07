@@ -241,6 +241,38 @@ describe('DropdownMenu', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 
+  test('stays a dropdown inside the sheet of another menu', async () => {
+    vi.mocked(useIsMobile).mockReturnValue(true);
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    render(
+      <DropdownMenu defaultOpen>
+        <DropdownMenuTrigger />
+        <DropdownMenuPortal>
+          <DropdownMenuContent sheetTitle="Household" />
+        </DropdownMenuPortal>
+        <DropdownMenu isDropdownOnMobile>
+          <DropdownMenuTrigger iconTitle="Options for Ada" />
+          <DropdownMenuPortal>
+            <DropdownMenuContent hideWhenDetached={false}>
+              <DropdownMenuItem as="button">Remove from folder</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenuPortal>
+        </DropdownMenu>
+      </DropdownMenu>,
+    );
+
+    expect(screen.queryByText('Remove from folder')).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Options for Ada', hidden: true }),
+    );
+
+    expect(await screen.findByRole('menuitem', {
+      name: 'Remove from folder',
+      hidden: true,
+    })).toBeInTheDocument();
+  });
+
   describe('with a submenu', () => {
     const subItems = (onMove = vi.fn(), onDelete = vi.fn()) => (
       <>

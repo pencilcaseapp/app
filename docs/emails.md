@@ -26,7 +26,7 @@ the routes show as "We could not send you a code right now. Please try
 again later."
 
 Every other e-mail goes through `queueEmail` (`app/services/
-email-templates.tsx`): the invite, the report, the contact message, the
+email-templates.tsx`): the invites, the report, the contact message, the
 contract notices and the subscription e-mails. The request (or the Creem
 webhook) only queues it, and the `send-email` job sends it, so a mail
 provider that is down delays these e-mails instead of failing whatever
@@ -60,6 +60,7 @@ the id of whatever caused the send:
 | `subscription-canceled` | the Creem subscription id | Same. |
 | `subscription-payment-failed` | the subscription id and the start of the billing period | Creem retries a failed payment several times inside one period and sends `subscription.past_due` for each attempt. One warning per period is what the user wants. |
 | `document-invite` | the id of the invite | An invite sent again is another invite, so it goes out; a retried send of the same one does not. |
+| `folder-invite` | the id of the invite, a `folder_members` row | Same as the invite to a document. |
 | `document-report` | the `document_reports` row id | Goes to our inbox with the reporter as reply-to. Every report sent is a new row and goes out; a retry of the same one does not. |
 | `contact-message` | an id drawn for the message | The website's contact form (`POST /contact`), to our inbox with the sender as reply-to. Nothing is stored for a message, so every post goes out; rate limiting is Bunny Shield's job. |
 | `contract-notice` | an id drawn for the notice, plus `customer` or `inbox` | The website's cancel (§ 312k BGB) and withdraw (§ 356a BGB) forms, through the same `POST /contact`. Both laws ask for a confirmation on a durable medium with the content and the time it reached us, so the customer gets one and our inbox a copy (reply-to the customer); the two sends need their own keys. |
@@ -360,3 +361,15 @@ Alps" with you` — because an invite is recognised by who sent it, and an
 unrecognised one gets deleted. A document with no heading yet has no title,
 so both the subject and the body fall back to `Untitled`, the same word the
 navigation shows.
+
+## Inviting somebody to a folder
+
+`folder-invite` is the same e-mail for a folder: any member invites an
+address from the folder's share dialog, on the paid plan. The invite is a
+`folder_members` row with the address and no `user_id` yet, and its id
+is the idempotency scope. The link is `/folder/:id`, which asks for
+sign-in and then makes whoever is signed in with the invited address a
+member (`acceptFolderInvite`) before it opens the folder. There is no
+access to choose: everybody in a folder owns its documents alike, which
+the last line of the e-mail says. The e-mail counts toward the same
+daily limit as the invites to documents.

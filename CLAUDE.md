@@ -481,6 +481,26 @@ restores the account, not its place in them. Sharing goes by `isOwnedBy`
 too: every member turns a document's link on, sets what it allows and
 invites or removes people.
 
+**Sharing a folder — `app/components/share-folder-dialog/`.** Share in
+the folder menu opens the dialog with the folder's people, which it
+loads when it opens (`/folders/:id/people`, `listFolderPeople`). An
+invite works like the one to a document: a `folder_members` row with
+the `email` and no `user_id`, so every query that means members leaves
+it out, and the `folder-invite` e-mail with the row's id as its scope.
+`inviteToFolder` shares `checkInvite` with `inviteCollaborator`: the
+paid plan, not one's own address, and one daily limit for both kinds.
+The e-mail and the dialog's link point at `/folder/:id`, which asks for
+sign-in and makes whoever is signed in with the invited address a
+member (`acceptFolderInvite` stamps `user_id` and `accepted_at`), then
+opens a document with the folder shown. Whoever came in through an
+invite counts as a member from `accepted_at`, which is what "longest in
+the folder" goes by. Every member takes a member or an invite out from
+its row (`removeFolderPerson`, by the id of the row), on any plan. Only
+inviting needs the paid plan, so on the free plan the dialog shows the
+upgrade teaser in place of the form, and nothing in the native apps.
+The purge of an account takes back the invites its address never
+accepted.
+
 **Inviting by e-mail — `app/services/document.ts`.** The share
 panel's invite form (`app/components/share-panel/invite-form.tsx`, the
 paid plan only) posts to the doc route's action, which is why the link
