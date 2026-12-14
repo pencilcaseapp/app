@@ -18,6 +18,7 @@ const folder = {
   id: '0b7a6c1e-3f0d-4e8a-9b52-6d1f2c3a4b5c',
   name: 'Household',
   isShared: true,
+  hasInvites: false,
   count: 3,
 };
 

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { getFolderSearchParam, shortenFolderName } from './document-folder';
+import {
+  getFolderIcon,
+  getFolderSearchParam,
+  shortenFolderName,
+} from './document-folder';
 
 describe('getFolderSearchParam', () => {
   it('reads the folder a URL names', () => {
@@ -34,5 +38,22 @@ describe('shortenFolderName', () => {
       .toBe('Quarterly plannin…');
     expect(shortenFolderName('Client work done well'))
       .toBe('Client work done…');
+  });
+});
+
+describe('getFolderIcon', () => {
+  it('draws a folder of one\'s own as a plain folder', () => {
+    expect(getFolderIcon({ isShared: false, hasInvites: false }))
+      .toBe('space');
+  });
+
+  it('draws a folder others are in as shared', () => {
+    expect(getFolderIcon({ isShared: true, hasInvites: false }))
+      .toBe('shared-space');
+  });
+
+  it('draws a folder somebody is invited to as shared', () => {
+    expect(getFolderIcon({ isShared: false, hasInvites: true }))
+      .toBe('shared-space');
   });
 });

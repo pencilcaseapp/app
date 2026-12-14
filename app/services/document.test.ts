@@ -1579,7 +1579,7 @@ describe('createFolder', () => {
     }, 'tx');
     expect(result).toStrictEqual([
       null,
-      { ...folder, isShared: false, count: 0 },
+      { ...folder, isShared: false, hasInvites: false, count: 0 },
     ]);
   });
 

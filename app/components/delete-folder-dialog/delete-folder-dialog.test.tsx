@@ -33,6 +33,7 @@ function renderDialog(
             id: folderId,
             name: 'Work',
             isShared: false,
+            hasInvites: false,
             count,
           }}
           open
@@ -115,6 +116,7 @@ describe('DeleteFolderDialog', () => {
       id: folderId,
       name: 'Work',
       isShared: true,
+      hasInvites: false,
       count: 2,
     };
     const { deleteAction, leaveAction }

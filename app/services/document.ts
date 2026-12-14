@@ -961,6 +961,8 @@ export interface NavigationFolder {
   name: string;
   /** Somebody else is a member too. */
   isShared: boolean;
+  /** Somebody is invited who has not joined yet. */
+  hasInvites: boolean;
   /** The documents filed in it, deleted ones left out. */
   count: number;
 }
@@ -1160,6 +1162,7 @@ export async function createFolder(
     id: folder.id,
     name: folder.name,
     isShared: false,
+    hasInvites: false,
     count: 0,
   }];
 }
