@@ -4,10 +4,15 @@ import { DeleteFolderDialog } from '~/components/delete-folder-dialog/delete-fol
 import { LinkButton } from '~/components/share-panel/link-button';
 import type { loader as folderPeopleLoader } from '~/routes/folder-people';
 import type { FolderPerson, NavigationFolder } from '~/services/document';
-import { ResponsiveDialog } from '~/ui/responsive-dialog/responsive-dialog';
+import { Button } from '~/ui/button/button';
+import {
+  ResponsiveDialog,
+  ResponsiveDialogClose,
+  ResponsiveDialogTitle,
+  useIsDrawer,
+} from '~/ui/responsive-dialog/responsive-dialog';
 import { ResponsiveDialogContent } from '~/ui/responsive-dialog/responsive-dialog-content';
 import { ResponsiveDialogContentInner } from '~/ui/responsive-dialog/responsive-dialog-content-inner';
-import { ResponsiveDialogTopbar } from '~/ui/responsive-dialog/responsive-dialog-topbar';
 import { SIDEBAR_DRAWER_MAX_HEIGHT } from '~/ui/sidebar/sidebar';
 import { Typography } from '~/ui/typography/typography';
 import { UpgradeTeaser } from '~/ui/upgrade-teaser/upgrade-teaser';
@@ -143,17 +148,40 @@ const ShareFolderContent: FC<
   onLeft,
   onLeaveClosed,
 }) => {
+  const isDrawer = useIsDrawer();
   const [isLeaveOpen, setIsLeaveOpen] = useState(false);
 
   return (
     <ResponsiveDialogContentInner
-      // The footer holds the link instead of a Cancel, so the dialog
-      // closes from its topbar on every screen.
-      topArea={<ResponsiveDialogTopbar title="Share folder" />}
       footerArea={<LinkButton link={shareUrl} />}
       // The link follows the people as closely as in the share panel.
       compactFooter
     >
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <ResponsiveDialogTitle
+          render={<Typography variant="heading3" as="h2" />}
+        >
+          Share folder
+        </ResponsiveDialogTitle>
+        {/*
+          The footer holds the link instead of a Cancel, and a sheet has
+          no outside to click, so it gets a close button like the share
+          panel's.
+        */}
+        {isDrawer && (
+          <ResponsiveDialogClose
+            render={(
+              <Button
+                type="button"
+                icon="close"
+                iconTitle="Close"
+                colorLight="transparent"
+                className="-mr-1 h-8! w-8! shrink-0"
+              />
+            )}
+          />
+        )}
+      </div>
       <div className="flex flex-col gap-5">
         <div>
           <Typography

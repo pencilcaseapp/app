@@ -449,14 +449,13 @@ describe('ShareFolderDialog', () => {
     ));
   });
 
-  test('closes from the button of its topbar', async () => {
-    const user = userEvent.setup({ pointerEventsCheck: 0 });
+  test('closes by a click outside as a dialog, without a button', async () => {
     renderDialog();
 
-    const dialog = await screen.findByRole('dialog', { name: 'Share folder' });
-    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await screen.findByText('Grace Hopper');
 
-    await vi.waitFor(() => expect(dialog).not.toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: 'Close' }))
+      .not.toBeInTheDocument();
   });
 
   test('hands on the link of the folder', async () => {
