@@ -255,7 +255,8 @@ export const documentPins = pgTable('document_pins', {
 
 /*
  * A folder people keep documents in. It belongs to its members
- * (`folder_members`), who all own it alike. `user_id` is who created it.
+ * (`folder_members`), who all own it alike. `created_by` is who created
+ * it, and empty once that account is purged.
  */
 export const folders = pgTable('folders', {
   id: uuid('id').primaryKey().defaultRandom(),
