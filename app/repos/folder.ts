@@ -324,6 +324,7 @@ export async function getUserFolders(
       id: folders.id,
       name: folders.name,
       isShared: hasOtherMember(userId),
+      hasInvites: hasInvites(),
     })
     .from(folders)
     .where(hasMember(userId))
@@ -405,4 +406,17 @@ function hasOtherMember(userId: string) {
     ));
 
   return sql<boolean>`${exists(otherMembership)}`;
+}
+
+/** Somebody is invited who has not joined the folder yet. */
+function hasInvites() {
+  const invite = db
+    .select({ id: folderMembers.id })
+    .from(folderMembers)
+    .where(and(
+      eq(folderMembers.folderId, folders.id),
+      isNull(folderMembers.userId),
+    ));
+
+  return sql<boolean>`${exists(invite)}`;
 }

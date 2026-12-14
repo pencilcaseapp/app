@@ -113,7 +113,7 @@ describe('renameFolder', () => {
     await renameFolder({ id: folder.id, userId: user.id, name: 'Clients' });
 
     expect(await getUserFolders(other.id)).toStrictEqual([
-      { id: folder.id, name: 'Clients', isShared: true },
+      { id: folder.id, name: 'Clients', isShared: true, hasInvites: false },
     ]);
   });
 
@@ -128,7 +128,7 @@ describe('renameFolder', () => {
       name: 'Mine',
     })).toBeUndefined();
     expect(await getUserFolders(other.id)).toStrictEqual([
-      { id: folder.id, name: 'Work', isShared: false },
+      { id: folder.id, name: 'Work', isShared: false, hasInvites: false },
     ]);
   });
 
@@ -491,9 +491,9 @@ describe('getUserFolders', () => {
     await createTestFolder({ userId: other.id });
 
     expect(await getUserFolders(user.id)).toStrictEqual([
-      { id: fuchs.id, name: 'Fuchs', isShared: false },
-      { id: hase.id, name: 'hase', isShared: false },
-      { id: igel.id, name: 'Igel', isShared: false },
+      { id: fuchs.id, name: 'Fuchs', isShared: false, hasInvites: false },
+      { id: hase.id, name: 'hase', isShared: false, hasInvites: false },
+      { id: igel.id, name: 'Igel', isShared: false, hasInvites: false },
     ]);
   });
 
@@ -505,8 +505,20 @@ describe('getUserFolders', () => {
     await createTestFolderMember({ folderId: team.id, userId: other.id });
 
     expect(await getUserFolders(user.id)).toStrictEqual([
-      { id: own.id, name: 'Own', isShared: false },
-      { id: team.id, name: 'Team', isShared: true },
+      { id: own.id, name: 'Own', isShared: false, hasInvites: false },
+      { id: team.id, name: 'Team', isShared: true, hasInvites: false },
+    ]);
+  });
+
+  it('marks the folders somebody is invited to', async () => {
+    const user = await createTestUser();
+    const own = await createTestFolder({ userId: user.id, name: 'Own' });
+    const team = await createTestFolder({ userId: user.id, name: 'Team' });
+    await createTestFolderInvite({ folderId: team.id });
+
+    expect(await getUserFolders(user.id)).toStrictEqual([
+      { id: own.id, name: 'Own', isShared: false, hasInvites: false },
+      { id: team.id, name: 'Team', isShared: false, hasInvites: true },
     ]);
   });
 

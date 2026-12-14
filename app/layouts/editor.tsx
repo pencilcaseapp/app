@@ -71,6 +71,7 @@ import { useIsMobile } from '~/hooks/use-is-mobile';
 import { isNativeAppRequest } from '~/utils/native-app';
 import { readUserPrefs, storeUserPrefs } from '~/utils/user-prefs-cookie';
 import {
+  getFolderIcon,
   getFolderSearchParam,
   isDocumentFolder,
   shortenFolderName,
@@ -482,11 +483,11 @@ function EditorSidebar({
         count: folderCounts.deleted,
       },
     ],
-    listedFolders.map(({ id, name, count, isShared }) => ({
-      value: id,
-      label: name,
-      icon: isShared ? 'shared-space' : 'space',
-      count: count + (movedCounts.get(id) ?? 0),
+    listedFolders.map(folder => ({
+      value: folder.id,
+      label: folder.name,
+      icon: getFolderIcon(folder),
+      count: folder.count + (movedCounts.get(folder.id) ?? 0),
     })),
   ];
 

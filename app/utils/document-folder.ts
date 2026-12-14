@@ -30,3 +30,14 @@ export function shortenFolderName(name: string): string {
     ? `${name.slice(0, MAX_TOAST_FOLDER_NAME_LENGTH - 1).trimEnd()}…`
     : name;
 }
+
+/**
+ * A folder shows as shared once somebody else is in it or invited to
+ * it, like a document does from its first invite.
+ */
+export function getFolderIcon(folder: {
+  isShared: boolean;
+  hasInvites: boolean;
+}) {
+  return folder.isShared || folder.hasInvites ? 'shared-space' : 'space';
+}

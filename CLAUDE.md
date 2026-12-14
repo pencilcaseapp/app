@@ -467,10 +467,11 @@ it and deletes any of them (`softDeleteDocument`), and their row menu
 is the owner's. A deleted document stays filed in its folder, so it
 shows in every member's Deleted and any of them restores it, back into
 the folder. Each of them moves a document as well (`moveDocument`). A
-folder somebody else is a member of is `isShared`: the folder switch
-and Move to draw it with the `shared-space` icon, and the row menu
+folder somebody else is a member of is `isShared`: the row menu
 asks before a document moves into one (`MoveDocumentDialog`), because
-it then belongs to everyone in it. Whoever takes a document out of a
+it then belongs to everyone in it. The folder switch and Move to draw
+it with the `shared-space` icon, and already from the first invite
+(`hasInvites`, `getFolderIcon`), before anybody joined. Whoever takes a document out of a
 folder becomes its `documents.user_id` and the only one it belongs to,
 and the others' live connections close. A member leaves a folder
 others are in too (`/folders/:id/leave`). The folder menu calls that

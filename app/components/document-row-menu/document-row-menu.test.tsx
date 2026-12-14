@@ -45,11 +45,13 @@ const folders = [
     id: '33333333-3333-3333-3333-333333333333',
     name: 'Clients',
     isShared: false,
+    hasInvites: false,
   },
   {
     id: '44444444-4444-4444-4444-444444444444',
     name: 'Personal',
     isShared: false,
+    hasInvites: false,
   },
 ];
 
@@ -57,12 +59,14 @@ const sharedFolder = {
   id: '66666666-6666-6666-6666-666666666666',
   name: 'Team',
   isShared: true,
+  hasInvites: false,
 };
 
 const newFolder = {
   id: '55555555-5555-5555-5555-555555555555',
   name: 'Drafts',
   isShared: false,
+  hasInvites: false,
   count: 0,
 };
 

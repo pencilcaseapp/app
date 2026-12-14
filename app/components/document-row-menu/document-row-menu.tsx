@@ -23,8 +23,12 @@ import { DropdownMenuSubTrigger } from '~/ui/dropdown-menu/dropdown-menu-sub-tri
 import { DropdownMenuTrigger } from '~/ui/dropdown-menu/dropdown-menu-trigger';
 import { Icon } from '~/ui/icon/icon';
 import { Typography } from '~/ui/typography/typography';
+import { getFolderIcon } from '~/utils/document-folder';
 
-type MoveFolder = Pick<NavigationFolder, 'id' | 'name' | 'isShared'>;
+type MoveFolder = Pick<
+  NavigationFolder,
+  'id' | 'name' | 'isShared' | 'hasInvites'
+>;
 
 export type DocumentRowMenuProps = {
   document: DocumentToDelete;
@@ -137,7 +141,7 @@ export const DocumentRowMenu: FC<DocumentRowMenuProps> = ({
                     <DropdownMenuItem
                       key={folder.id}
                       as="button"
-                      icon={folder.isShared ? 'shared-space' : 'space'}
+                      icon={getFolderIcon(folder)}
                       title={folder.name}
                       aria-current={folder.id === folderId ? 'true' : undefined}
                       // The folder it is in is marked like the open folder
