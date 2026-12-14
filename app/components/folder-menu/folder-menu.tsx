@@ -156,6 +156,7 @@ export const FolderMenu: FC<FolderMenuProps> = ({
         showUpgrade={showUpgrade}
         upgradeUrl={upgradeUrl}
         onUpgrade={() => setIsMenuOpen(false)}
+        preload={isMenuOpen}
       />
       <DeleteFolderDialog
         folder={folderToDelete}

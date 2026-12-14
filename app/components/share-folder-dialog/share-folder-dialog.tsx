@@ -2,7 +2,7 @@ import { useEffect, useState, type FC } from 'react';
 import { href, Link, useFetcher } from 'react-router';
 import { LinkButton } from '~/components/share-panel/link-button';
 import type { loader as folderPeopleLoader } from '~/routes/folder-people';
-import type { NavigationFolder } from '~/services/document';
+import type { FolderPerson, NavigationFolder } from '~/services/document';
 import { Button } from '~/ui/button/button';
 import {
   ResponsiveDialog,
@@ -34,12 +34,18 @@ export interface ShareFolderDialogProps {
   upgradeUrl?: string;
   /** The offer was followed, right before the dialog closes. */
   onUpgrade?: () => void;
+  /**
+   * The menu it opens from is open, so the people load ahead of the
+   * dialog.
+   */
+  preload?: boolean;
 }
 
 /*
  * Who is in a folder, with the form that invites more people by e-mail
  * and the folder's link. Every member invites on the paid plan and
- * takes people out on any plan.
+ * takes people out on any plan. It opens once the people are loaded,
+ * or it would open without them and jump when they arrive.
  *
  * Render it inside the drawer it belongs on, the folder menu's: on mobile
  * it then opens as a drawer stacked on top of it, as tall as the sidebar
@@ -53,12 +59,27 @@ export const ShareFolderDialog: FC<ShareFolderDialogProps> = ({
   showUpgrade,
   upgradeUrl,
   onUpgrade,
+  preload,
 }) => {
   const [closings, setClosings] = useState(0);
+  // Keyed by the folder, so another folder never opens with these
+  // people. An invite or a removal reloads them as well.
+  const peopleFetcher = useFetcher<typeof folderPeopleLoader>({
+    key: `folder-people:${folder.id}`,
+  });
+  const { load } = peopleFetcher;
+  const folderPeople = peopleFetcher.data;
+  const isNeeded = open || Boolean(preload);
+
+  useEffect(() => {
+    if (isNeeded) {
+      void load(href('/folders/:id/people', { id: folder.id }));
+    }
+  }, [isNeeded, load, folder.id]);
 
   return (
     <ResponsiveDialog
-      open={open}
+      open={open && folderPeople !== undefined}
       onOpenChange={onOpenChange}
       onOpenChangeComplete={(nextOpen) => {
         if (!nextOpen) {
@@ -70,17 +91,21 @@ export const ShareFolderDialog: FC<ShareFolderDialogProps> = ({
         minHeight={SIDEBAR_DRAWER_MAX_HEIGHT}
         maxHeight={SIDEBAR_DRAWER_MAX_HEIGHT}
       >
-        <ShareFolderContent
-          // Starts afresh each time it opens.
-          key={closings}
-          folder={folder}
-          showUpgrade={showUpgrade}
-          upgradeUrl={upgradeUrl}
-          onUpgrade={() => {
-            onUpgrade?.();
-            onOpenChange(false);
-          }}
-        />
+        {folderPeople && (
+          <ShareFolderContent
+            // Starts afresh each time it opens.
+            key={closings}
+            folder={folder}
+            people={folderPeople.people}
+            shareUrl={folderPeople.shareUrl}
+            showUpgrade={showUpgrade}
+            upgradeUrl={upgradeUrl}
+            onUpgrade={() => {
+              onUpgrade?.();
+              onOpenChange(false);
+            }}
+          />
+        )}
       </ResponsiveDialogContent>
     </ResponsiveDialog>
   );
@@ -88,28 +113,13 @@ export const ShareFolderDialog: FC<ShareFolderDialogProps> = ({
 
 const ShareFolderContent: FC<
   Pick<ShareFolderDialogProps, 'folder' | 'showUpgrade' | 'upgradeUrl'>
-  & { onUpgrade: () => void }
-> = ({ folder, showUpgrade, upgradeUrl, onUpgrade }) => {
-  // Keyed, so the people it loaded last show at once on reopening while
-  // it loads them again. An invite or a removal reloads it as well.
-  const peopleFetcher = useFetcher<typeof folderPeopleLoader>({
-    key: `folder-people:${folder.id}`,
-  });
-  const { load } = peopleFetcher;
+  & { people: FolderPerson[]; shareUrl: string; onUpgrade: () => void }
+> = ({ folder, people, shareUrl, showUpgrade, upgradeUrl, onUpgrade }) => {
   const isDrawer = useIsDrawer();
-
-  useEffect(() => {
-    void load(href('/folders/:id/people', { id: folder.id }));
-  }, [load, folder.id]);
 
   return (
     <ResponsiveDialogContentInner
-      footerArea={(
-        <LinkButton
-          link={peopleFetcher.data?.shareUrl ?? ''}
-          disabled={!peopleFetcher.data}
-        />
-      )}
+      footerArea={<LinkButton link={shareUrl} />}
     >
       <div className="mb-2 flex items-center justify-between gap-2">
         <ResponsiveDialogTitle
@@ -155,6 +165,8 @@ const ShareFolderContent: FC<
           </Typography>
         </div>
         {!showUpgrade && <FolderInviteForm folderId={folder.id} />}
+        <FolderPeople folderId={folder.id} people={people} />
+        {/* Below the people, where the share panel has its offer. */}
         {showUpgrade && upgradeUrl && (
           <UpgradeTeaser
             as={Link}
@@ -169,10 +181,6 @@ const ShareFolderContent: FC<
             action="Upgrade"
           />
         )}
-        <FolderPeople
-          folderId={folder.id}
-          people={peopleFetcher.data?.people}
-        />
       </div>
     </ResponsiveDialogContentInner>
   );

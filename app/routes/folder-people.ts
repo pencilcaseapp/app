@@ -1,4 +1,9 @@
-import { data, href, type MiddlewareFunction } from 'react-router';
+import {
+  data,
+  href,
+  type MiddlewareFunction,
+  type ShouldRevalidateFunctionArgs,
+} from 'react-router';
 import { userSessionContext } from '~/contexts/user-session';
 import { authMiddleware } from '~/middleware/auth';
 import { listFolderPeople } from '~/services/document';
@@ -10,9 +15,9 @@ export const middleware: MiddlewareFunction[] = [
 
 /**
  * The members of a folder and the addresses invited to it, with the
- * link that opens the folder. The share folder dialog loads them when
- * it opens, so the sidebar does not carry the people of every folder
- * along.
+ * link that opens the folder. The folder menu loads them when it opens,
+ * ahead of the share folder dialog, so the sidebar does not carry the
+ * people of every folder along.
  */
 export async function loader({
   request,
@@ -32,4 +37,15 @@ export async function loader({
     people,
     shareUrl: new URL(folderUrl, request.url).toString(),
   };
+}
+
+/**
+ * The folder menu keeps the people it loaded for as long as the folder
+ * is open, so they only load again after an action on a folder, such as
+ * an invite, and not after every action in the app.
+ */
+export function shouldRevalidate({
+  formAction,
+}: ShouldRevalidateFunctionArgs) {
+  return formAction?.startsWith('/folders/') ?? false;
 }

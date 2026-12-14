@@ -1,10 +1,13 @@
 // @vitest-environment node
 
-import { RouterContextProvider } from 'react-router';
+import {
+  RouterContextProvider,
+  type ShouldRevalidateFunctionArgs,
+} from 'react-router';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { userSessionContext } from '~/contexts/user-session';
 import { userFixture } from '~/test/fixtures/user';
-import { loader } from './folder-people';
+import { loader, shouldRevalidate } from './folder-people';
 import type { Route } from './+types/folder-people';
 
 const listFolderPeopleMock = vi.fn();
@@ -57,4 +60,21 @@ test('responds with 404 to a folder the user is not in', async () => {
   await expect(callLoader()).rejects.toMatchObject({
     init: { status: 404 },
   });
+});
+
+function revalidates(formAction?: string) {
+  return shouldRevalidate({ formAction } as ShouldRevalidateFunctionArgs);
+}
+
+test('loads the people again after an invite or a removal', () => {
+  expect(revalidates(`/folders/${folderId}/invite`)).toBe(true);
+  expect(revalidates(
+    `/folders/${folderId}/people/5c1e2d3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f/remove`,
+  )).toBe(true);
+});
+
+test('keeps the people it has after an action on something else', () => {
+  expect(revalidates('/doc/22222222-2222-2222-2222-222222222222/pin'))
+    .toBe(false);
+  expect(revalidates()).toBe(false);
 });

@@ -15,6 +15,11 @@ const folder = {
   count: 3,
 };
 
+const peopleLoader = vi.fn(async () => ({
+  people: [],
+  shareUrl: 'https://example.com',
+}));
+
 function renderMenu(props: Partial<FolderMenuProps> = {}) {
   const Stub = createRoutesStub([
     {
@@ -33,10 +38,7 @@ function renderMenu(props: Partial<FolderMenuProps> = {}) {
       path: '/folders/:id/rename',
       action: async () => ({ ok: true, folder }),
     },
-    {
-      path: '/folders/:id/people',
-      loader: async () => ({ people: [], shareUrl: 'https://example.com' }),
-    },
+    { path: '/folders/:id/people', loader: peopleLoader },
     {
       path: '/folders/:id/delete',
       action: async () => ({ ok: true, id: folder.id, documentIds: [] }),
@@ -47,6 +49,7 @@ function renderMenu(props: Partial<FolderMenuProps> = {}) {
 }
 
 afterEach(() => {
+  peopleLoader.mockClear();
   setViewportWidth(1024);
 });
 
@@ -74,6 +77,17 @@ describe('FolderMenu', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Share folder' });
     expect(within(dialog).getByText('Work')).toBeInTheDocument();
+  });
+
+  test('loads the people of the folder when the menu opens', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    renderMenu();
+
+    expect(peopleLoader).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Options for Work' }));
+
+    await vi.waitFor(() => expect(peopleLoader).toHaveBeenCalledOnce());
   });
 
   test('marks Share as part of the paid plan where it is offered', async () => {

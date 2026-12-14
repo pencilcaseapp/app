@@ -16,8 +16,7 @@ import { getDisplayName } from '~/utils/display-name';
 
 export interface FolderPeopleProps {
   folderId: string;
-  /** Left out while the list is on its way. */
-  people?: FolderPerson[];
+  people: FolderPerson[];
 }
 
 /*
@@ -38,12 +37,10 @@ export const FolderPeople: FC<FolderPeopleProps> = ({ folderId, people }) => {
         className="pb-2"
       >
         People with access
-        {people && (
-          <span className="font-normal">{` · ${people.length}`}</span>
-        )}
+        <span className="font-normal">{` · ${people.length}`}</span>
       </Typography>
       <ul className="flex flex-col gap-1">
-        {people?.map(person => (
+        {people.map(person => (
           <FolderPersonRow
             key={person.id}
             folderId={folderId}

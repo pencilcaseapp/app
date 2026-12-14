@@ -482,8 +482,10 @@ too: every member turns a document's link on, sets what it allows and
 invites or removes people.
 
 **Sharing a folder — `app/components/share-folder-dialog/`.** Share in
-the folder menu opens the dialog with the folder's people, which it
-loads when it opens (`/folders/:id/people`, `listFolderPeople`). An
+the folder menu opens the dialog with the folder's people
+(`/folders/:id/people`, `listFolderPeople`). They load when the menu
+opens and the dialog opens once it has them, so it never opens empty
+and jumps when they arrive. An
 invite works like the one to a document: a `folder_members` row with
 the `email` and no `user_id`, so every query that means members leaves
 it out, and the `folder-invite` e-mail with the row's id as its scope.
@@ -496,8 +498,9 @@ opens a document with the folder shown. Whoever came in through an
 invite counts as a member from `accepted_at`, which is what "longest in
 the folder" goes by. Every member takes a member or an invite out from
 its row (`removeFolderPerson`, by the id of the row), on any plan. Only
-inviting needs the paid plan, so on the free plan the dialog shows the
-upgrade teaser in place of the form, and nothing in the native apps.
+inviting needs the paid plan, so on the free plan the dialog has no
+form and shows the upgrade teaser below the people, where the share
+panel has it. The native apps show neither.
 The purge of an account takes back the invites its address never
 accepted.
 

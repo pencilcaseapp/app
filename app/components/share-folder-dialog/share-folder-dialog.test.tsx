@@ -46,22 +46,33 @@ const people: FolderPerson[] = [
 
 type Action = (args: ActionFunctionArgs) => unknown;
 
+const folderPeople = {
+  people,
+  shareUrl: `https://app.pencilcase.test/folder/${folder.id}`,
+};
+
 function renderDialog({
+  open: initiallyOpen = true,
+  preload = false,
   showUpgrade = false,
   isNativeApp = false,
+  peopleLoader = async () => folderPeople,
   inviteAction = async () => ({
     ok: true,
     invited: { email: 'new@example.com' },
   }),
   removeAction = async () => ({ ok: true }),
 }: {
+  open?: boolean;
+  preload?: boolean;
   showUpgrade?: boolean;
   isNativeApp?: boolean;
+  peopleLoader?: () => Promise<typeof folderPeople>;
   inviteAction?: Action;
   removeAction?: Action;
 } = {}) {
   const Dialog = () => {
-    const [open, setOpen] = useState(true);
+    const [open, setOpen] = useState(initiallyOpen);
 
     return (
       <ShareFolderDialog
@@ -70,6 +81,7 @@ function renderDialog({
         onOpenChange={setOpen}
         showUpgrade={showUpgrade}
         upgradeUrl={isNativeApp ? undefined : '/upgrade'}
+        preload={preload}
       />
     );
   };
@@ -84,13 +96,7 @@ function renderDialog({
         </AuthenticityTokenProvider>
       ),
     },
-    {
-      path: '/folders/:id/people',
-      loader: async () => ({
-        people,
-        shareUrl: `https://app.pencilcase.test/folder/${folder.id}`,
-      }),
-    },
+    { path: '/folders/:id/people', loader: peopleLoader },
     { path: '/folders/:id/invite', action: inviteAction },
     { path: '/folders/:id/people/:personId/remove', action: removeAction },
     { path: '/upgrade', Component: () => <p>Subscription settings</p> },
@@ -119,6 +125,41 @@ describe('ShareFolderDialog', () => {
     expect(within(dialog).getByText('Household')).toBeInTheDocument();
     expect(within(dialog).getByText(/can edit, share and delete/))
       .toBeInTheDocument();
+  });
+
+  test('opens once the people are loaded, not before', async () => {
+    let finishLoading = () => {};
+    const peopleLoader = vi.fn(async () => {
+      await new Promise<void>((resolve) => {
+        finishLoading = resolve;
+      });
+
+      return folderPeople;
+    });
+    renderDialog({ peopleLoader });
+
+    await vi.waitFor(() => expect(peopleLoader).toHaveBeenCalled());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    finishLoading();
+
+    const dialog = await screen.findByRole('dialog', { name: 'Share folder' });
+    expect(within(dialog).getByText('Grace Hopper')).toBeInTheDocument();
+  });
+
+  test('loads the people ahead while its menu is open', async () => {
+    const peopleLoader = vi.fn(async () => folderPeople);
+    renderDialog({ open: false, preload: true, peopleLoader });
+
+    await vi.waitFor(() => expect(peopleLoader).toHaveBeenCalledOnce());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  test('loads nothing while it and its menu are closed', async () => {
+    const peopleLoader = vi.fn(async () => folderPeople);
+    renderDialog({ open: false, peopleLoader });
+
+    expect(peopleLoader).not.toHaveBeenCalled();
   });
 
   test('lists the members and the invited addresses', async () => {
@@ -211,6 +252,16 @@ describe('ShareFolderDialog', () => {
       .not.toBeInTheDocument();
   });
 
+  test('puts the offer below the people, like the share panel', async () => {
+    renderDialog({ showUpgrade: true });
+
+    const lastPerson = await screen.findByText('pending@example.com');
+    const offer = screen.getByRole('link', { name: /Share folders by email/ });
+
+    expect(lastPerson.compareDocumentPosition(offer))
+      .toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
   test('offers nothing in the native apps on the free plan', async () => {
     renderDialog({ showUpgrade: true, isNativeApp: true });
 
@@ -274,7 +325,7 @@ describe('ShareFolderDialog', () => {
       .not.toBeInTheDocument();
   });
 
-  test('hands on the link of the folder once it is loaded', async () => {
+  test('hands on the link of the folder', async () => {
     renderDialog();
 
     await screen.findByText('Grace Hopper');
