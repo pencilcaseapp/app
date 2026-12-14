@@ -8,7 +8,6 @@ import { deleteUserEmailLogs } from '~/repos/email-log';
 import {
   deleteFolderInvitesTo,
   deleteUserFolders,
-  reassignCreatedFolders,
 } from '~/repos/folder';
 import { deleteUserOtps } from '~/repos/otp';
 import { deleteUserSubscriptions } from '~/repos/subscription';
@@ -168,7 +167,6 @@ async function purgeDeletedAccount(id: string, before: Date) {
 
     await deleteUserSubscriptions(user.id, tx);
     const deletedFolderCount = await deleteUserFolders(user.id, tx);
-    await reassignCreatedFolders(user.id, tx);
     await deleteFolderInvitesTo(user.email, tx);
 
     await hardDeleteUser(user.id, tx);

@@ -259,12 +259,13 @@ export const documentPins = pgTable('document_pins', {
  */
 export const folders = pgTable('folders', {
   id: uuid('id').primaryKey().defaultRandom(),
-  userId: uuid('user_id').notNull().references(() => users.id),
+  createdBy: uuid('created_by')
+    .references(() => users.id, { onDelete: 'set null' }),
   name: text('name').notNull(),
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow(),
 }, table => [
-  index('folders_user_id_idx').on(table.userId),
+  index('folders_created_by_idx').on(table.createdBy),
 ]);
 
 /*
