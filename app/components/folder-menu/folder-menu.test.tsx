@@ -41,6 +41,10 @@ function renderMenu(props: Partial<FolderMenuProps> = {}) {
     },
     { path: '/folders/:id/people', loader: peopleLoader },
     {
+      path: '/folders/:id/leave',
+      action: async () => ({ ok: true, id: folder.id, documentIds: [] }),
+    },
+    {
       path: '/folders/:id/delete',
       action: async () => ({ ok: true, id: folder.id, documentIds: [] }),
     },
@@ -50,7 +54,11 @@ function renderMenu(props: Partial<FolderMenuProps> = {}) {
 }
 
 afterEach(() => {
-  peopleLoader.mockClear();
+  peopleLoader.mockReset();
+  peopleLoader.mockResolvedValue({
+    people: [],
+    shareUrl: 'https://example.com',
+  });
   setViewportWidth(1024);
 });
 
@@ -91,9 +99,12 @@ describe('FolderMenu', () => {
     await vi.waitFor(() => expect(peopleLoader).toHaveBeenCalledOnce());
   });
 
-  test('asks whether to leave from the own row of the share dialog', async () => {
+  test('closes everything once the folder is left from the share dialog', async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
-    peopleLoader.mockResolvedValueOnce({
+    const onDeleteOpen = vi.fn();
+    const onDeleted = vi.fn();
+    const onDeleteClosed = vi.fn();
+    peopleLoader.mockResolvedValue({
       people: [
         {
           id: '11111111-1111-4111-8111-111111111111',
@@ -112,20 +123,30 @@ describe('FolderMenu', () => {
       ],
       shareUrl: 'https://example.com',
     });
-    renderMenu({ folder: { ...folder, isShared: true } });
+    renderMenu({
+      folder: { ...folder, isShared: true },
+      onDeleteOpen,
+      onDeleted,
+      onDeleteClosed,
+    });
 
     await user.click(screen.getByRole('button', { name: 'Options for Work' }));
     await user.click(screen.getByText('Share'));
     await user.click(
       await screen.findByRole('button', { name: 'Options for Ada Lovelace' }),
     );
-    await user.click(screen.getByText('Leave folder'));
+    await user.click(screen.getByText('Remove access'));
+    const confirmation = await screen.findByRole('dialog', {
+      name: 'Delete folder',
+    });
+    expect(onDeleteOpen).toHaveBeenCalledOnce();
+    await user.click(
+      within(confirmation).getByRole('button', { name: 'Delete folder' }),
+    );
 
-    expect(await screen.findByRole('dialog', { name: 'Leave folder' }))
-      .toBeInTheDocument();
-    await vi.waitFor(() => expect(
-      screen.queryByRole('dialog', { name: 'Share folder' }),
-    ).not.toBeInTheDocument());
+    await vi.waitFor(() => expect(onDeleteClosed).toHaveBeenCalled());
+    expect(onDeleted).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   test('marks Share as part of the paid plan where it is offered', async () => {
@@ -161,16 +182,19 @@ describe('FolderMenu', () => {
     );
   });
 
-  test('offers to leave a folder others are in too', async () => {
+  test('calls leaving a folder others are in deleting it too', async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     renderMenu({ folder: { ...folder, isShared: true } });
 
     await user.click(screen.getByRole('button', { name: 'Options for Work' }));
-    expect(screen.queryByText('Delete folder')).not.toBeInTheDocument();
-    await user.click(screen.getByText('Leave folder'));
+    expect(screen.queryByText('Leave folder')).not.toBeInTheDocument();
+    await user.click(screen.getByText('Delete folder'));
 
-    expect(await screen.findByRole('dialog', { name: 'Leave folder' }))
-      .toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Delete folder' }))
+      .toHaveAccessibleDescription(
+        'You will lose access to “Work” and its documents. They stay for'
+        + ' everyone else in the folder.',
+      );
   });
 
   test('reports the deletion before the dialog closes', async () => {

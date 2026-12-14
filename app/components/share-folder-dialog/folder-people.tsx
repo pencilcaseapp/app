@@ -18,7 +18,7 @@ import { RemoveFolderPersonDialog } from './remove-folder-person-dialog';
 export interface FolderPeopleProps {
   folder: NavigationFolder;
   people: FolderPerson[];
-  /** Leave folder was chosen on one's own row. */
+  /** Remove access was chosen on one's own row. */
   onLeave: () => void;
 }
 
@@ -26,8 +26,9 @@ export interface FolderPeopleProps {
  * Everybody in a folder by name, whoever has been in it longest first,
  * then the addresses invited to it. They all own the folder alike, so
  * no row says what its person may do, and every row has the menu that
- * takes its person out. On one's own row that is leaving, which takes
- * somebody else in the folder to leave it to.
+ * removes its person's access, as the share panel calls it. On one's
+ * own row that is leaving, which takes somebody else in the folder to
+ * leave it to.
  */
 export const FolderPeople: FC<FolderPeopleProps> = ({
   folder,
@@ -112,15 +113,12 @@ const FolderPersonRow: FC<{
     );
   };
 
-  let menuLabel = 'Remove from folder';
   let handleSelect = onRemoveMember;
 
   if (person.pending) {
-    menuLabel = 'Remove invite';
     handleSelect = handleRemoveInvite;
   }
   else if (person.isSelf) {
-    menuLabel = 'Leave folder';
     handleSelect = onLeave;
   }
 
@@ -144,7 +142,7 @@ const FolderPersonRow: FC<{
                 color="danger"
                 onSelect={handleSelect}
               >
-                {menuLabel}
+                Remove access
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenuPortal>

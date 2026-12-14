@@ -38,7 +38,8 @@ export interface DeleteFolderDialogProps {
 
 /*
  * Deletes a folder, or leaves it when others are in it too: the folder
- * and its documents then stay for them.
+ * and its documents then stay for them. It says Delete folder either
+ * way, and the description says which of the two happens.
  *
  * Render it inside the drawer it belongs on, the folder menu's: on mobile
  * it then opens as a drawer stacked on top of it, as tall as the sidebar
@@ -116,7 +117,6 @@ const DeleteFolderDialogContent: FC<
   const handledRef = useRef(fetcher.data);
   const [isClosing, setIsClosing] = useState(false);
   const { setLeavingDocument } = useLeavingDocument();
-  const title = folder.isShared ? 'Leave folder' : 'Delete folder';
   const action = folder.isShared ? '/folders/:id/leave' : '/folders/:id/delete';
 
   useEffect(() => {
@@ -190,7 +190,7 @@ const DeleteFolderDialogContent: FC<
               colorLight="red-500"
               isLoading={fetcher.state !== 'idle' || isClosing}
             >
-              {title}
+              Delete folder
             </Button>
           </fetcher.Form>
         )}
@@ -199,7 +199,7 @@ const DeleteFolderDialogContent: FC<
           className="mb-2"
           render={<Typography variant="heading3" as="h2" />}
         >
-          {title}
+          Delete folder
         </ResponsiveDialogTitle>
         <ResponsiveDialogDescription
           render={(

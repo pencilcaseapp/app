@@ -120,12 +120,12 @@ describe('DeleteFolderDialog', () => {
     const { deleteAction, leaveAction }
       = renderDialog(2, { folder: sharedFolder, onOpenChange });
 
-    expect(screen.getByRole('dialog', { name: 'Leave folder' }))
+    expect(screen.getByRole('dialog', { name: 'Delete folder' }))
       .toHaveAccessibleDescription(
         'You will lose access to “Work” and its documents. They stay for'
         + ' everyone else in the folder.',
       );
-    await user.click(screen.getByRole('button', { name: 'Leave folder' }));
+    await user.click(screen.getByRole('button', { name: 'Delete folder' }));
 
     await vi.waitFor(() =>
       expect(onOpenChange).toHaveBeenCalledWith(false));

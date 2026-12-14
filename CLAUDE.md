@@ -470,8 +470,10 @@ asks before a document moves into one (`MoveDocumentDialog`), because
 it then belongs to everyone in it. Whoever takes a document out of a
 folder becomes its `documents.user_id` and the only one it belongs to,
 and the others' live connections close. A member leaves a folder
-others are in too (the folder menu's Leave folder, `/folders/:id/leave`),
-and the same `removeFolderMember` lets every member take any other out:
+others are in too (`/folders/:id/leave`). The folder menu calls that
+Delete folder like any other, and its dialog says that the folder
+stays for the others. The same `removeFolderMember` lets every member
+take any other out:
 their live connections to the folder's documents close, their pins on
 them go, and the documents that point at their account pass to whoever
 has been in the folder longest, so they stay for the others. Only its
@@ -498,9 +500,10 @@ opens a document with the folder shown. Whoever came in through an
 invite counts as a member from `accepted_at`, which is what "longest in
 the folder" goes by. Every member takes a member or an invite out from
 its row (`removeFolderPerson`, by the id of the row), on any plan: an
-invite at once, a member after `RemoveFolderPersonDialog` asked. One's
-own row has Leave folder while others are in the folder, which hands
-over to the confirmation of the folder menu. Only
+invite at once, a member after `RemoveFolderPersonDialog` asked. The
+menu item is Remove access on every row, as in the share panel. On
+one's own row, while others are in the folder, it leaves the folder,
+after the folder menu's confirmation stacked on the dialog. Only
 inviting needs the paid plan, so on the free plan the dialog has no
 form and shows the upgrade teaser below the people, where the share
 panel has it. The native apps show neither.

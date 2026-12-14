@@ -107,7 +107,7 @@ const RemoveFolderPersonContent: FC<{
               colorLight="red-500"
               isLoading={fetcher.state !== 'idle' || isRemoved}
             >
-              Remove from folder
+              Remove access
             </Button>
           </fetcher.Form>
         )}
@@ -116,7 +116,7 @@ const RemoveFolderPersonContent: FC<{
           className="mb-2"
           render={<Typography variant="heading3" as="h2" />}
         >
-          Remove from folder?
+          Remove access?
         </ResponsiveDialogTitle>
         <ResponsiveDialogDescription
           render={(

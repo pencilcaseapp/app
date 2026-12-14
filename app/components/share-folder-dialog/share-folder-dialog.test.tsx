@@ -9,6 +9,7 @@ import {
 } from 'react-router';
 import { AuthenticityTokenProvider } from 'remix-utils/csrf/react';
 import { documentInviteCopies, folderCopies } from '~/constants/document';
+import { LeavingDocumentProvider } from '~/contexts/leaving-document';
 import type { FolderPerson } from '~/services/document';
 import { ToastProvider } from '~/ui/toast/toast-provider';
 import { ShareFolderDialog } from './share-folder-dialog';
@@ -57,7 +58,9 @@ function renderDialog({
   showUpgrade = false,
   isNativeApp = false,
   peopleLoader = async () => folderPeople,
-  onLeave = () => {},
+  onLeaveOpen,
+  onLeft,
+  leaveAction = async () => ({ ok: true, id: folder.id, documentIds: [] }),
   inviteAction = async () => ({
     ok: true,
     invited: { email: 'new@example.com' },
@@ -69,7 +72,9 @@ function renderDialog({
   showUpgrade?: boolean;
   isNativeApp?: boolean;
   peopleLoader?: () => Promise<typeof folderPeople>;
-  onLeave?: () => void;
+  onLeaveOpen?: () => void;
+  onLeft?: () => void;
+  leaveAction?: Action;
   inviteAction?: Action;
   removeAction?: Action;
 } = {}) {
@@ -84,7 +89,8 @@ function renderDialog({
         showUpgrade={showUpgrade}
         upgradeUrl={isNativeApp ? undefined : '/upgrade'}
         preload={preload}
-        onLeave={onLeave}
+        onLeaveOpen={onLeaveOpen}
+        onLeft={onLeft}
       />
     );
   };
@@ -94,13 +100,16 @@ function renderDialog({
       Component: () => (
         <AuthenticityTokenProvider token="test-token">
           <ToastProvider>
-            <Dialog />
+            <LeavingDocumentProvider>
+              <Dialog />
+            </LeavingDocumentProvider>
           </ToastProvider>
         </AuthenticityTokenProvider>
       ),
     },
     { path: '/folders/:id/people', loader: peopleLoader },
     { path: '/folders/:id/invite', action: inviteAction },
+    { path: '/folders/:id/leave', action: leaveAction },
     { path: '/folders/:id/people/:personId/remove', action: removeAction },
     { path: '/upgrade', Component: () => <p>Subscription settings</p> },
   ]);
@@ -176,17 +185,76 @@ describe('ShareFolderDialog', () => {
       .toBeInTheDocument();
   });
 
-  test('offers leaving on the row of whoever looks at it', async () => {
+  test('asks on top of itself before whoever looks at it leaves', async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
-    const onLeave = vi.fn();
-    renderDialog({ onLeave });
+    const onLeaveOpen = vi.fn();
+    const leaveAction = vi.fn();
+    renderDialog({ onLeaveOpen, leaveAction });
 
     await user.click(
       await screen.findByRole('button', { name: 'Options for Ada Lovelace' }),
     );
-    await user.click(menuItem('Leave folder'));
+    await user.click(menuItem('Remove access'));
 
-    expect(onLeave).toHaveBeenCalledOnce();
+    const confirmation = await screen.findByRole('dialog', {
+      name: 'Delete folder',
+    });
+    expect(within(confirmation).getByText(
+      /You will lose access to “Household” and its documents/,
+    )).toBeInTheDocument();
+    expect(onLeaveOpen).toHaveBeenCalledOnce();
+    expect(leaveAction).not.toHaveBeenCalled();
+    // The share dialog stays behind it.
+    expect(screen.getByText('Grace Hopper')).toBeInTheDocument();
+  });
+
+  test('goes back to the people when leaving is cancelled', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const onLeft = vi.fn();
+    renderDialog({ onLeft });
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Options for Ada Lovelace' }),
+    );
+    await user.click(menuItem('Remove access'));
+    const confirmation = await screen.findByRole('dialog', {
+      name: 'Delete folder',
+    });
+    await user.click(
+      within(confirmation).getByRole('button', { name: 'Cancel' }),
+    );
+
+    await vi.waitFor(() => expect(confirmation).not.toBeInTheDocument());
+    expect(onLeft).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: 'Share folder' }))
+      .toBeInTheDocument();
+  });
+
+  test('leaves the folder once that is confirmed', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const onLeft = vi.fn();
+    let submittedUrl: string | null = null;
+    renderDialog({
+      onLeft,
+      leaveAction: async ({ request }) => {
+        submittedUrl = new URL(request.url).pathname;
+        return { ok: true, id: folder.id, documentIds: [] };
+      },
+    });
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Options for Ada Lovelace' }),
+    );
+    await user.click(menuItem('Remove access'));
+    const confirmation = await screen.findByRole('dialog', {
+      name: 'Delete folder',
+    });
+    await user.click(
+      within(confirmation).getByRole('button', { name: 'Delete folder' }),
+    );
+
+    await vi.waitFor(() => expect(onLeft).toHaveBeenCalledOnce());
+    expect(submittedUrl).toBe(`/folders/${folder.id}/leave`);
   });
 
   test('has no menu on the row of the only member', async () => {
@@ -301,10 +369,10 @@ describe('ShareFolderDialog', () => {
     await user.click(
       await screen.findByRole('button', { name: 'Options for Grace Hopper' }),
     );
-    await user.click(menuItem('Remove from folder'));
+    await user.click(menuItem('Remove access'));
 
     const confirmation = await screen.findByRole('dialog', {
-      name: 'Remove from folder?',
+      name: 'Remove access?',
     });
     expect(within(confirmation).getByText(
       /Grace Hopper will lose access to “Household” and its documents/,
@@ -320,9 +388,9 @@ describe('ShareFolderDialog', () => {
     await user.click(
       await screen.findByRole('button', { name: 'Options for Grace Hopper' }),
     );
-    await user.click(menuItem('Remove from folder'));
+    await user.click(menuItem('Remove access'));
     const confirmation = await screen.findByRole('dialog', {
-      name: 'Remove from folder?',
+      name: 'Remove access?',
     });
     await user.click(
       within(confirmation).getByRole('button', { name: 'Cancel' }),
@@ -347,12 +415,12 @@ describe('ShareFolderDialog', () => {
     await user.click(
       await screen.findByRole('button', { name: 'Options for Grace Hopper' }),
     );
-    await user.click(menuItem('Remove from folder'));
+    await user.click(menuItem('Remove access'));
     const confirmation = await screen.findByRole('dialog', {
-      name: 'Remove from folder?',
+      name: 'Remove access?',
     });
     await user.click(within(confirmation).getByRole('button', {
-      name: 'Remove from folder',
+      name: 'Remove access',
     }));
 
     await vi.waitFor(() => expect(submittedUrl).toBe(
@@ -374,20 +442,21 @@ describe('ShareFolderDialog', () => {
     await user.click(await screen.findByRole('button', {
       name: 'Options for pending@example.com',
     }));
-    await user.click(menuItem('Remove invite'));
+    await user.click(menuItem('Remove access'));
 
     await vi.waitFor(() => expect(submittedUrl).toBe(
       `/folders/${folder.id}/people/${people[2].id}/remove`,
     ));
   });
 
-  test('closes by a click outside as a dialog, without a button', async () => {
+  test('closes from the button of its topbar', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
     renderDialog();
 
-    await screen.findByText('Grace Hopper');
+    const dialog = await screen.findByRole('dialog', { name: 'Share folder' });
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
 
-    expect(screen.queryByRole('button', { name: 'Close' }))
-      .not.toBeInTheDocument();
+    await vi.waitFor(() => expect(dialog).not.toBeInTheDocument());
   });
 
   test('hands on the link of the folder', async () => {

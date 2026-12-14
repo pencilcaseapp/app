@@ -1,17 +1,13 @@
 import { useEffect, useState, type FC } from 'react';
 import { href, Link, useFetcher } from 'react-router';
+import { DeleteFolderDialog } from '~/components/delete-folder-dialog/delete-folder-dialog';
 import { LinkButton } from '~/components/share-panel/link-button';
 import type { loader as folderPeopleLoader } from '~/routes/folder-people';
 import type { FolderPerson, NavigationFolder } from '~/services/document';
-import { Button } from '~/ui/button/button';
-import {
-  ResponsiveDialog,
-  ResponsiveDialogClose,
-  ResponsiveDialogTitle,
-  useIsDrawer,
-} from '~/ui/responsive-dialog/responsive-dialog';
+import { ResponsiveDialog } from '~/ui/responsive-dialog/responsive-dialog';
 import { ResponsiveDialogContent } from '~/ui/responsive-dialog/responsive-dialog-content';
 import { ResponsiveDialogContentInner } from '~/ui/responsive-dialog/responsive-dialog-content-inner';
+import { ResponsiveDialogTopbar } from '~/ui/responsive-dialog/responsive-dialog-topbar';
 import { SIDEBAR_DRAWER_MAX_HEIGHT } from '~/ui/sidebar/sidebar';
 import { Typography } from '~/ui/typography/typography';
 import { UpgradeTeaser } from '~/ui/upgrade-teaser/upgrade-teaser';
@@ -40,10 +36,13 @@ export interface ShareFolderDialogProps {
    */
   preload?: boolean;
   /**
-   * Leave folder was chosen on one's own row. Whoever opened the dialog
-   * closes it and asks whether to leave.
+   * Leaving from one's own row asks on a dialog stacked on this one.
+   * These are `DeleteFolderDialog`'s: it opens, the user has left (the
+   * dialogs close once what it returns has settled), it has closed.
    */
-  onLeave: () => void;
+  onLeaveOpen?: () => void;
+  onLeft?: () => unknown;
+  onLeaveClosed?: () => void;
 }
 
 /*
@@ -65,7 +64,9 @@ export const ShareFolderDialog: FC<ShareFolderDialogProps> = ({
   upgradeUrl,
   onUpgrade,
   preload,
-  onLeave,
+  onLeaveOpen,
+  onLeft,
+  onLeaveClosed,
 }) => {
   const [closings, setClosings] = useState(0);
   // Keyed by the folder, so another folder never opens with these
@@ -110,7 +111,9 @@ export const ShareFolderDialog: FC<ShareFolderDialogProps> = ({
               onUpgrade?.();
               onOpenChange(false);
             }}
-            onLeave={onLeave}
+            onLeaveOpen={onLeaveOpen}
+            onLeft={onLeft}
+            onLeaveClosed={onLeaveClosed}
           />
         )}
       </ResponsiveDialogContent>
@@ -121,7 +124,12 @@ export const ShareFolderDialog: FC<ShareFolderDialogProps> = ({
 const ShareFolderContent: FC<
   Pick<
     ShareFolderDialogProps,
-    'folder' | 'showUpgrade' | 'upgradeUrl' | 'onLeave'
+    | 'folder'
+    | 'showUpgrade'
+    | 'upgradeUrl'
+    | 'onLeaveOpen'
+    | 'onLeft'
+    | 'onLeaveClosed'
   >
   & { people: FolderPerson[]; shareUrl: string; onUpgrade: () => void }
 > = ({
@@ -131,41 +139,21 @@ const ShareFolderContent: FC<
   showUpgrade,
   upgradeUrl,
   onUpgrade,
-  onLeave,
+  onLeaveOpen,
+  onLeft,
+  onLeaveClosed,
 }) => {
-  const isDrawer = useIsDrawer();
+  const [isLeaveOpen, setIsLeaveOpen] = useState(false);
 
   return (
     <ResponsiveDialogContentInner
+      // The footer holds the link instead of a Cancel, so the dialog
+      // closes from its topbar on every screen.
+      topArea={<ResponsiveDialogTopbar title="Share folder" />}
       footerArea={<LinkButton link={shareUrl} />}
       // The link follows the people as closely as in the share panel.
       compactFooter
     >
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <ResponsiveDialogTitle
-          render={<Typography variant="heading3" as="h2" />}
-        >
-          Share folder
-        </ResponsiveDialogTitle>
-        {/*
-          The footer holds the link instead of a Cancel, and a sheet has
-          no outside to click, so it gets a close button like the share
-          panel's.
-        */}
-        {isDrawer && (
-          <ResponsiveDialogClose
-            render={(
-              <Button
-                type="button"
-                icon="close"
-                iconTitle="Close"
-                colorLight="transparent"
-                className="-mr-1 h-8! w-8! shrink-0"
-              />
-            )}
-          />
-        )}
-      </div>
       <div className="flex flex-col gap-5">
         <div>
           <Typography
@@ -185,7 +173,14 @@ const ShareFolderContent: FC<
           </Typography>
         </div>
         {!showUpgrade && <FolderInviteForm folderId={folder.id} />}
-        <FolderPeople folder={folder} people={people} onLeave={onLeave} />
+        <FolderPeople
+          folder={folder}
+          people={people}
+          onLeave={() => {
+            onLeaveOpen?.();
+            setIsLeaveOpen(true);
+          }}
+        />
         {/* Below the people, where the share panel has its offer. */}
         {showUpgrade && upgradeUrl && (
           <UpgradeTeaser
@@ -202,6 +197,15 @@ const ShareFolderContent: FC<
           />
         )}
       </div>
+      <DeleteFolderDialog
+        // The row only offers leaving while others are in the folder,
+        // whatever the sidebar knew when it loaded.
+        folder={{ ...folder, isShared: true }}
+        open={isLeaveOpen}
+        onOpenChange={setIsLeaveOpen}
+        onDeleted={onLeft}
+        onClosed={onLeaveClosed}
+      />
     </ResponsiveDialogContentInner>
   );
 };

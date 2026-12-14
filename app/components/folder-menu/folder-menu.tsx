@@ -33,7 +33,8 @@ export type FolderMenuProps = {
 
 /*
  * The menu of the open folder, on the folder switch. A folder others are
- * in too is left instead of deleted. On mobile the rename, share and
+ * in too is left instead of deleted, which the menu calls deleting all
+ * the same and the dialog explains. On mobile the rename, share and
  * delete sheets stack on the menu's own sheet, which takes rendering
  * them inside the menu, and Cancel goes back to the menu. A rename or a
  * delete closes both.
@@ -54,12 +55,6 @@ export const FolderMenu: FC<FolderMenuProps> = ({
   // The sheet keeps the folder as it was when Delete was chosen, so its
   // copy stays put while the folder goes and the sidebar switches.
   const [folderToDelete, setFolderToDelete] = useState(folder);
-
-  const openDeleteDialog = () => {
-    onDeleteOpen?.();
-    setFolderToDelete(folder);
-    setIsDeleteOpen(true);
-  };
 
   return (
     <DropdownMenu open={isMenuOpen} onOpenChange={setIsMenuOpen}>
@@ -135,15 +130,17 @@ export const FolderMenu: FC<FolderMenuProps> = ({
           <DropdownMenuItem
             as="button"
             color="danger"
-            icon={folder.isShared ? 'logout' : 'trash'}
+            icon="trash"
             onSelect={(event) => {
               if (isMobile) {
                 event.preventDefault();
               }
-              openDeleteDialog();
+              onDeleteOpen?.();
+              setFolderToDelete(folder);
+              setIsDeleteOpen(true);
             }}
           >
-            {folder.isShared ? 'Leave folder' : 'Delete folder'}
+            Delete folder
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenuPortal>
@@ -161,10 +158,13 @@ export const FolderMenu: FC<FolderMenuProps> = ({
         upgradeUrl={upgradeUrl}
         onUpgrade={() => setIsMenuOpen(false)}
         preload={isMenuOpen}
-        onLeave={() => {
+        onLeaveOpen={onDeleteOpen}
+        onLeft={async () => {
+          await onDeleted?.();
           setIsShareOpen(false);
-          openDeleteDialog();
+          setIsMenuOpen(false);
         }}
+        onLeaveClosed={onDeleteClosed}
       />
       <DeleteFolderDialog
         folder={folderToDelete}
