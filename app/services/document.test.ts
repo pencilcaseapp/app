@@ -17,8 +17,13 @@ import {
   getDocumentNavigation,
   createFolder,
   removeFolderMember,
+  removeFolderPerson,
   renameFolder,
   deleteFolder,
+  acceptFolderInvite,
+  getFolderDocumentId,
+  inviteToFolder,
+  listFolderPeople,
   isInSharedFolder,
   leaveSharedFolders,
   getSharedDocumentList,
@@ -30,7 +35,7 @@ import {
   DeleteDocumentError,
   getLiveAccess,
   inviteCollaborator,
-  InviteCollaboratorError,
+  InviteError,
   leaveDocument,
   LeaveDocumentError,
   moveDocument,
@@ -223,7 +228,20 @@ const renameFolderRowMock = vi.fn();
 const deleteFolderRowMock = vi.fn();
 const removeFolderMemberRowMock = vi.fn();
 const getFolderMemberIdsMock = vi.fn().mockResolvedValue([]);
+const getFolderPeopleMock = vi.fn();
+const getFolderPersonMock = vi.fn();
+const insertFolderInviteMock = vi.fn();
+const acceptFolderInviteRowMock = vi.fn();
+const deleteFolderInviteMock = vi.fn();
 vi.mock('~/repos/folder', () => ({
+  getFolderPeople: (...args: unknown[]) => getFolderPeopleMock(...args),
+  getFolderPerson: (...args: unknown[]) => getFolderPersonMock(...args),
+  insertFolderInvite: (...args: unknown[]) =>
+    insertFolderInviteMock(...args),
+  acceptFolderInvite: (...args: unknown[]) =>
+    acceptFolderInviteRowMock(...args),
+  deleteFolderInvite: (...args: unknown[]) =>
+    deleteFolderInviteMock(...args),
   getFolderMemberIds: (...args: unknown[]) =>
     getFolderMemberIdsMock(...args),
   getUserFolder: (...args: unknown[]) => getUserFolderMock(...args),
@@ -1876,6 +1894,279 @@ describe('removeFolderMember', () => {
   });
 });
 
+describe('getFolderDocumentId', () => {
+  const folderId = randomUUID();
+
+  it('opens the document worked on last in the folder', async () => {
+    getDocumentListMock.mockResolvedValueOnce([
+      { id: 'filed', userId: userFixture.id },
+    ]);
+
+    expect(await getFolderDocumentId(userFixture, folderId)).toBe('filed');
+    expect(getDocumentListMock).toHaveBeenCalledWith(userFixture.id, folderId);
+  });
+
+  it('gives an account without a document its first one', async () => {
+    getDocumentListMock.mockResolvedValue([]);
+    getSharedDocumentListMock.mockResolvedValue([]);
+    countOwnedDocumentsMock.mockResolvedValue(0);
+    createDocumentRowMock.mockResolvedValue(documentFixture);
+
+    expect(await getFolderDocumentId(userFixture, folderId))
+      .toBe(documentFixture.id);
+  });
+});
+
+describe('listFolderPeople', () => {
+  const folder = { id: randomUUID(), name: 'Team', isShared: true };
+  const ada = { id: randomUUID(), name: 'Ada', email: 'ada@example.com' };
+
+  it('lists the members by their account and the invites by address', async () => {
+    const [selfRowId, adaRowId, inviteId] = [
+      randomUUID(),
+      randomUUID(),
+      randomUUID(),
+    ];
+    getUserFolderMock.mockResolvedValueOnce(folder);
+    getFolderPeopleMock.mockResolvedValueOnce([
+      { id: selfRowId, userId: userFixture.id, email: null },
+      { id: adaRowId, userId: ada.id, email: 'old@example.com' },
+      { id: inviteId, userId: null, email: 'grace@example.com' },
+    ]);
+    getUserMock
+      .mockResolvedValueOnce(userFixture)
+      .mockResolvedValueOnce(ada);
+
+    expect(await listFolderPeople(userFixture, folder.id)).toStrictEqual([
+      {
+        id: selfRowId,
+        name: userFixture.name,
+        email: userFixture.email,
+        pending: false,
+        isSelf: true,
+      },
+      {
+        id: adaRowId,
+        name: 'Ada',
+        email: 'ada@example.com',
+        pending: false,
+        isSelf: false,
+      },
+      {
+        id: inviteId,
+        name: null,
+        email: 'grace@example.com',
+        pending: true,
+        isSelf: false,
+      },
+    ]);
+  });
+
+  it('lists nobody for a user who is not in the folder', async () => {
+    getUserFolderMock.mockResolvedValueOnce(undefined);
+
+    expect(await listFolderPeople(userFixture, folder.id)).toBeUndefined();
+    expect(getFolderPeopleMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('inviteToFolder', () => {
+  const folder = { id: randomUUID(), name: 'Team', isShared: false };
+  const member = { ...userFixture, hasSubscription: true, name: 'Alex' };
+  const inviteId = randomUUID();
+
+  function inviteAddress(email: string, user = member) {
+    return inviteToFolder({ folderId: folder.id, user, email });
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getUserFolderMock.mockResolvedValue(folder);
+    getUserByEmailMock.mockResolvedValue(undefined);
+    getFolderMemberIdsMock.mockResolvedValue([member.id]);
+    countEmailLogsByUserMock.mockResolvedValue(0);
+    insertFolderInviteMock.mockResolvedValue({ id: inviteId });
+  });
+
+  afterEach(() => {
+    getUserFolderMock.mockReset();
+    getFolderMemberIdsMock.mockReset().mockResolvedValue([]);
+  });
+
+  it('records the invite under the address as sign-in stores it', async () => {
+    const [error, result] = await inviteAddress(' Grace@Example.com ');
+
+    expect(error).toBeNull();
+    expect(result).toStrictEqual({ email: 'grace@example.com' });
+    expect(insertFolderInviteMock).toHaveBeenCalledWith({
+      folderId: folder.id,
+      email: 'grace@example.com',
+    });
+  });
+
+  it('queues the e-mail scoped to the invite', async () => {
+    await inviteAddress('grace@example.com');
+
+    expect(queueEmailMock).toHaveBeenCalledWith({
+      template: EmailTemplate.FolderInvite,
+      input: {
+        to: { email: 'grace@example.com' },
+        inviteId,
+        folderId: folder.id,
+        folderName: 'Team',
+        inviterName: 'Alex',
+        inviterId: member.id,
+      },
+    });
+  });
+
+  it('refuses a user who is not in the folder', async () => {
+    getUserFolderMock.mockResolvedValue(undefined);
+
+    const [error] = await inviteAddress('grace@example.com');
+
+    expect(error).toBe(InviteError.PermissionDenied);
+    expect(insertFolderInviteMock).not.toHaveBeenCalled();
+  });
+
+  it('needs the paid plan', async () => {
+    const [error] = await inviteAddress(
+      'grace@example.com',
+      { ...member, hasSubscription: false },
+    );
+
+    expect(error).toBe(InviteError.SubscriptionRequired);
+    expect(insertFolderInviteMock).not.toHaveBeenCalled();
+  });
+
+  it('refuses the member\'s own address', async () => {
+    const [error] = await inviteAddress(member.email.toUpperCase());
+
+    expect(error).toBe(InviteError.Owner);
+    expect(insertFolderInviteMock).not.toHaveBeenCalled();
+  });
+
+  it('refuses an invite past the limit shared with documents', async () => {
+    countEmailLogsByUserMock.mockResolvedValue(DOCUMENT_INVITE_LIMIT);
+
+    const [error] = await inviteAddress('grace@example.com');
+
+    expect(error).toBe(InviteError.TooManyInvites);
+    expect(insertFolderInviteMock).not.toHaveBeenCalled();
+  });
+
+  it('refuses the address of somebody who is in the folder', async () => {
+    getUserByEmailMock.mockResolvedValue({ id: otherUserId });
+    getFolderMemberIdsMock.mockResolvedValue([member.id, otherUserId]);
+
+    const [error] = await inviteAddress('ada@example.com');
+
+    expect(error).toBe(InviteError.AlreadyInvited);
+    expect(insertFolderInviteMock).not.toHaveBeenCalled();
+  });
+
+  it('sends no second e-mail to an address invited already', async () => {
+    insertFolderInviteMock.mockResolvedValue(undefined);
+
+    const [error] = await inviteAddress('grace@example.com');
+
+    expect(error).toBe(InviteError.AlreadyInvited);
+    expect(queueEmailMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('acceptFolderInvite', () => {
+  const folderId = randomUUID();
+  const invited = { id: userFixture.id, email: 'Grace@Example.com' };
+
+  beforeEach(() => {
+    acceptFolderInviteRowMock.mockReset();
+  });
+
+  it('makes the invited address a member', async () => {
+    getUserFolderMock.mockResolvedValueOnce(undefined);
+    acceptFolderInviteRowMock.mockResolvedValueOnce({ id: randomUUID() });
+
+    expect(await acceptFolderInvite(invited, folderId)).toBe(true);
+    expect(acceptFolderInviteRowMock).toHaveBeenCalledWith({
+      folderId,
+      email: 'grace@example.com',
+      userId: invited.id,
+    });
+  });
+
+  it('leaves somebody who is in the folder already as they are', async () => {
+    getUserFolderMock.mockResolvedValueOnce({ id: folderId });
+
+    expect(await acceptFolderInvite(invited, folderId)).toBe(true);
+    expect(acceptFolderInviteRowMock).not.toHaveBeenCalled();
+  });
+
+  it('lets nobody in without an invite', async () => {
+    getUserFolderMock.mockResolvedValueOnce(undefined);
+    acceptFolderInviteRowMock.mockResolvedValueOnce(undefined);
+
+    expect(await acceptFolderInvite(invited, folderId)).toBe(false);
+  });
+});
+
+describe('removeFolderPerson', () => {
+  const folder = { id: randomUUID(), name: 'Team', isShared: true };
+  const personId = randomUUID();
+  const memberId = randomUUID();
+
+  beforeEach(() => {
+    deleteFolderInviteMock.mockReset();
+    removeFolderMemberRowMock.mockReset();
+  });
+
+  it('takes back an invite nobody accepted yet', async () => {
+    getUserFolderMock.mockResolvedValueOnce(folder);
+    getFolderPersonMock.mockResolvedValueOnce({ id: personId, userId: null });
+    deleteFolderInviteMock.mockResolvedValueOnce({ id: personId });
+
+    expect(await removeFolderPerson(userFixture, folder.id, personId))
+      .toBe(true);
+    expect(deleteFolderInviteMock)
+      .toHaveBeenCalledWith({ folderId: folder.id, id: personId });
+    expect(removeFolderMemberRowMock).not.toHaveBeenCalled();
+  });
+
+  it('takes a member out of the folder', async () => {
+    getUserFolderMock
+      .mockResolvedValueOnce(folder)
+      .mockResolvedValueOnce(folder);
+    getFolderPersonMock
+      .mockResolvedValueOnce({ id: personId, userId: memberId });
+    removeFolderMemberRowMock
+      .mockResolvedValueOnce({ longestMemberId: userFixture.id });
+    getFolderDocumentIdsMock.mockResolvedValueOnce([]);
+
+    expect(await removeFolderPerson(userFixture, folder.id, personId))
+      .toBe(true);
+    expect(removeFolderMemberRowMock)
+      .toHaveBeenCalledWith({ folderId: folder.id, userId: memberId }, 'tx');
+    expect(deleteFolderInviteMock).not.toHaveBeenCalled();
+  });
+
+  it('refuses a user who is not in the folder', async () => {
+    getUserFolderMock.mockResolvedValueOnce(undefined);
+    getFolderPersonMock.mockResolvedValueOnce({ id: personId, userId: null });
+
+    expect(await removeFolderPerson(userFixture, folder.id, personId))
+      .toBe(false);
+    expect(deleteFolderInviteMock).not.toHaveBeenCalled();
+  });
+
+  it('removes nobody who is not among the folder\'s people', async () => {
+    getUserFolderMock.mockResolvedValueOnce(folder);
+    getFolderPersonMock.mockResolvedValueOnce(undefined);
+
+    expect(await removeFolderPerson(userFixture, folder.id, personId))
+      .toBe(false);
+  });
+});
+
 describe('leaveSharedFolders', () => {
   const shared = { id: randomUUID(), name: 'Team', isShared: true };
   const own = { id: randomUUID(), name: 'Mine', isShared: false };
@@ -2171,7 +2462,7 @@ describe('invites', () => {
 
       const [error] = await inviteAddress('grace@example.com');
 
-      expect(error).toBe(InviteCollaboratorError.PermissionDenied);
+      expect(error).toBe(InviteError.PermissionDenied);
       expect(insertInviteMock).not.toHaveBeenCalled();
     });
 
@@ -2193,7 +2484,7 @@ describe('invites', () => {
 
       const [error] = await inviteAddress('grace@example.com');
 
-      expect(error).toBe(InviteCollaboratorError.PermissionDenied);
+      expect(error).toBe(InviteError.PermissionDenied);
     });
 
     it('refuses an unknown document', async () => {
@@ -2201,7 +2492,7 @@ describe('invites', () => {
 
       const [error] = await inviteAddress('grace@example.com');
 
-      expect(error).toBe(InviteCollaboratorError.PermissionDenied);
+      expect(error).toBe(InviteError.PermissionDenied);
     });
 
     it('needs the paid plan', async () => {
@@ -2212,14 +2503,14 @@ describe('invites', () => {
         access: 'edit',
       });
 
-      expect(error).toBe(InviteCollaboratorError.SubscriptionRequired);
+      expect(error).toBe(InviteError.SubscriptionRequired);
       expect(insertInviteMock).not.toHaveBeenCalled();
     });
 
     it('refuses the owner\'s own address', async () => {
       const [error] = await inviteAddress(owner.email.toUpperCase());
 
-      expect(error).toBe(InviteCollaboratorError.Owner);
+      expect(error).toBe(InviteError.Owner);
       expect(insertInviteMock).not.toHaveBeenCalled();
     });
 
@@ -2228,7 +2519,7 @@ describe('invites', () => {
 
       const [error] = await inviteAddress('grace@example.com');
 
-      expect(error).toBe(InviteCollaboratorError.AlreadyInvited);
+      expect(error).toBe(InviteError.AlreadyInvited);
       expect(queueEmailMock).not.toHaveBeenCalled();
     });
 
@@ -2242,7 +2533,10 @@ describe('invites', () => {
       expect(error).toBeNull();
       expect(countEmailLogsByUserMock).toHaveBeenCalledWith({
         userId: owner.id,
-        template: EmailTemplate.DocumentInvite,
+        templates: [
+          EmailTemplate.DocumentInvite,
+          EmailTemplate.FolderInvite,
+        ],
         since: new Date('2026-09-21T12:00:00Z'),
       });
     });
@@ -2252,7 +2546,7 @@ describe('invites', () => {
 
       const [error] = await inviteAddress('grace@example.com');
 
-      expect(error).toBe(InviteCollaboratorError.TooManyInvites);
+      expect(error).toBe(InviteError.TooManyInvites);
       expect(insertInviteMock).not.toHaveBeenCalled();
       expect(queueEmailMock).not.toHaveBeenCalled();
     });

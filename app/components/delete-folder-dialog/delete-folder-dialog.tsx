@@ -34,11 +34,18 @@ export interface DeleteFolderDialogProps {
   onDeleted?: () => unknown;
   /** The dialog has closed and finished animating out. */
   onClosed?: () => void;
+  /**
+   * The share folder dialog opens it from one's own row, whose menu
+   * item is Remove access, and has it say the same.
+   */
+  title?: string;
+  confirmLabel?: string;
 }
 
 /*
  * Deletes a folder, or leaves it when others are in it too: the folder
- * and its documents then stay for them.
+ * and its documents then stay for them. It says Delete folder either
+ * way, and the description says which of the two happens.
  *
  * Render it inside the drawer it belongs on, the folder menu's: on mobile
  * it then opens as a drawer stacked on top of it, as tall as the sidebar
@@ -54,6 +61,8 @@ export const DeleteFolderDialog: FC<DeleteFolderDialogProps> = ({
   onOpenChange,
   onDeleted,
   onClosed,
+  title = 'Delete folder',
+  confirmLabel = 'Delete folder',
 }) => {
   const [closings, setClosings] = useState(0);
 
@@ -76,6 +85,8 @@ export const DeleteFolderDialog: FC<DeleteFolderDialogProps> = ({
           folder={folder}
           onOpenChange={onOpenChange}
           onDeleted={onDeleted}
+          title={title}
+          confirmLabel={confirmLabel}
         />
       )}
     </ResponsiveDialog>
@@ -106,9 +117,9 @@ function getDeleteFolderDescription(folder: NavigationFolder) {
 }
 
 const DeleteFolderDialogContent: FC<
-  { folder: NavigationFolder }
+  { folder: NavigationFolder; title: string; confirmLabel: string }
   & Pick<DeleteFolderDialogProps, 'onOpenChange' | 'onDeleted'>
-> = ({ folder, onOpenChange, onDeleted }) => {
+> = ({ folder, onOpenChange, onDeleted, title, confirmLabel }) => {
   const fetcher
     = useFetcher<typeof deleteFolderAction | typeof leaveFolderAction>();
   const navigate = useNavigate();
@@ -116,7 +127,6 @@ const DeleteFolderDialogContent: FC<
   const handledRef = useRef(fetcher.data);
   const [isClosing, setIsClosing] = useState(false);
   const { setLeavingDocument } = useLeavingDocument();
-  const title = folder.isShared ? 'Leave folder' : 'Delete folder';
   const action = folder.isShared ? '/folders/:id/leave' : '/folders/:id/delete';
 
   useEffect(() => {
@@ -190,7 +200,7 @@ const DeleteFolderDialogContent: FC<
               colorLight="red-500"
               isLoading={fetcher.state !== 'idle' || isClosing}
             >
-              {title}
+              {confirmLabel}
             </Button>
           </fetcher.Form>
         )}

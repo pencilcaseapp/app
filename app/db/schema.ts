@@ -268,20 +268,31 @@ export const folders = pgTable('folders', {
 ]);
 
 /*
- * Who a folder belongs to. Every folder has at least one member, the one
- * who created it, and nobody but its members sees it.
+ * Who a folder belongs to, and who is invited to it. Every folder has at
+ * least one member, the one who created it, and nobody but its members
+ * sees it. An invite is a row with the invited `email` and no `user_id`:
+ * it becomes a member when that address opens the folder, which is what
+ * `accepted_at` records. Only a row with a `user_id` is a member.
  */
 export const folderMembers = pgTable('folder_members', {
   id: uuid('id').primaryKey().defaultRandom(),
   folderId: uuid('folder_id')
     .notNull()
     .references(() => folders.id, { onDelete: 'cascade' }),
-  userId: uuid('user_id').notNull().references(() => users.id),
+  userId: uuid('user_id').references(() => users.id),
+  email: text('email'),
+  acceptedAt: timestamp('accepted_at'),
   createdAt: timestamp('created_at').notNull().defaultNow(),
 }, table => [
   uniqueIndex('folder_members_folder_id_user_id_idx')
     .on(table.folderId, table.userId),
+  uniqueIndex('folder_members_folder_id_email_idx')
+    .on(table.folderId, table.email),
   index('folder_members_user_id_idx').on(table.userId),
+  check(
+    'folder_members_member_or_invite_check',
+    sql`${table.userId} IS NOT NULL OR ${table.email} IS NOT NULL`,
+  ),
 ]);
 
 /*

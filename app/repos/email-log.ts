@@ -79,10 +79,10 @@ export async function claimEmailLog(input: {
  */
 export async function countEmailLogsByUser(input: {
   userId: string;
-  template: EmailTemplate;
+  templates: EmailTemplate[];
   since: Date;
 }) {
-  const { userId, template, since } = input;
+  const { userId, templates, since } = input;
 
   if (!isUuid(userId)) {
     return 0;
@@ -92,7 +92,7 @@ export async function countEmailLogsByUser(input: {
     emailLogs,
     and(
       eq(emailLogs.userId, userId),
-      eq(emailLogs.template, template),
+      inArray(emailLogs.template, templates),
       gt(emailLogs.createdAt, since),
     ),
   );

@@ -24,6 +24,10 @@ import {
   EmailChangeCodeEmail,
   emailChangeCodeEmailSubject,
 } from '~/emails/templates/email-change-code';
+import {
+  FolderInviteEmail,
+  folderInviteEmailSubject,
+} from '~/emails/templates/folder-invite';
 import { OtpCodeEmail, otpCodeEmailSubject } from '~/emails/templates/otp-code';
 import {
   SubscriptionCanceledEmail,
@@ -210,6 +214,40 @@ function documentInviteEmail(input: DocumentInviteInput): SendEmailInput {
 }
 
 /**
+ * Invites somebody to a folder. The link accepts the invite for whoever
+ * opens it signed in with the invited address. Logged against the
+ * inviter, like the invite to a document, and counted toward the same
+ * daily limit.
+ */
+type FolderInviteInput = {
+  to: EmailData;
+  inviteId: string;
+  folderId: string;
+  folderName: string;
+  inviterName: string;
+  inviterId: string;
+};
+
+function folderInviteEmail(input: FolderInviteInput): SendEmailInput {
+  const { to, inviteId, folderId, folderName, inviterName, inviterId } = input;
+
+  return {
+    to,
+    subject: folderInviteEmailSubject({ inviterName, folderName }),
+    email: (
+      <FolderInviteEmail
+        inviterName={inviterName}
+        folderName={folderName}
+        folderUrl={`${config.appUrl}${href('/folder/:id', { id: folderId })}`}
+      />
+    ),
+    template: EmailTemplate.FolderInvite,
+    idempotencyScope: inviteId,
+    userId: inviterId,
+  };
+}
+
+/**
  * Somebody reported a document they can open but do not own. It goes to
  * our own inbox with the reporter as the reply-to address, so answering
  * them is a reply. Logged against the reporter, whose reports are capped.
@@ -338,6 +376,7 @@ type QueuedEmailInputs = {
   [EmailTemplate.SubscriptionPaymentFailed]: SubscriptionPaymentFailedInput;
   [EmailTemplate.SubscriptionCanceled]: SubscriptionCanceledInput;
   [EmailTemplate.DocumentInvite]: DocumentInviteInput;
+  [EmailTemplate.FolderInvite]: FolderInviteInput;
   [EmailTemplate.DocumentReport]: DocumentReportInput;
   [EmailTemplate.ContactMessage]: ContactMessageInput;
   [EmailTemplate.ContractNotice]: ContractNoticeInput;
@@ -364,6 +403,7 @@ const queuedEmails: {
   [EmailTemplate.SubscriptionPaymentFailed]: subscriptionPaymentFailedEmail,
   [EmailTemplate.SubscriptionCanceled]: subscriptionCanceledEmail,
   [EmailTemplate.DocumentInvite]: documentInviteEmail,
+  [EmailTemplate.FolderInvite]: folderInviteEmail,
   [EmailTemplate.DocumentReport]: documentReportEmail,
   [EmailTemplate.ContactMessage]: contactMessageEmail,
   [EmailTemplate.ContractNotice]: contractNoticeEmail,

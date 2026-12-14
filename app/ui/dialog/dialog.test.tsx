@@ -211,6 +211,22 @@ describe('DialogContentInner', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
   });
 
+  test('keeps a compact footer close to the content', () => {
+    renderDialog({
+      defaultOpen: true,
+      innerProps: {
+        footerArea: <button type="button">Copy link</button>,
+        compactFooter: true,
+        children: <p>Body content</p>,
+      },
+    });
+
+    expect(screen.getByText('Body content').parentElement)
+      .toHaveClass('pb-1');
+    expect(screen.getByRole('button', { name: 'Copy link' }).parentElement)
+      .toHaveClass('pt-2');
+  });
+
   test('does not render a side area by default', () => {
     renderDialog({ defaultOpen: true });
 

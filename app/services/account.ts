@@ -5,7 +5,11 @@ import { enqueueJob } from '~/jobs/queue';
 import { incrementDailyStat } from '~/repos/daily-stat';
 import { deleteUserEmailChangeRequests } from '~/repos/email-change-request';
 import { deleteUserEmailLogs } from '~/repos/email-log';
-import { deleteUserFolders, reassignCreatedFolders } from '~/repos/folder';
+import {
+  deleteFolderInvitesTo,
+  deleteUserFolders,
+  reassignCreatedFolders,
+} from '~/repos/folder';
 import { deleteUserOtps } from '~/repos/otp';
 import { deleteUserSubscriptions } from '~/repos/subscription';
 import {
@@ -117,7 +121,8 @@ export async function sendAccountDeletedEmail(
  * - its subscriptions (the stored Creem events go after 30 days with
  *   all the others),
  * - the folders only it is a member of (a folder others are in too is
- *   theirs, and one it created passes to whoever has been in it longest),
+ *   theirs, and one it created passes to whoever has been in it longest)
+ *   and the invites to folders its address never accepted,
  * - and the user row, which clears its name from the reports it sent
  *   (the reports themselves are kept for their retention period).
  *
@@ -164,6 +169,7 @@ async function purgeDeletedAccount(id: string, before: Date) {
     await deleteUserSubscriptions(user.id, tx);
     const deletedFolderCount = await deleteUserFolders(user.id, tx);
     await reassignCreatedFolders(user.id, tx);
+    await deleteFolderInvitesTo(user.email, tx);
 
     await hardDeleteUser(user.id, tx);
 

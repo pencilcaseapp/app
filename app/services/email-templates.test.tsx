@@ -3,6 +3,7 @@ import { beforeEach, describe, it, expect, vi } from 'vitest';
 import {
   documentInviteEmailSubject,
 } from '~/emails/templates/document-invite';
+import { folderInviteEmailSubject } from '~/emails/templates/folder-invite';
 import { emailChangeCodeEmailSubject } from '~/emails/templates/email-change-code';
 import { otpCodeEmailSubject } from '~/emails/templates/otp-code';
 import { EmailTemplate } from '~/constants/email';
@@ -185,6 +186,45 @@ describe('document invite e-mail', () => {
     const { email } = inviteEmail();
     expect(await render(email, { plainText: true }))
       .toContain(`/doc/${invite.documentId}`);
+  });
+});
+
+describe('folder invite e-mail', () => {
+  const invite = {
+    to: { email: 'friend@example.com' },
+    inviteId: 'invite-id',
+    folderId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+    folderName: 'Household',
+    inviterName: 'Alex',
+    inviterId: 'user-id',
+  };
+
+  function inviteEmail() {
+    return buildQueuedEmail({
+      template: EmailTemplate.FolderInvite,
+      input: invite,
+    });
+  }
+
+  it('sends the invite template scoped to the invite, and logs it against '
+    + 'the inviter', () => {
+    expect(inviteEmail()).toStrictEqual({
+      to: { email: 'friend@example.com' },
+      subject: folderInviteEmailSubject({
+        inviterName: 'Alex',
+        folderName: 'Household',
+      }),
+      email: expect.anything(),
+      template: EmailTemplate.FolderInvite,
+      idempotencyScope: 'invite-id',
+      userId: 'user-id',
+    });
+  });
+
+  it('links to the address that accepts the invite', async () => {
+    const { email } = inviteEmail();
+    expect(await render(email, { plainText: true }))
+      .toContain(`/folder/${invite.folderId}`);
   });
 });
 

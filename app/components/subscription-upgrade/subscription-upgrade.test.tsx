@@ -40,7 +40,7 @@ test('compares the free plan against pro', () => {
   }
   expect(screen.getByText('Secure checkout by Creem.')).toBeInTheDocument();
   expect(screen.getByRole('rowheader', { name: 'Docs' })).toBeInTheDocument();
-  expect(screen.getAllByTitle('Not included')).toHaveLength(2);
+  expect(screen.getAllByTitle('Not included')).toHaveLength(3);
   expect(screen.getByRole('link', { name: 'Upgrade to Pro' }))
     .toBeInTheDocument();
   expect(screen.getByRole('dialog')).toMatchSnapshot();

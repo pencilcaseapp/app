@@ -203,14 +203,14 @@ const InvitedPersonRow: FC<{
   );
 };
 
-const InvitedBadge: FC = () => {
+export const InvitedBadge: FC = () => {
   return <Badge variant="neutral" size="small">Invited</Badge>;
 };
 
-const PersonRow: FC<{
+export const PersonRow: FC<{
   person: PersonWithAccess;
   badge?: ReactNode;
-  trailing: ReactNode;
+  trailing?: ReactNode;
 }> = ({ person, badge, trailing }) => {
   const displayName = getDisplayName(person);
 

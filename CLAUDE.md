@@ -470,8 +470,10 @@ asks before a document moves into one (`MoveDocumentDialog`), because
 it then belongs to everyone in it. Whoever takes a document out of a
 folder becomes its `documents.user_id` and the only one it belongs to,
 and the others' live connections close. A member leaves a folder
-others are in too (the folder menu's Leave folder, `/folders/:id/leave`),
-and the same `removeFolderMember` lets every member take any other out:
+others are in too (`/folders/:id/leave`). The folder menu calls that
+Delete folder like any other, and its dialog says that the folder
+stays for the others. The same `removeFolderMember` lets every member
+take any other out:
 their live connections to the folder's documents close, their pins on
 them go, and the documents that point at their account pass to whoever
 has been in the folder longest, so they stay for the others. Only its
@@ -480,6 +482,34 @@ others are in too (`leaveSharedFolders`), for good: signing in again
 restores the account, not its place in them. Sharing goes by `isOwnedBy`
 too: every member turns a document's link on, sets what it allows and
 invites or removes people.
+
+**Sharing a folder — `app/components/share-folder-dialog/`.** Share in
+the folder menu opens the dialog with the folder's people
+(`/folders/:id/people`, `listFolderPeople`). They load when the menu
+opens and the dialog opens once it has them, so it never opens empty
+and jumps when they arrive. An
+invite works like the one to a document: a `folder_members` row with
+the `email` and no `user_id`, so every query that means members leaves
+it out, and the `folder-invite` e-mail with the row's id as its scope.
+`inviteToFolder` shares `checkInvite` with `inviteCollaborator`: the
+paid plan, not one's own address, and one daily limit for both kinds.
+The e-mail and the dialog's link point at `/folder/:id`, which asks for
+sign-in and makes whoever is signed in with the invited address a
+member (`acceptFolderInvite` stamps `user_id` and `accepted_at`), then
+opens a document with the folder shown. Whoever came in through an
+invite counts as a member from `accepted_at`, which is what "longest in
+the folder" goes by. Every member takes a member or an invite out from
+its row (`removeFolderPerson`, by the id of the row), on any plan: an
+invite at once, a member after `RemoveFolderPersonDialog` asked. The
+menu item is Remove access on every row, as in the share panel. On
+one's own row, while others are in the folder, it leaves the folder,
+after the folder menu's confirmation stacked on the dialog, which
+says Remove access there too. Only inviting needs the paid plan, so on
+the free plan the dialog has no form and shows the upgrade teaser
+below the people, where the share
+panel has it. The native apps show neither.
+The purge of an account takes back the invites its address never
+accepted.
 
 **Inviting by e-mail — `app/services/document.ts`.** The share
 panel's invite form (`app/components/share-panel/invite-form.tsx`, the

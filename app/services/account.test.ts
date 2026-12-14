@@ -38,6 +38,7 @@ import { createDocumentReport } from '~/test/data-factories/document-report';
 import { createTestEmailChangeRequest } from '~/test/data-factories/email-change-request';
 import {
   createTestFolder,
+  createTestFolderInvite,
   createTestFolderMember,
 } from '~/test/data-factories/folder';
 import { createValidOtp } from '~/test/data-factories/otp';
@@ -414,6 +415,20 @@ describe('purgeDeletedAccounts', () => {
       expect(document.userId).toBe(other.id);
       expect(document.folderId).toBe(shared.id);
     }
+  });
+
+  it('takes back the invites to folders its address never accepted', async () => {
+    const user = await createTestUser();
+    const other = await createTestUser();
+    const folder = await createTestFolder({ userId: other.id });
+    await createTestFolderInvite({ folderId: folder.id, email: user.email });
+    await deleteUserAt(user.id, longAgo);
+
+    await purgeDeletedAccounts(before);
+
+    const members = await db.select().from(folderMembers)
+      .where(eq(folderMembers.folderId, folder.id));
+    expect(members.map(member => member.userId)).toStrictEqual([other.id]);
   });
 
   it('passes a folder it created and left on to the others', async () => {

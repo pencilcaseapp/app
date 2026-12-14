@@ -10,7 +10,7 @@ import {
   userSessionContext,
 } from '~/contexts/user-session';
 import {
-  InviteCollaboratorError,
+  InviteError,
   OpenDocumentError,
 } from '~/services/document';
 import { documentFixture } from '~/test/fixtures/document';
@@ -383,7 +383,7 @@ test('returns the form state for an address that is not one', async () => {
 
 test('puts a refused invite on the address field', async () => {
   inviteCollaboratorMock
-    .mockResolvedValue([InviteCollaboratorError.AlreadyInvited]);
+    .mockResolvedValue([InviteError.AlreadyInvited]);
 
   const result = await callAction({
     email: 'grace@example.com',
@@ -403,7 +403,7 @@ test('puts a refused invite on the address field', async () => {
 
 test('tells the owner when they sent too many invites', async () => {
   inviteCollaboratorMock
-    .mockResolvedValue([InviteCollaboratorError.TooManyInvites]);
+    .mockResolvedValue([InviteError.TooManyInvites]);
 
   const result = await callAction({
     email: 'grace@example.com',
@@ -423,7 +423,7 @@ test('tells the owner when they sent too many invites', async () => {
 
 test('responds with 403 when the service denies the user', async () => {
   inviteCollaboratorMock
-    .mockResolvedValue([InviteCollaboratorError.PermissionDenied]);
+    .mockResolvedValue([InviteError.PermissionDenied]);
 
   await expect(callAction({ email: 'grace@example.com', access: 'edit' }))
     .rejects.toMatchObject({ init: { status: 403 } });

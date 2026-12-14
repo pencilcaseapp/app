@@ -140,4 +140,6 @@ export const folderCopies = {
   limitReached: `You’ve used all ${FREE_FOLDER_LIMIT} of your free folders`,
   freePlanHint: (folderNumber: number) =>
     `Folder ${folderNumber} of ${FREE_FOLDER_LIMIT} on the free plan.`,
+  alreadyInvited: 'This person is in the folder or invited already',
+  notInvited: 'This folder is not shared with this account',
 };

@@ -48,11 +48,14 @@ export const DropdownMenu: FC<DropdownMenuProps> = ({
       onOpenChange={handleOpenChange}
       {...radixDropdownMenuProps}
     >
-      <DropdownMenuClosingContext
-        value={{ isClosing, onClosed: () => setIsClosing(false) }}
-      >
-        {children}
-      </DropdownMenuClosingContext>
+      {/* Inside the sheet of another menu it is a dropdown all the same. */}
+      <DropdownMenuSheetContext value={undefined}>
+        <DropdownMenuClosingContext
+          value={{ isClosing, onClosed: () => setIsClosing(false) }}
+        >
+          {children}
+        </DropdownMenuClosingContext>
+      </DropdownMenuSheetContext>
     </Root>
   );
 };

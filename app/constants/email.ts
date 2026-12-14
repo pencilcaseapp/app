@@ -10,6 +10,7 @@ export enum EmailTemplate {
   SubscriptionPaymentFailed = 'subscription-payment-failed',
   SubscriptionCanceled = 'subscription-canceled',
   DocumentInvite = 'document-invite',
+  FolderInvite = 'folder-invite',
   DocumentReport = 'document-report',
   ContactMessage = 'contact-message',
   ContractNotice = 'contract-notice',
@@ -54,6 +55,8 @@ export enum EmailLogStatus {
  * - `document-invite` uses the id of the invite. An invite the owner sent
  *   again is another invite and goes out; a retried send of the same one
  *   does not, the same way round as the codes above.
+ * - `folder-invite` uses the id of the invite, a `folder_members` row,
+ *   for the same reason.
  * - `document-report` uses the id of the `document_reports` row. Every
  *   report somebody sends goes out; the key only stops a retry of the
  *   same one.
