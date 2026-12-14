@@ -96,6 +96,9 @@ export const ShareFolderDialog: FC<ShareFolderDialogProps> = ({
       onOpenChangeComplete={(nextOpen) => {
         if (!nextOpen) {
           setClosings(count => count + 1);
+          // The leave confirmation goes with this dialog, before it
+          // gets to report that it closed.
+          onLeaveClosed?.();
         }
       }}
     >
