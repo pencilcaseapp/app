@@ -37,6 +37,9 @@ const MenuHarness: FC<
   );
 };
 
+// The shared folder icon is the only one that scales a path down.
+const PEOPLE_MARK = 'svg path[transform]';
+
 const folders = [
   {
     id: '33333333-3333-3333-3333-333333333333',
@@ -161,6 +164,17 @@ describe('DocumentRowMenu', () => {
       await user.click(current);
 
       expect(onMove).not.toHaveBeenCalled();
+    });
+
+    test('shows the shared icon on a folder others are in', async () => {
+      renderMenu({ folderList: [folders[0], sharedFolder] });
+
+      await openMoveTo();
+      const shared = await screen.findByRole('menuitem', { name: 'Team' });
+      const own = screen.getByRole('menuitem', { name: 'Clients' });
+
+      expect(shared.querySelector(PEOPLE_MARK)).toBeInTheDocument();
+      expect(own.querySelector(PEOPLE_MARK)).not.toBeInTheDocument();
     });
 
     test('takes a document in a folder out of it', async () => {

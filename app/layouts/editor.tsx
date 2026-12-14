@@ -482,10 +482,10 @@ function EditorSidebar({
         count: folderCounts.deleted,
       },
     ],
-    listedFolders.map(({ id, name, count }) => ({
+    listedFolders.map(({ id, name, count, isShared }) => ({
       value: id,
       label: name,
-      icon: 'space',
+      icon: isShared ? 'shared-space' : 'space',
       count: count + (movedCounts.get(id) ?? 0),
     })),
   ];
