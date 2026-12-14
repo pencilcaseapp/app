@@ -137,7 +137,7 @@ export const DocumentRowMenu: FC<DocumentRowMenuProps> = ({
                     <DropdownMenuItem
                       key={folder.id}
                       as="button"
-                      icon="space"
+                      icon={folder.isShared ? 'shared-space' : 'space'}
                       title={folder.name}
                       aria-current={folder.id === folderId ? 'true' : undefined}
                       // The folder it is in is marked like the open folder

@@ -25,6 +25,12 @@ const groups: FolderSwitchItem<string>[][] = [
   ],
   [
     { value: 'clients', label: 'Clients', icon: 'space', count: 0 },
+    {
+      value: 'household',
+      label: 'Household',
+      icon: 'shared-space',
+      count: 3,
+    },
     { value: 'private', label: 'Private', icon: 'space', count: 0 },
   ],
 ];
