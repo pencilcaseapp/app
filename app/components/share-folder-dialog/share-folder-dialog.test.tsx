@@ -60,6 +60,7 @@ function renderDialog({
   peopleLoader = async () => folderPeople,
   onLeaveOpen,
   onLeft,
+  onLeaveClosed,
   leaveAction = async () => ({ ok: true, id: folder.id, documentIds: [] }),
   inviteAction = async () => ({
     ok: true,
@@ -74,6 +75,7 @@ function renderDialog({
   peopleLoader?: () => Promise<typeof folderPeople>;
   onLeaveOpen?: () => void;
   onLeft?: () => void;
+  onLeaveClosed?: () => void;
   leaveAction?: Action;
   inviteAction?: Action;
   removeAction?: Action;
@@ -91,6 +93,7 @@ function renderDialog({
         preload={preload}
         onLeaveOpen={onLeaveOpen}
         onLeft={onLeft}
+        onLeaveClosed={onLeaveClosed}
       />
     );
   };
@@ -447,6 +450,17 @@ describe('ShareFolderDialog', () => {
     await vi.waitFor(() => expect(submittedUrl).toBe(
       `/folders/${folder.id}/people/${people[2].id}/remove`,
     ));
+  });
+
+  test('reports the leave confirmation closed when it closes', async () => {
+    const user = userEvent.setup();
+    const onLeaveClosed = vi.fn();
+    renderDialog({ onLeaveClosed });
+
+    await screen.findByText('Grace Hopper');
+    await user.keyboard('{Escape}');
+
+    await vi.waitFor(() => expect(onLeaveClosed).toHaveBeenCalled());
   });
 
   test('closes by a click outside as a dialog, without a button', async () => {
