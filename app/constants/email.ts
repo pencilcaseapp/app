@@ -11,6 +11,7 @@ export enum EmailTemplate {
   SubscriptionCanceled = 'subscription-canceled',
   DocumentInvite = 'document-invite',
   FolderInvite = 'folder-invite',
+  FolderRemoval = 'folder-removal',
   DocumentReport = 'document-report',
   ContactMessage = 'contact-message',
   ContractNotice = 'contract-notice',
@@ -57,6 +58,8 @@ export enum EmailLogStatus {
  *   does not, the same way round as the codes above.
  * - `folder-invite` uses the id of the invite, a `folder_members` row,
  *   for the same reason.
+ * - `folder-removal` uses the id of the `folder_members` row that was
+ *   removed. Somebody invited again and removed again had another row.
  * - `document-report` uses the id of the `document_reports` row. Every
  *   report somebody sends goes out; the key only stops a retry of the
  *   same one.

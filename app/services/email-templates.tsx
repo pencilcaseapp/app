@@ -28,6 +28,10 @@ import {
   FolderInviteEmail,
   folderInviteEmailSubject,
 } from '~/emails/templates/folder-invite';
+import {
+  FolderRemovalEmail,
+  folderRemovalEmailSubject,
+} from '~/emails/templates/folder-removal';
 import { OtpCodeEmail, otpCodeEmailSubject } from '~/emails/templates/otp-code';
 import {
   SubscriptionCanceledEmail,
@@ -248,6 +252,36 @@ function folderInviteEmail(input: FolderInviteInput): SendEmailInput {
 }
 
 /**
+ * Tells a member that somebody else took them out of a folder. Logged
+ * against whoever removed them, like an invite against the inviter.
+ */
+type FolderRemovalInput = {
+  to: EmailData;
+  memberRowId: string;
+  folderName: string;
+  removerName: string;
+  removerId: string;
+};
+
+function folderRemovalEmail(input: FolderRemovalInput): SendEmailInput {
+  const { to, memberRowId, folderName, removerName, removerId } = input;
+
+  return {
+    to,
+    subject: folderRemovalEmailSubject({ removerName, folderName }),
+    email: (
+      <FolderRemovalEmail
+        removerName={removerName}
+        folderName={folderName}
+      />
+    ),
+    template: EmailTemplate.FolderRemoval,
+    idempotencyScope: memberRowId,
+    userId: removerId,
+  };
+}
+
+/**
  * Somebody reported a document they can open but do not own. It goes to
  * our own inbox with the reporter as the reply-to address, so answering
  * them is a reply. Logged against the reporter, whose reports are capped.
@@ -377,6 +411,7 @@ type QueuedEmailInputs = {
   [EmailTemplate.SubscriptionCanceled]: SubscriptionCanceledInput;
   [EmailTemplate.DocumentInvite]: DocumentInviteInput;
   [EmailTemplate.FolderInvite]: FolderInviteInput;
+  [EmailTemplate.FolderRemoval]: FolderRemovalInput;
   [EmailTemplate.DocumentReport]: DocumentReportInput;
   [EmailTemplate.ContactMessage]: ContactMessageInput;
   [EmailTemplate.ContractNotice]: ContractNoticeInput;
@@ -404,6 +439,7 @@ const queuedEmails: {
   [EmailTemplate.SubscriptionCanceled]: subscriptionCanceledEmail,
   [EmailTemplate.DocumentInvite]: documentInviteEmail,
   [EmailTemplate.FolderInvite]: folderInviteEmail,
+  [EmailTemplate.FolderRemoval]: folderRemovalEmail,
   [EmailTemplate.DocumentReport]: documentReportEmail,
   [EmailTemplate.ContactMessage]: contactMessageEmail,
   [EmailTemplate.ContractNotice]: contractNoticeEmail,

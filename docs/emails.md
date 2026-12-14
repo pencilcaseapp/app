@@ -61,6 +61,7 @@ the id of whatever caused the send:
 | `subscription-payment-failed` | the subscription id and the start of the billing period | Creem retries a failed payment several times inside one period and sends `subscription.past_due` for each attempt. One warning per period is what the user wants. |
 | `document-invite` | the id of the invite | An invite sent again is another invite, so it goes out; a retried send of the same one does not. |
 | `folder-invite` | the id of the invite, a `folder_members` row | Same as the invite to a document. |
+| `folder-removal` | the id of the removed `folder_members` row | Somebody invited again and removed again had another row, so that removal goes out too. |
 | `document-report` | the `document_reports` row id | Goes to our inbox with the reporter as reply-to. Every report sent is a new row and goes out; a retry of the same one does not. |
 | `contact-message` | an id drawn for the message | The website's contact form (`POST /contact`), to our inbox with the sender as reply-to. Nothing is stored for a message, so every post goes out; rate limiting is Bunny Shield's job. |
 | `contract-notice` | an id drawn for the notice, plus `customer` or `inbox` | The website's cancel (§ 312k BGB) and withdraw (§ 356a BGB) forms, through the same `POST /contact`. Both laws ask for a confirmation on a durable medium with the content and the time it reached us, so the customer gets one and our inbox a copy (reply-to the customer); the two sends need their own keys. |
@@ -373,3 +374,14 @@ member (`acceptFolderInvite`) before it opens the folder. There is no
 access to choose: everybody in a folder owns its documents alike, which
 the last line of the e-mail says. The e-mail counts toward the same
 daily limit as the invites to documents.
+
+## Removing somebody from a folder
+
+`folder-removal` tells a member that somebody else took them out of a
+folder (`removeFolderPerson`): who did it, which folder, and that the
+documents they created in it stay with the others. It has no link,
+because there is nothing left for them to open. Nothing is sent to
+whoever leaves on their own, when an invite nobody accepted is taken
+back, or when an account that is deleted leaves its folders. Every
+member removes others on any plan, so the e-mail counts toward no limit:
+a person can only be removed once per time they joined.
