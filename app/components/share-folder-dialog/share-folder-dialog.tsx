@@ -39,6 +39,11 @@ export interface ShareFolderDialogProps {
    * dialog.
    */
   preload?: boolean;
+  /**
+   * Leave folder was chosen on one's own row. Whoever opened the dialog
+   * closes it and asks whether to leave.
+   */
+  onLeave: () => void;
 }
 
 /*
@@ -60,6 +65,7 @@ export const ShareFolderDialog: FC<ShareFolderDialogProps> = ({
   upgradeUrl,
   onUpgrade,
   preload,
+  onLeave,
 }) => {
   const [closings, setClosings] = useState(0);
   // Keyed by the folder, so another folder never opens with these
@@ -79,7 +85,7 @@ export const ShareFolderDialog: FC<ShareFolderDialogProps> = ({
 
   return (
     <ResponsiveDialog
-      open={open && folderPeople !== undefined}
+      open={open && Boolean(folderPeople)}
       onOpenChange={onOpenChange}
       onOpenChangeComplete={(nextOpen) => {
         if (!nextOpen) {
@@ -104,6 +110,7 @@ export const ShareFolderDialog: FC<ShareFolderDialogProps> = ({
               onUpgrade?.();
               onOpenChange(false);
             }}
+            onLeave={onLeave}
           />
         )}
       </ResponsiveDialogContent>
@@ -112,14 +119,27 @@ export const ShareFolderDialog: FC<ShareFolderDialogProps> = ({
 };
 
 const ShareFolderContent: FC<
-  Pick<ShareFolderDialogProps, 'folder' | 'showUpgrade' | 'upgradeUrl'>
+  Pick<
+    ShareFolderDialogProps,
+    'folder' | 'showUpgrade' | 'upgradeUrl' | 'onLeave'
+  >
   & { people: FolderPerson[]; shareUrl: string; onUpgrade: () => void }
-> = ({ folder, people, shareUrl, showUpgrade, upgradeUrl, onUpgrade }) => {
+> = ({
+  folder,
+  people,
+  shareUrl,
+  showUpgrade,
+  upgradeUrl,
+  onUpgrade,
+  onLeave,
+}) => {
   const isDrawer = useIsDrawer();
 
   return (
     <ResponsiveDialogContentInner
       footerArea={<LinkButton link={shareUrl} />}
+      // The link follows the people as closely as in the share panel.
+      compactFooter
     >
       <div className="mb-2 flex items-center justify-between gap-2">
         <ResponsiveDialogTitle
@@ -165,7 +185,7 @@ const ShareFolderContent: FC<
           </Typography>
         </div>
         {!showUpgrade && <FolderInviteForm folderId={folder.id} />}
-        <FolderPeople folderId={folder.id} people={people} />
+        <FolderPeople folder={folder} people={people} onLeave={onLeave} />
         {/* Below the people, where the share panel has its offer. */}
         {showUpgrade && upgradeUrl && (
           <UpgradeTeaser

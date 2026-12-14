@@ -57,6 +57,7 @@ function renderDialog({
   showUpgrade = false,
   isNativeApp = false,
   peopleLoader = async () => folderPeople,
+  onLeave = () => {},
   inviteAction = async () => ({
     ok: true,
     invited: { email: 'new@example.com' },
@@ -68,6 +69,7 @@ function renderDialog({
   showUpgrade?: boolean;
   isNativeApp?: boolean;
   peopleLoader?: () => Promise<typeof folderPeople>;
+  onLeave?: () => void;
   inviteAction?: Action;
   removeAction?: Action;
 } = {}) {
@@ -82,6 +84,7 @@ function renderDialog({
         showUpgrade={showUpgrade}
         upgradeUrl={isNativeApp ? undefined : '/upgrade'}
         preload={preload}
+        onLeave={onLeave}
       />
     );
   };
@@ -173,15 +176,32 @@ describe('ShareFolderDialog', () => {
       .toBeInTheDocument();
   });
 
-  test('has no menu on the row of whoever looks at it', async () => {
-    renderDialog();
+  test('offers leaving on the row of whoever looks at it', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const onLeave = vi.fn();
+    renderDialog({ onLeave });
 
-    await screen.findByText('Grace Hopper');
+    await user.click(
+      await screen.findByRole('button', { name: 'Options for Ada Lovelace' }),
+    );
+    await user.click(menuItem('Leave folder'));
 
-    expect(screen.getByRole('button', { name: 'Options for Grace Hopper' }))
-      .toBeInTheDocument();
+    expect(onLeave).toHaveBeenCalledOnce();
+  });
+
+  test('has no menu on the row of the only member', async () => {
+    const alone = [people[0], people[2]];
+    renderDialog({
+      peopleLoader: async () => ({ ...folderPeople, people: alone }),
+    });
+
+    await screen.findByText('Ada Lovelace');
+
     expect(screen.queryByRole('button', { name: 'Options for Ada Lovelace' }))
       .not.toBeInTheDocument();
+    expect(screen.getByRole('button', {
+      name: 'Options for pending@example.com',
+    })).toBeInTheDocument();
   });
 
   test('invites an address and clears the field', async () => {
@@ -273,6 +293,46 @@ describe('ShareFolderDialog', () => {
       .not.toBeInTheDocument();
   });
 
+  test('asks before a member is taken out', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const removeAction = vi.fn(async () => ({ ok: true }));
+    renderDialog({ removeAction });
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Options for Grace Hopper' }),
+    );
+    await user.click(menuItem('Remove from folder'));
+
+    const confirmation = await screen.findByRole('dialog', {
+      name: 'Remove from folder?',
+    });
+    expect(within(confirmation).getByText(
+      /Grace Hopper will lose access to “Household” and its documents/,
+    )).toBeInTheDocument();
+    expect(removeAction).not.toHaveBeenCalled();
+  });
+
+  test('keeps the member when the removal is cancelled', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const removeAction = vi.fn(async () => ({ ok: true }));
+    renderDialog({ removeAction });
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Options for Grace Hopper' }),
+    );
+    await user.click(menuItem('Remove from folder'));
+    const confirmation = await screen.findByRole('dialog', {
+      name: 'Remove from folder?',
+    });
+    await user.click(
+      within(confirmation).getByRole('button', { name: 'Cancel' }),
+    );
+
+    await vi.waitFor(() => expect(confirmation).not.toBeInTheDocument());
+    expect(removeAction).not.toHaveBeenCalled();
+    expect(screen.getByText('Grace Hopper')).toBeInTheDocument();
+  });
+
   test('lets a member on the free plan take somebody out', async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     let submittedUrl: string | null = null;
@@ -280,7 +340,7 @@ describe('ShareFolderDialog', () => {
       showUpgrade: true,
       removeAction: async ({ request }) => {
         submittedUrl = new URL(request.url).pathname;
-        return new Promise(() => {});
+        return { ok: true };
       },
     });
 
@@ -288,12 +348,17 @@ describe('ShareFolderDialog', () => {
       await screen.findByRole('button', { name: 'Options for Grace Hopper' }),
     );
     await user.click(menuItem('Remove from folder'));
+    const confirmation = await screen.findByRole('dialog', {
+      name: 'Remove from folder?',
+    });
+    await user.click(within(confirmation).getByRole('button', {
+      name: 'Remove from folder',
+    }));
 
     await vi.waitFor(() => expect(submittedUrl).toBe(
       `/folders/${folder.id}/people/${people[1].id}/remove`,
     ));
-    // The row is gone while the removal is on its way.
-    expect(screen.queryByText('Grace Hopper')).not.toBeInTheDocument();
+    await vi.waitFor(() => expect(confirmation).not.toBeInTheDocument());
   });
 
   test('takes back an invite nobody accepted yet', async () => {

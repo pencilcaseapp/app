@@ -8,6 +8,8 @@ export type ResponsiveDialogContentInnerProps = {
   footerArea?: ReactNode;
   /** Dialog only. */
   sideArea?: ReactNode;
+  /** Dialog only. */
+  compactFooter?: boolean;
   /** Drawer only. */
   reservedFooterHeight?: number;
 } & PropsWithChildren;
@@ -25,6 +27,7 @@ export const ResponsiveDialogContentInner: FC<
   topArea,
   footerArea,
   sideArea,
+  compactFooter,
   reservedFooterHeight,
 }) => {
   const isDrawer = useIsDrawer();
@@ -46,6 +49,7 @@ export const ResponsiveDialogContentInner: FC<
       topArea={topArea}
       footerArea={footerArea}
       sideArea={sideArea}
+      compactFooter={compactFooter}
     >
       {children}
     </DialogContentInner>

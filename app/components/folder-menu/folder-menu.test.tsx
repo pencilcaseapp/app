@@ -4,6 +4,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { createRoutesStub } from 'react-router';
 import { AuthenticityTokenProvider } from 'remix-utils/csrf/react';
 import { LeavingDocumentProvider } from '~/contexts/leaving-document';
+import type { FolderPerson } from '~/services/document';
 import { ToastProvider } from '~/ui/toast/toast-provider';
 import { setViewportWidth } from '~/utils/testing';
 import { FolderMenu, type FolderMenuProps } from './folder-menu';
@@ -15,10 +16,10 @@ const folder = {
   count: 3,
 };
 
-const peopleLoader = vi.fn(async () => ({
-  people: [],
-  shareUrl: 'https://example.com',
-}));
+const peopleLoader = vi.fn(async (): Promise<{
+  people: FolderPerson[];
+  shareUrl: string;
+}> => ({ people: [], shareUrl: 'https://example.com' }));
 
 function renderMenu(props: Partial<FolderMenuProps> = {}) {
   const Stub = createRoutesStub([
@@ -88,6 +89,43 @@ describe('FolderMenu', () => {
     await user.click(screen.getByRole('button', { name: 'Options for Work' }));
 
     await vi.waitFor(() => expect(peopleLoader).toHaveBeenCalledOnce());
+  });
+
+  test('asks whether to leave from the own row of the share dialog', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    peopleLoader.mockResolvedValueOnce({
+      people: [
+        {
+          id: '11111111-1111-4111-8111-111111111111',
+          name: 'Ada Lovelace',
+          email: 'ada@example.com',
+          pending: false,
+          isSelf: true,
+        },
+        {
+          id: '22222222-2222-4222-8222-222222222222',
+          name: 'Grace Hopper',
+          email: 'grace@example.com',
+          pending: false,
+          isSelf: false,
+        },
+      ],
+      shareUrl: 'https://example.com',
+    });
+    renderMenu({ folder: { ...folder, isShared: true } });
+
+    await user.click(screen.getByRole('button', { name: 'Options for Work' }));
+    await user.click(screen.getByText('Share'));
+    await user.click(
+      await screen.findByRole('button', { name: 'Options for Ada Lovelace' }),
+    );
+    await user.click(screen.getByText('Leave folder'));
+
+    expect(await screen.findByRole('dialog', { name: 'Leave folder' }))
+      .toBeInTheDocument();
+    await vi.waitFor(() => expect(
+      screen.queryByRole('dialog', { name: 'Share folder' }),
+    ).not.toBeInTheDocument());
   });
 
   test('marks Share as part of the paid plan where it is offered', async () => {
@@ -182,7 +220,9 @@ describe('FolderMenu', () => {
       const menu = screen.getByRole('dialog', { name: 'Work' });
       await user.click(within(menu).getByRole('button', { name: 'Share' }));
 
-      const sheet = screen.getByRole('dialog', { name: 'Share folder' });
+      const sheet = await screen.findByRole('dialog', {
+        name: 'Share folder',
+      });
       expect(within(sheet).getByRole('button', { name: 'Close' }))
         .toBeInTheDocument();
       expect(screen.getByRole('dialog', { name: 'Work', hidden: true }))

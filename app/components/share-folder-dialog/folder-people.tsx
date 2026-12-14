@@ -1,11 +1,11 @@
-import type { FC } from 'react';
+import { useState, type FC } from 'react';
 import { href, useFetcher } from 'react-router';
 import { useAuthenticityToken } from 'remix-utils/csrf/react';
 import {
   InvitedBadge,
   PersonRow,
 } from '~/components/share-panel/people-with-access';
-import type { FolderPerson } from '~/services/document';
+import type { FolderPerson, NavigationFolder } from '~/services/document';
 import { DropdownMenu } from '~/ui/dropdown-menu/dropdown-menu';
 import { DropdownMenuContent } from '~/ui/dropdown-menu/dropdown-menu-content';
 import { DropdownMenuItem } from '~/ui/dropdown-menu/dropdown-menu-item';
@@ -13,19 +13,33 @@ import { DropdownMenuPortal } from '~/ui/dropdown-menu/dropdown-menu-portal';
 import { DropdownMenuTrigger } from '~/ui/dropdown-menu/dropdown-menu-trigger';
 import { Typography } from '~/ui/typography/typography';
 import { getDisplayName } from '~/utils/display-name';
+import { RemoveFolderPersonDialog } from './remove-folder-person-dialog';
 
 export interface FolderPeopleProps {
-  folderId: string;
+  folder: NavigationFolder;
   people: FolderPerson[];
+  /** Leave folder was chosen on one's own row. */
+  onLeave: () => void;
 }
 
 /*
  * Everybody in a folder by name, whoever has been in it longest first,
  * then the addresses invited to it. They all own the folder alike, so
- * no row says what its person may do, and every row but one's own has
- * the menu that takes the person out.
+ * no row says what its person may do, and every row has the menu that
+ * takes its person out. On one's own row that is leaving, which takes
+ * somebody else in the folder to leave it to.
  */
-export const FolderPeople: FC<FolderPeopleProps> = ({ folderId, people }) => {
+export const FolderPeople: FC<FolderPeopleProps> = ({
+  folder,
+  people,
+  onLeave,
+}) => {
+  const [personToRemove, setPersonToRemove] = useState<FolderPerson>();
+  const [isRemoveOpen, setIsRemoveOpen] = useState(false);
+  const hasOtherMembers = people.some(
+    person => !person.pending && !person.isSelf,
+  );
+
   return (
     <section>
       <Typography
@@ -43,23 +57,40 @@ export const FolderPeople: FC<FolderPeopleProps> = ({ folderId, people }) => {
         {people.map(person => (
           <FolderPersonRow
             key={person.id}
-            folderId={folderId}
+            folderId={folder.id}
             person={person}
+            canLeave={hasOtherMembers}
+            onLeave={onLeave}
+            onRemoveMember={() => {
+              setPersonToRemove(person);
+              setIsRemoveOpen(true);
+            }}
           />
         ))}
       </ul>
+      <RemoveFolderPersonDialog
+        folder={folder}
+        person={personToRemove}
+        open={isRemoveOpen}
+        onOpenChange={setIsRemoveOpen}
+      />
     </section>
   );
 };
 
 /*
- * Removing acts straight away through the row's own fetcher, and the
- * row is gone while it is on its way.
+ * A member is taken out after a confirmation, because they lose every
+ * document of the folder. An invite nobody accepted goes straight away
+ * through the row's own fetcher, and the row is gone while it is on its
+ * way.
  */
 const FolderPersonRow: FC<{
   folderId: string;
   person: FolderPerson;
-}> = ({ folderId, person }) => {
+  canLeave: boolean;
+  onLeave: () => void;
+  onRemoveMember: () => void;
+}> = ({ folderId, person, canLeave, onLeave, onRemoveMember }) => {
   const removeFetcher = useFetcher();
   const csrfToken = useAuthenticityToken();
   const displayName = getDisplayName(person);
@@ -68,7 +99,7 @@ const FolderPersonRow: FC<{
     return null;
   }
 
-  const handleRemove = () => {
+  const handleRemoveInvite = () => {
     removeFetcher.submit(
       { csrf: csrfToken },
       {
@@ -81,11 +112,25 @@ const FolderPersonRow: FC<{
     );
   };
 
+  let menuLabel = 'Remove from folder';
+  let handleSelect = onRemoveMember;
+
+  if (person.pending) {
+    menuLabel = 'Remove invite';
+    handleSelect = handleRemoveInvite;
+  }
+  else if (person.isSelf) {
+    menuLabel = 'Leave folder';
+    handleSelect = onLeave;
+  }
+
+  const hasMenu = !person.isSelf || canLeave;
+
   return (
     <PersonRow
       person={person}
       badge={person.pending && <InvitedBadge />}
-      trailing={!person.isSelf && (
+      trailing={hasMenu && (
         <DropdownMenu isDropdownOnMobile>
           <DropdownMenuTrigger iconTitle={`Options for ${displayName}`} />
           <DropdownMenuPortal>
@@ -97,9 +142,9 @@ const FolderPersonRow: FC<{
               <DropdownMenuItem
                 as="button"
                 color="danger"
-                onSelect={handleRemove}
+                onSelect={handleSelect}
               >
-                {person.pending ? 'Remove invite' : 'Remove from folder'}
+                {menuLabel}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenuPortal>

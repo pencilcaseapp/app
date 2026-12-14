@@ -55,6 +55,12 @@ export const FolderMenu: FC<FolderMenuProps> = ({
   // copy stays put while the folder goes and the sidebar switches.
   const [folderToDelete, setFolderToDelete] = useState(folder);
 
+  const openDeleteDialog = () => {
+    onDeleteOpen?.();
+    setFolderToDelete(folder);
+    setIsDeleteOpen(true);
+  };
+
   return (
     <DropdownMenu open={isMenuOpen} onOpenChange={setIsMenuOpen}>
       {/* On mobile the same button as the row menus below it. */}
@@ -134,9 +140,7 @@ export const FolderMenu: FC<FolderMenuProps> = ({
               if (isMobile) {
                 event.preventDefault();
               }
-              onDeleteOpen?.();
-              setFolderToDelete(folder);
-              setIsDeleteOpen(true);
+              openDeleteDialog();
             }}
           >
             {folder.isShared ? 'Leave folder' : 'Delete folder'}
@@ -157,6 +161,10 @@ export const FolderMenu: FC<FolderMenuProps> = ({
         upgradeUrl={upgradeUrl}
         onUpgrade={() => setIsMenuOpen(false)}
         preload={isMenuOpen}
+        onLeave={() => {
+          setIsShareOpen(false);
+          openDeleteDialog();
+        }}
       />
       <DeleteFolderDialog
         folder={folderToDelete}

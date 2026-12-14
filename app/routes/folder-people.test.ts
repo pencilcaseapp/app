@@ -54,10 +54,11 @@ test('answers with the people of the folder and its link', async () => {
   expect(listFolderPeopleMock).toHaveBeenCalledWith(userFixture, folderId);
 });
 
-test('responds with 404 to a folder the user is not in', async () => {
+test('answers 404 without throwing for a folder the user is not in', async () => {
   listFolderPeopleMock.mockResolvedValue(undefined);
 
-  await expect(callLoader()).rejects.toMatchObject({
+  expect(await callLoader()).toMatchObject({
+    data: null,
     init: { status: 404 },
   });
 });
@@ -73,7 +74,13 @@ test('loads the people again after an invite or a removal', () => {
   )).toBe(true);
 });
 
+test('does not load the people of a folder that was left or deleted', () => {
+  expect(revalidates(`/folders/${folderId}/leave`)).toBe(false);
+  expect(revalidates(`/folders/${folderId}/delete`)).toBe(false);
+});
+
 test('keeps the people it has after an action on something else', () => {
+  expect(revalidates(`/folders/${folderId}/rename`)).toBe(false);
   expect(revalidates('/doc/22222222-2222-2222-2222-222222222222/pin'))
     .toBe(false);
   expect(revalidates()).toBe(false);

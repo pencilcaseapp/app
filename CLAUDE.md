@@ -497,7 +497,10 @@ member (`acceptFolderInvite` stamps `user_id` and `accepted_at`), then
 opens a document with the folder shown. Whoever came in through an
 invite counts as a member from `accepted_at`, which is what "longest in
 the folder" goes by. Every member takes a member or an invite out from
-its row (`removeFolderPerson`, by the id of the row), on any plan. Only
+its row (`removeFolderPerson`, by the id of the row), on any plan: an
+invite at once, a member after `RemoveFolderPersonDialog` asked. One's
+own row has Leave folder while others are in the folder, which hands
+over to the confirmation of the folder menu. Only
 inviting needs the paid plan, so on the free plan the dialog has no
 form and shows the upgrade teaser below the people, where the share
 panel has it. The native apps show neither.

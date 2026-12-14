@@ -17,7 +17,9 @@ export const middleware: MiddlewareFunction[] = [
  * The members of a folder and the addresses invited to it, with the
  * link that opens the folder. The folder menu loads them when it opens,
  * ahead of the share folder dialog, so the sidebar does not carry the
- * people of every folder along.
+ * people of every folder along. A folder the user is not in answers
+ * 404 instead of throwing it: the load runs in the background, and an
+ * error would take the whole page down.
  */
 export async function loader({
   request,
@@ -28,7 +30,7 @@ export async function loader({
   const people = await listFolderPeople(user, params.id);
 
   if (!people) {
-    throw data('Not Found', { status: 404 });
+    return data(null, { status: 404 });
   }
 
   const folderUrl = href('/folder/:id', { id: params.id });
@@ -39,13 +41,16 @@ export async function loader({
   };
 }
 
+const CHANGES_PEOPLE = /^\/folders\/[^/]+\/(invite$|people\/)/;
+
 /**
  * The folder menu keeps the people it loaded for as long as the folder
- * is open, so they only load again after an action on a folder, such as
- * an invite, and not after every action in the app.
+ * is open, so they only load again after an invite or a removal, and
+ * not after every action in the app. Leaving or deleting the folder in
+ * particular must not load them again: the folder is gone by then.
  */
 export function shouldRevalidate({
   formAction,
 }: ShouldRevalidateFunctionArgs) {
-  return formAction?.startsWith('/folders/') ?? false;
+  return formAction !== undefined && CHANGES_PEOPLE.test(formAction);
 }
