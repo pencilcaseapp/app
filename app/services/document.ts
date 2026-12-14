@@ -116,7 +116,12 @@ export enum OpenDocumentError {
   PermissionDenied,
 }
 
-export type DocumentOwner = Pick<User, 'name' | 'email'>;
+export interface DocumentOwner {
+  name: string | null;
+  email: string;
+  /** Invited to the document's folder and not in it yet. */
+  pending: boolean;
+}
 
 export interface OpenDocument {
   title: string | null;
@@ -222,22 +227,34 @@ export async function openDocument(
 
 /**
  * Whom a document belongs to, by name: the members of its folder, whoever
- * has been in it longest first, or the account behind it.
+ * has been in it longest first, then the addresses invited to the folder,
+ * or the account behind it.
  */
 async function getDocumentOwners(
   document: Pick<DocumentForViewer, 'userId' | 'folderId'>,
 ): Promise<DocumentOwner[]> {
-  let ownerIds = [document.userId];
+  if (!document.folderId) {
+    const account = await getUser(document.userId);
 
-  if (document.folderId) {
-    ownerIds = await getFolderMemberIds(document.folderId);
+    return account ? [toDocumentOwner(account)] : [];
   }
 
-  const accounts = await Promise.all(ownerIds.map(id => getUser(id)));
+  const people = await getFolderPeople(document.folderId);
+  const owners = await Promise.all(people.map(async (person) => {
+    if (person.userId === null) {
+      return { name: null, email: person.email ?? '', pending: true };
+    }
 
-  return accounts
-    .filter(account => account !== undefined)
-    .map(({ name, email }) => ({ name, email }));
+    const account = await getUser(person.userId);
+
+    return account ? toDocumentOwner(account) : undefined;
+  }));
+
+  return owners.filter(owner => owner !== undefined);
+}
+
+function toDocumentOwner(account: Pick<User, 'name' | 'email'>) {
+  return { name: account.name, email: account.email, pending: false };
 }
 
 /**

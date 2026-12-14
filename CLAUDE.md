@@ -447,7 +447,8 @@ whom the document belongs to changes anything there: for the others
 `SharePanel` is `readOnly`, with the switch disabled, what the link and
 each person may do as plain copy and no invite form. The people with
 access start with the owners (`openDocument`'s `owners`): the members
-of the document's folder, or the account behind it. The people invited
+of the document's folder and whoever is invited to it (`pending`, with
+the Invited badge), or the account behind it. The people invited
 by e-mail see that list too. Whoever came in through the link does not:
 the service names them no owners and the doc loader hands them no
 invited people. A signed out visitor gets no panel.

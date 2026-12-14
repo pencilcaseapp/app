@@ -696,6 +696,17 @@ describe('SharePanel', () => {
       .toHaveTextContent('Owner');
   });
 
+  test('marks an owner who is invited to the folder and not in it yet', () => {
+    renderSharePanel({
+      owners: [owner, { name: null, email: 'ben@example.com', pending: true }],
+    });
+
+    const row = screen.getByText('ben@example.com').closest('li');
+
+    expect(row).toHaveTextContent('Invited');
+    expect(row).toHaveTextContent('Owner');
+  });
+
   test('disables the link switch for somebody who does not own it', () => {
     renderSharePanel({ readOnly: true, linkShared: true });
 

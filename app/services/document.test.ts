@@ -597,9 +597,9 @@ describe('openDocument', () => {
     const [, document] = await openDocument(documentFixture.id, viewer);
 
     expect(document?.owners).toStrictEqual([
-      { name: 'Ada Lovelace', email: 'ada@example.com' },
+      { name: 'Ada Lovelace', email: 'ada@example.com', pending: false },
     ]);
-    expect(getFolderMemberIdsMock).not.toHaveBeenCalled();
+    expect(getFolderPeopleMock).not.toHaveBeenCalled();
   });
 
   it('names every member of the document\'s folder as an owner', async () => {
@@ -621,7 +621,10 @@ describe('openDocument', () => {
       folderId,
       isFolderMember: true,
     }));
-    getFolderMemberIdsMock.mockResolvedValueOnce([otherUserId, viewer.id]);
+    getFolderPeopleMock.mockResolvedValueOnce([
+      { id: 'member-1', userId: otherUserId, email: null },
+      { id: 'member-2', userId: viewer.id, email: null },
+    ]);
     getUserMock
       .mockResolvedValueOnce(ada)
       .mockResolvedValueOnce(ada)
@@ -629,10 +632,37 @@ describe('openDocument', () => {
 
     const [, document] = await openDocument(documentFixture.id, viewer);
 
-    expect(getFolderMemberIdsMock).toHaveBeenCalledWith(folderId);
+    expect(getFolderPeopleMock).toHaveBeenCalledWith(folderId);
     expect(document?.owners).toStrictEqual([
-      { name: 'Ada Lovelace', email: 'ada@example.com' },
-      { name: null, email: viewer.email },
+      { name: 'Ada Lovelace', email: 'ada@example.com', pending: false },
+      { name: null, email: viewer.email, pending: false },
+    ]);
+  });
+
+  it('names whoever is invited to the folder as a pending owner', async () => {
+    const folderId = 'f0f0f0f0-0000-4000-8000-000000000000';
+    const grace = {
+      id: viewer.id,
+      name: null,
+      email: viewer.email,
+      deletedAt: null,
+    };
+    getDocumentForViewerMock.mockResolvedValue(viewerDocument({
+      userId: viewer.id,
+      folderId,
+      isFolderMember: true,
+    }));
+    getFolderPeopleMock.mockResolvedValueOnce([
+      { id: 'member-1', userId: viewer.id, email: null },
+      { id: 'invite-1', userId: null, email: 'ben@example.com' },
+    ]);
+    getUserMock.mockResolvedValue(grace);
+
+    const [, document] = await openDocument(documentFixture.id, viewer);
+
+    expect(document?.owners).toStrictEqual([
+      { name: null, email: viewer.email, pending: false },
+      { name: null, email: 'ben@example.com', pending: true },
     ]);
   });
 

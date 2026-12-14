@@ -20,6 +20,8 @@ import { AccessLabel } from './access-label';
 export interface PersonWithAccess {
   name: string | null;
   email: string;
+  /** Invited to the document's folder and not in it yet. */
+  pending?: boolean;
 }
 
 export type InvitedPerson = InvitedCollaborator;
@@ -39,9 +41,10 @@ const ACCESS_LABELS: Record<DocumentAccess, string> = {
 
 /*
  * Everybody who can open the document by name: whom it belongs to, which
- * in a folder is every member, then the people invited by e-mail in the
- * order they were invited. Whoever came in through the link is not
- * listed — the link row above stands for them.
+ * in a folder is every member and everybody invited to it, then the
+ * people invited to the document by e-mail in the order they were
+ * invited. Whoever came in through the link is not listed — the link row
+ * above stands for them.
  */
 export const PeopleWithAccess: FC<PeopleWithAccessProps> = ({
   documentId,
@@ -69,6 +72,7 @@ export const PeopleWithAccess: FC<PeopleWithAccessProps> = ({
           <PersonRow
             key={owner.email}
             person={owner}
+            badge={owner.pending && <InvitedBadge />}
             trailing={<AccessLabel>Owner</AccessLabel>}
           />
         ))}
