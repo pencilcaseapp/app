@@ -2118,6 +2118,72 @@ describe('removeFolderPerson', () => {
   beforeEach(() => {
     deleteFolderInviteMock.mockReset();
     removeFolderMemberRowMock.mockReset();
+    queueEmailMock.mockReset();
+    getUserMock.mockReset();
+  });
+
+  function mockMemberRemoval(removedUserId: string) {
+    getUserFolderMock
+      .mockResolvedValueOnce(folder)
+      .mockResolvedValueOnce(folder);
+    getFolderPersonMock
+      .mockResolvedValueOnce({ id: personId, userId: removedUserId });
+    removeFolderMemberRowMock
+      .mockResolvedValueOnce({ longestMemberId: userFixture.id });
+    getFolderDocumentIdsMock.mockResolvedValueOnce([]);
+  }
+
+  it('tells a member by e-mail that somebody took them out', async () => {
+    mockMemberRemoval(memberId);
+    getUserMock.mockResolvedValueOnce({
+      id: memberId,
+      email: 'tom@example.com',
+    });
+
+    await removeFolderPerson(userFixture, folder.id, personId);
+
+    expect(queueEmailMock).toHaveBeenCalledExactlyOnceWith({
+      template: EmailTemplate.FolderRemoval,
+      input: {
+        to: { email: 'tom@example.com' },
+        memberRowId: personId,
+        folderName: folder.name,
+        removerName: userFixture.name ?? userFixture.email,
+        removerId: userFixture.id,
+      },
+    });
+  });
+
+  it('sends nothing to whoever takes themselves out', async () => {
+    mockMemberRemoval(userFixture.id);
+    getUserMock.mockResolvedValueOnce(userFixture);
+
+    expect(await removeFolderPerson(userFixture, folder.id, personId))
+      .toBe(true);
+    expect(queueEmailMock).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing when nobody was taken out', async () => {
+    getUserFolderMock
+      .mockResolvedValueOnce(folder)
+      .mockResolvedValueOnce(folder);
+    getFolderPersonMock
+      .mockResolvedValueOnce({ id: personId, userId: memberId });
+    removeFolderMemberRowMock.mockResolvedValueOnce(undefined);
+
+    expect(await removeFolderPerson(userFixture, folder.id, personId))
+      .toBe(false);
+    expect(queueEmailMock).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing for an invite that is taken back', async () => {
+    getUserFolderMock.mockResolvedValueOnce(folder);
+    getFolderPersonMock.mockResolvedValueOnce({ id: personId, userId: null });
+    deleteFolderInviteMock.mockResolvedValueOnce({ id: personId });
+
+    await removeFolderPerson(userFixture, folder.id, personId);
+
+    expect(queueEmailMock).not.toHaveBeenCalled();
   });
 
   it('takes back an invite nobody accepted yet', async () => {

@@ -501,7 +501,8 @@ opens a document with the folder shown. Whoever came in through an
 invite counts as a member from `accepted_at`, which is what "longest in
 the folder" goes by. Every member takes a member or an invite out from
 its row (`removeFolderPerson`, by the id of the row), on any plan: an
-invite at once, a member after `RemoveFolderPersonDialog` asked. The
+invite at once, a member after `RemoveFolderPersonDialog` asked, who
+then gets the `folder-removal` e-mail. The
 menu item is Remove access on every row, as in the share panel. On
 one's own row, while others are in the folder, it leaves the folder,
 after the folder menu's confirmation stacked on the dialog, which

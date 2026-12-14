@@ -1457,11 +1457,11 @@ export async function acceptFolderInvite(
 /**
  * Takes somebody out of a folder's people: a member the way
  * `removeFolderMember` does, an invite nobody accepted yet by deleting
- * it. Every member may, on any plan. Returns whether somebody was
- * removed.
+ * it. Every member may, on any plan. A member somebody else took out
+ * is told so by e-mail. Returns whether somebody was removed.
  */
 export async function removeFolderPerson(
-  user: { id: string },
+  user: Pick<User, 'id' | 'name' | 'email'>,
   folderId: string,
   personId: string,
 ) {
@@ -1480,7 +1480,27 @@ export async function removeFolderPerson(
 
   const removed = await removeFolderMember(user, folderId, person.userId);
 
-  return removed !== undefined;
+  if (!removed) {
+    return false;
+  }
+
+  const member = await getUser(person.userId);
+  const leftOnTheirOwn = person.userId === user.id;
+
+  if (member && !leftOnTheirOwn) {
+    await queueEmail({
+      template: EmailTemplate.FolderRemoval,
+      input: {
+        to: { email: member.email },
+        memberRowId: person.id,
+        folderName: folder.name,
+        removerName: user.name ?? user.email,
+        removerId: user.id,
+      },
+    });
+  }
+
+  return true;
 }
 
 /** Whether the user is a member of a folder others are in too. */

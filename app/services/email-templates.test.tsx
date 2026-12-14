@@ -4,6 +4,9 @@ import {
   documentInviteEmailSubject,
 } from '~/emails/templates/document-invite';
 import { folderInviteEmailSubject } from '~/emails/templates/folder-invite';
+import {
+  folderRemovalEmailSubject,
+} from '~/emails/templates/folder-removal';
 import { emailChangeCodeEmailSubject } from '~/emails/templates/email-change-code';
 import { otpCodeEmailSubject } from '~/emails/templates/otp-code';
 import { EmailTemplate } from '~/constants/email';
@@ -364,5 +367,33 @@ describe('sendEmailAccountDeleted', () => {
     const text = await render(email, { plainText: true });
     expect(text).toContain('23 December 2026');
     expect(text).toContain('/signin?restoreUntil=2026-12-23');
+  });
+});
+
+describe('the folder removal e-mail', () => {
+  it('goes to the removed member, scoped to their place in the folder '
+    + 'and logged against whoever removed them', () => {
+    const email = buildQueuedEmail({
+      template: EmailTemplate.FolderRemoval,
+      input: {
+        to: { email: 'tom@example.com' },
+        memberRowId: 'member-row-id',
+        folderName: 'Household',
+        removerName: 'Maria',
+        removerId: 'user-id',
+      },
+    });
+
+    expect(email).toStrictEqual({
+      to: { email: 'tom@example.com' },
+      subject: folderRemovalEmailSubject({
+        removerName: 'Maria',
+        folderName: 'Household',
+      }),
+      email: expect.anything(),
+      template: EmailTemplate.FolderRemoval,
+      idempotencyScope: 'member-row-id',
+      userId: 'user-id',
+    });
   });
 });
