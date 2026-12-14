@@ -233,6 +233,9 @@ const ShareFolderContent: FC<
         onOpenChange={setIsLeaveOpen}
         onDeleted={onLeft}
         onClosed={onLeaveClosed}
+        // As the menu item of the row it opens from.
+        title="Remove access"
+        confirmLabel="Remove access"
       />
     </ResponsiveDialogContentInner>
   );

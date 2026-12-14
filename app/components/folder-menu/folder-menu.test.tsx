@@ -137,11 +137,11 @@ describe('FolderMenu', () => {
     );
     await user.click(screen.getByText('Remove access'));
     const confirmation = await screen.findByRole('dialog', {
-      name: 'Delete folder',
+      name: 'Remove access',
     });
     expect(onDeleteOpen).toHaveBeenCalledOnce();
     await user.click(
-      within(confirmation).getByRole('button', { name: 'Delete folder' }),
+      within(confirmation).getByRole('button', { name: 'Remove access' }),
     );
 
     await vi.waitFor(() => expect(onDeleteClosed).toHaveBeenCalled());

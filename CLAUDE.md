@@ -503,9 +503,10 @@ its row (`removeFolderPerson`, by the id of the row), on any plan: an
 invite at once, a member after `RemoveFolderPersonDialog` asked. The
 menu item is Remove access on every row, as in the share panel. On
 one's own row, while others are in the folder, it leaves the folder,
-after the folder menu's confirmation stacked on the dialog. Only
-inviting needs the paid plan, so on the free plan the dialog has no
-form and shows the upgrade teaser below the people, where the share
+after the folder menu's confirmation stacked on the dialog, which
+says Remove access there too. Only inviting needs the paid plan, so on
+the free plan the dialog has no form and shows the upgrade teaser
+below the people, where the share
 panel has it. The native apps show neither.
 The purge of an account takes back the invites its address never
 accepted.

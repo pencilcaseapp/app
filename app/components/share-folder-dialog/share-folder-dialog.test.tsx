@@ -197,7 +197,7 @@ describe('ShareFolderDialog', () => {
     await user.click(menuItem('Remove access'));
 
     const confirmation = await screen.findByRole('dialog', {
-      name: 'Delete folder',
+      name: 'Remove access',
     });
     expect(within(confirmation).getByText(
       /You will lose access to “Household” and its documents/,
@@ -218,7 +218,7 @@ describe('ShareFolderDialog', () => {
     );
     await user.click(menuItem('Remove access'));
     const confirmation = await screen.findByRole('dialog', {
-      name: 'Delete folder',
+      name: 'Remove access',
     });
     await user.click(
       within(confirmation).getByRole('button', { name: 'Cancel' }),
@@ -247,10 +247,10 @@ describe('ShareFolderDialog', () => {
     );
     await user.click(menuItem('Remove access'));
     const confirmation = await screen.findByRole('dialog', {
-      name: 'Delete folder',
+      name: 'Remove access',
     });
     await user.click(
-      within(confirmation).getByRole('button', { name: 'Delete folder' }),
+      within(confirmation).getByRole('button', { name: 'Remove access' }),
     );
 
     await vi.waitFor(() => expect(onLeft).toHaveBeenCalledOnce());
@@ -372,7 +372,7 @@ describe('ShareFolderDialog', () => {
     await user.click(menuItem('Remove access'));
 
     const confirmation = await screen.findByRole('dialog', {
-      name: 'Remove access?',
+      name: 'Remove access',
     });
     expect(within(confirmation).getByText(
       /Grace Hopper will lose access to “Household” and its documents/,
@@ -390,7 +390,7 @@ describe('ShareFolderDialog', () => {
     );
     await user.click(menuItem('Remove access'));
     const confirmation = await screen.findByRole('dialog', {
-      name: 'Remove access?',
+      name: 'Remove access',
     });
     await user.click(
       within(confirmation).getByRole('button', { name: 'Cancel' }),
@@ -417,7 +417,7 @@ describe('ShareFolderDialog', () => {
     );
     await user.click(menuItem('Remove access'));
     const confirmation = await screen.findByRole('dialog', {
-      name: 'Remove access?',
+      name: 'Remove access',
     });
     await user.click(within(confirmation).getByRole('button', {
       name: 'Remove access',

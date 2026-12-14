@@ -34,6 +34,12 @@ export interface DeleteFolderDialogProps {
   onDeleted?: () => unknown;
   /** The dialog has closed and finished animating out. */
   onClosed?: () => void;
+  /**
+   * The share folder dialog opens it from one's own row, whose menu
+   * item is Remove access, and has it say the same.
+   */
+  title?: string;
+  confirmLabel?: string;
 }
 
 /*
@@ -55,6 +61,8 @@ export const DeleteFolderDialog: FC<DeleteFolderDialogProps> = ({
   onOpenChange,
   onDeleted,
   onClosed,
+  title = 'Delete folder',
+  confirmLabel = 'Delete folder',
 }) => {
   const [closings, setClosings] = useState(0);
 
@@ -77,6 +85,8 @@ export const DeleteFolderDialog: FC<DeleteFolderDialogProps> = ({
           folder={folder}
           onOpenChange={onOpenChange}
           onDeleted={onDeleted}
+          title={title}
+          confirmLabel={confirmLabel}
         />
       )}
     </ResponsiveDialog>
@@ -107,9 +117,9 @@ function getDeleteFolderDescription(folder: NavigationFolder) {
 }
 
 const DeleteFolderDialogContent: FC<
-  { folder: NavigationFolder }
+  { folder: NavigationFolder; title: string; confirmLabel: string }
   & Pick<DeleteFolderDialogProps, 'onOpenChange' | 'onDeleted'>
-> = ({ folder, onOpenChange, onDeleted }) => {
+> = ({ folder, onOpenChange, onDeleted, title, confirmLabel }) => {
   const fetcher
     = useFetcher<typeof deleteFolderAction | typeof leaveFolderAction>();
   const navigate = useNavigate();
@@ -190,7 +200,7 @@ const DeleteFolderDialogContent: FC<
               colorLight="red-500"
               isLoading={fetcher.state !== 'idle' || isClosing}
             >
-              Delete folder
+              {confirmLabel}
             </Button>
           </fetcher.Form>
         )}
@@ -199,7 +209,7 @@ const DeleteFolderDialogContent: FC<
           className="mb-2"
           render={<Typography variant="heading3" as="h2" />}
         >
-          Delete folder
+          {title}
         </ResponsiveDialogTitle>
         <ResponsiveDialogDescription
           render={(

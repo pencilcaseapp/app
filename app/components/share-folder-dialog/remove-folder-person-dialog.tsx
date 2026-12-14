@@ -116,7 +116,7 @@ const RemoveFolderPersonContent: FC<{
           className="mb-2"
           render={<Typography variant="heading3" as="h2" />}
         >
-          Remove access?
+          Remove access
         </ResponsiveDialogTitle>
         <ResponsiveDialogDescription
           render={(
