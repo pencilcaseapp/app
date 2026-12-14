@@ -31,7 +31,6 @@ export const Default: Story = {
       { label: 'Hosted in the EU', cells: [true, true] },
       { label: 'No tracking', cells: [true, true] },
       { label: 'Support small tech', cells: [true, true] },
-      { label: 'Support development', cells: [false, true] },
     ],
   },
 };
