@@ -77,11 +77,18 @@ Specs import `test` and `expect` from `e2e/fixtures/test.ts` instead of
   live collaboration, revocation) put both into the same document
   without them sharing cookies, and a fresh user keeps sidebar
   assertions independent of documents left behind by earlier runs.
+- `proUser` — a fresh test account on the paid plan, for what Pro
+  unlocks (inviting to a folder). Its address is at
+  `pro.pencilcase.test` (`config.testAccounts.proDomains`), where a new
+  account starts with the subscription flag set, in dev and test only.
+  It has no Creem subscription behind it, so the subscription settings
+  are not for this user: the checkout spec pays for real.
 
 Each user is an `AppUser` carrying one page object per part of the
 app they use (`e2e/fixtures/app/`): `document` (creating, opening and
 typing into a document), `sidebar` (the navigation, deleting and
-restoring) and `sharePanel` (the link switch and what it allows). A
+restoring), `sharePanel` (the link switch and what it allows) and
+`shareFolderDialog` (inviting to a folder and taking a member out). A
 test with two users reads the same as one with a single user:
 `userB.sidebar.documentInAllDocs(title)`. The page objects also carry
 the synchronisation that keeps the live-server tests stable —

@@ -128,11 +128,15 @@ export interface Config {
    * and test, for e2e runs and Claude sessions) and the exact `emails` (the
    * app store reviewers in prod, which reads both from the environment so
    * the open source repository never shows them). Left out, nobody does.
+   * An address at one of `proDomains` also starts on the paid plan, so an
+   * e2e test reaches what Pro unlocks without a checkout (dev and test
+   * only, prod has none).
    */
   testAccounts?: {
     code: string;
     emails: string[];
     domains: string[];
+    proDomains: string[];
   };
 
   session: {

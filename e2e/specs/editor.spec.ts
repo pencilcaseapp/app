@@ -464,6 +464,42 @@ test.describe('folders', () => {
   });
 });
 
+test.describe('folder sharing', () => {
+  test('somebody invited to a folder opens it and edits its document', async ({
+    proUser,
+    userB,
+  }) => {
+    const { title, folder } = await shareFolder(proUser, userB);
+
+    await expect(userB.sidebar.folderSwitch)
+      .toHaveText(new RegExp(`^${folder}`));
+    await expect(userB.sidebar.document(title)).toBeVisible();
+
+    await userB.document.appendLinesAfter(title, 'Written by User B.');
+
+    await expect(proUser.document.editor)
+      .toContainText('Written by User B.', { timeout: 10_000 });
+  });
+
+  test('a member taken out of a folder loses its documents at once', async ({
+    proUser,
+    userB,
+  }) => {
+    const { title, folder } = await shareFolder(proUser, userB);
+    await expect(userB.document.content).toContainText(title);
+
+    await proUser.shareFolderDialog.open(folder);
+    await proUser.shareFolderDialog.removeMember(userB.email!);
+
+    // No reload: the live server closes User B's connection and the client
+    // revalidates into the permission denied screen.
+    await expect(
+      userB.page.getByRole('heading', { name: 'Permission Denied' }),
+    ).toBeVisible({ timeout: 10_000 });
+    await expect(userB.document.content).toBeHidden();
+  });
+});
+
 test.describe('pinning', () => {
   test('a pinned document moves to the top and stays there', async ({
     userA,
@@ -561,6 +597,24 @@ async function reloadUntilListed(user: AppUser, title: string) {
     await user.page.reload();
     await expect(user.sidebar.document(title)).toBeVisible({ timeout: 3000 });
   }).toPass();
+}
+
+/**
+ * Files a document in a new folder, invites the other user to it and has
+ * them open the folder, which accepts the invite and opens the document.
+ * Inviting needs the paid plan.
+ */
+async function shareFolder(owner: AppUser, invitee: AppUser) {
+  const { title, folder } = await createDocumentInFolder(owner);
+  const folderId = new URL(owner.page.url()).searchParams.get('folder');
+
+  await owner.shareFolderDialog.open(folder);
+  await owner.shareFolderDialog.invite(invitee.email!);
+  await owner.page.keyboard.press('Escape');
+
+  await invitee.document.open(`/folder/${folderId}`);
+
+  return { title, folder };
 }
 
 /** Creates two documents, the newer one listed on top. */
