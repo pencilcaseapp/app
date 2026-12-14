@@ -458,6 +458,37 @@ describe('initMagicCode', () => {
         .toHaveBeenCalledWith('accountsCreated', 1, 'tx');
     });
 
+    it('starts a new test account at a pro domain on the paid plan', async () => {
+      const code = '123456';
+      const codeHash = await argon2.hash(code);
+      const email = 'e2e@pro.pencilcase.test';
+      getValidOtpMock.mockResolvedValueOnce({ ...otpFixture, email, codeHash });
+      getOrCreateUserByEmailMock.mockReturnValueOnce({
+        user: { ...userFixture, email },
+        created: true,
+      });
+
+      await verifyMagicCode(otpFixture.id, email, code);
+
+      expect(updateUserMock).toHaveBeenCalledWith(
+        userFixture.id,
+        { hasSubscription: true },
+        'tx',
+      );
+    });
+
+    it('leaves every other new account on the free plan', async () => {
+      const code = '123456';
+      const codeHash = await argon2.hash(code);
+      getValidOtpMock.mockResolvedValueOnce({ ...otpFixture, codeHash });
+      getOrCreateUserByEmailMock
+        .mockReturnValueOnce({ user: userFixture, created: true });
+
+      await verifyMagicCode(otpFixture.id, otpFixture.email, code);
+
+      expect(updateUserMock).not.toHaveBeenCalled();
+    });
+
     it('does not count a returning account', async () => {
       const code = '123456';
       const codeHash = await argon2.hash(code);

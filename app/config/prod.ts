@@ -108,5 +108,6 @@ function getTestAccounts(): Config['testAccounts'] {
     code: env.get('TEST_ACCOUNT_CODE').required().asString(),
     emails,
     domains: [],
+    proDomains: [],
   };
 }

@@ -308,5 +308,21 @@ async function getOrCreateUser(email: string, tx: Transaction) {
     await incrementDailyStat('accountsCreated', 1, tx);
   }
 
+  if (created && isProTestAccount(user.email)) {
+    await updateUser(user.id, { hasSubscription: true }, tx);
+
+    return { ...user, hasSubscription: true };
+  }
+
   return user;
+}
+
+/**
+ * A test account that starts on the paid plan
+ * (`Config['testAccounts']`'s `proDomains`), which no prod config has.
+ */
+function isProTestAccount(email: string) {
+  const domain = email.slice(email.lastIndexOf('@') + 1);
+
+  return config.testAccounts?.proDomains.includes(domain) ?? false;
 }

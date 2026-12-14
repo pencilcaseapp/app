@@ -254,7 +254,9 @@ fixed code and are never mailed one (`initMagicCode`); the code still goes
 through the OTP row, its attempts and the rate limit. In dev and test that
 is any address at `pencilcase.test` with the code `000000`: sign in as one
 to look at pages behind a session in the dev server (vary the address, the
-rate limit of three codes per fifteen minutes applies to these too). Prod
+rate limit of three codes per fifteen minutes applies to these too). An
+address at `pro.pencilcase.test` (`proDomains`) also starts on the paid
+plan, without a subscription behind it, which the e2e tests use. Prod
 reads the app store reviewers' addresses and their code from
 `TEST_ACCOUNT_EMAILS` (comma separated) and `TEST_ACCOUNT_CODE`, so the
 repository never shows them; without the first, prod has none.

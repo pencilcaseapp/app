@@ -55,7 +55,8 @@ export function getConfigTest(): Config {
     testAccounts: {
       code: '000000',
       emails: [],
-      domains: ['pencilcase.test'],
+      domains: ['pencilcase.test', 'pro.pencilcase.test'],
+      proDomains: ['pro.pencilcase.test'],
     },
 
     session: {
