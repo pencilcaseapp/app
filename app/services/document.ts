@@ -1088,6 +1088,35 @@ export async function getRecentDocument(userId: string, folder: string) {
 }
 
 /**
+ * The document a switch to another folder opens: the one open stays when
+ * the folder lists it or lists nothing, otherwise the folder's first,
+ * the one worked on last (deleted last, in the deleted folder). All
+ * documents lists every one, so the open one always stays there.
+ */
+export async function getFolderSwitchDocumentId(
+  userId: string,
+  folder: string,
+  openDocumentId: string,
+) {
+  let folderDocuments: { id: string }[] = [];
+  if (folder === 'shared') {
+    folderDocuments = await getSharedDocumentList(userId);
+  }
+  else if (folder !== 'all') {
+    folderDocuments = await listFolderDocuments(userId, folder);
+  }
+
+  const isOpenDocumentListed = folderDocuments
+    .some(({ id }) => id === openDocumentId);
+
+  if (folderDocuments.length === 0 || isOpenDocumentListed) {
+    return openDocumentId;
+  }
+
+  return folderDocuments[0].id;
+}
+
+/**
  * The document the link to a folder opens: the one worked on last in
  * it, or in all documents when it holds none or is not the user's. An
  * account without a document gets its first one, so somebody new who
