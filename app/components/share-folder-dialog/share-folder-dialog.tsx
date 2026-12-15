@@ -1,7 +1,10 @@
 import { useEffect, useState, type FC } from 'react';
 import { href, Link, useFetcher } from 'react-router';
 import { DeleteFolderDialog } from '~/components/delete-folder-dialog/delete-folder-dialog';
-import { LinkButton } from '~/components/share-panel/link-button';
+import {
+  LINK_BUTTON_FOOTER_HEIGHT,
+  LinkButton,
+} from '~/components/share-panel/link-button';
 import type { loader as folderPeopleLoader } from '~/routes/folder-people';
 import type { FolderPerson, NavigationFolder } from '~/services/document';
 import { Button } from '~/ui/button/button';
@@ -13,6 +16,7 @@ import {
 } from '~/ui/responsive-dialog/responsive-dialog';
 import { ResponsiveDialogContent } from '~/ui/responsive-dialog/responsive-dialog-content';
 import { ResponsiveDialogContentInner } from '~/ui/responsive-dialog/responsive-dialog-content-inner';
+import { ResponsiveDialogTopbar } from '~/ui/responsive-dialog/responsive-dialog-topbar';
 import { SIDEBAR_DRAWER_MAX_HEIGHT } from '~/ui/sidebar/sidebar';
 import { Typography } from '~/ui/typography/typography';
 import { UpgradeTeaser } from '~/ui/upgrade-teaser/upgrade-teaser';
@@ -21,6 +25,9 @@ import { FolderPeople } from './folder-people';
 
 const SHARE_FOLDER_HINT = 'Everyone you invite can edit, share and delete '
   + 'every document in it, including ones added later.';
+
+// The offer above the link in the sheet's footer and the gaps around it.
+const TEASER_FOOTER_HEIGHT = 4 + 44 + 12;
 
 export interface ShareFolderDialogProps {
   folder: NavigationFolder;
@@ -153,38 +160,53 @@ const ShareFolderContent: FC<
 }) => {
   const isDrawer = useIsDrawer();
   const [isLeaveOpen, setIsLeaveOpen] = useState(false);
+  const upgradeTeaser = showUpgrade && upgradeUrl && (
+    <UpgradeTeaser
+      as={Link}
+      to={upgradeUrl}
+      // The settings dialog opens over the document, which keeps its
+      // scroll position, and this dialog closes rather than staying
+      // behind it.
+      preventScrollReset
+      onClick={onUpgrade}
+      plan="Pro"
+      title="Share folders by email"
+      action="Upgrade"
+    />
+  );
+  // The offer stays in sight above the link, however long the list of
+  // people grows.
+  let footerArea = <LinkButton link={shareUrl} />;
+  if (upgradeTeaser) {
+    footerArea = (
+      // 16px below the people, as in the share panel.
+      <div className="flex flex-col gap-3 pt-1">
+        {upgradeTeaser}
+        {footerArea}
+      </div>
+    );
+  }
 
   return (
     <ResponsiveDialogContentInner
-      footerArea={<LinkButton link={shareUrl} />}
+      // Above the people and the link below them, whatever their
+      // number: the footer holds the link instead of a Cancel, so the
+      // title comes with a close button. A sheet has the top bar of the
+      // other sheets, the dialog its headline.
+      topArea={isDrawer
+        ? <ResponsiveDialogTopbar title="Share folder" className="h-12 pb-0!" />
+        : <ShareFolderHeadline />}
+      footerArea={footerArea}
       // The link follows the people as closely as in the share panel.
       compactFooter
+      // The folder name follows the pinned title closely. In the sheet,
+      // the footer holds 10px above its button, so the content stops 2px
+      // short of it.
+      contentClassName={isDrawer ? 'px-5 pt-2 pb-0.5' : 'px-4 pt-2 pb-1'}
+      reservedFooterHeight={upgradeTeaser
+        ? LINK_BUTTON_FOOTER_HEIGHT + TEASER_FOOTER_HEIGHT
+        : LINK_BUTTON_FOOTER_HEIGHT}
     >
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <ResponsiveDialogTitle
-          render={<Typography variant="heading3" as="h2" />}
-        >
-          Share folder
-        </ResponsiveDialogTitle>
-        {/*
-          The footer holds the link instead of a Cancel, and a sheet has
-          no outside to click, so it gets a close button like the share
-          panel's.
-        */}
-        {isDrawer && (
-          <ResponsiveDialogClose
-            render={(
-              <Button
-                type="button"
-                icon="close"
-                iconTitle="Close"
-                colorLight="transparent"
-                className="-mr-1 h-8! w-8! shrink-0"
-              />
-            )}
-          />
-        )}
-      </div>
       <div className="flex flex-col gap-5">
         <div>
           <Typography
@@ -212,21 +234,6 @@ const ShareFolderContent: FC<
             setIsLeaveOpen(true);
           }}
         />
-        {/* Below the people, where the share panel has its offer. */}
-        {showUpgrade && upgradeUrl && (
-          <UpgradeTeaser
-            as={Link}
-            to={upgradeUrl}
-            // The settings dialog opens over the document, which keeps
-            // its scroll position, and this dialog closes rather than
-            // staying behind it.
-            preventScrollReset
-            onClick={onUpgrade}
-            plan="Pro"
-            title="Share folders by email"
-            action="Upgrade"
-          />
-        )}
       </div>
       <DeleteFolderDialog
         // The row only offers leaving while others are in the folder,
@@ -243,3 +250,24 @@ const ShareFolderContent: FC<
     </ResponsiveDialogContentInner>
   );
 };
+
+const ShareFolderHeadline: FC = () => (
+  <div className="flex items-center justify-between gap-2 px-4 pt-4">
+    <ResponsiveDialogTitle
+      render={<Typography variant="heading3" as="h2" />}
+    >
+      Share folder
+    </ResponsiveDialogTitle>
+    <ResponsiveDialogClose
+      render={(
+        <Button
+          type="button"
+          icon="close"
+          iconTitle="Close"
+          colorLight="transparent"
+          className="-mr-1 h-8! w-8! shrink-0"
+        />
+      )}
+    />
+  </div>
+);

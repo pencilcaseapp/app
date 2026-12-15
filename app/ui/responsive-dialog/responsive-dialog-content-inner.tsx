@@ -12,6 +12,8 @@ export type ResponsiveDialogContentInnerProps = {
   compactFooter?: boolean;
   /** Drawer only. */
   reservedFooterHeight?: number;
+  /** Replaces the padding of the scrollable content. */
+  contentClassName?: string;
 } & PropsWithChildren;
 
 /*
@@ -29,6 +31,7 @@ export const ResponsiveDialogContentInner: FC<
   sideArea,
   compactFooter,
   reservedFooterHeight,
+  contentClassName,
 }) => {
   const isDrawer = useIsDrawer();
 
@@ -38,6 +41,7 @@ export const ResponsiveDialogContentInner: FC<
         topArea={topArea}
         footerArea={footerArea}
         reservedFooterHeight={reservedFooterHeight}
+        contentClassName={contentClassName}
       >
         {children}
       </DrawerContentInner>
@@ -50,6 +54,7 @@ export const ResponsiveDialogContentInner: FC<
       footerArea={footerArea}
       sideArea={sideArea}
       compactFooter={compactFooter}
+      contentClassName={contentClassName}
     >
       {children}
     </DialogContentInner>

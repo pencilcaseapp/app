@@ -467,13 +467,16 @@ describe('ShareFolderDialog', () => {
     await vi.waitFor(() => expect(onLeaveClosed).toHaveBeenCalled());
   });
 
-  test('closes by a click outside as a dialog, without a button', async () => {
+  test('closes with the close button', async () => {
     renderDialog();
 
-    await screen.findByText('Grace Hopper');
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Close' }),
+    );
 
-    expect(screen.queryByRole('button', { name: 'Close' }))
-      .not.toBeInTheDocument();
+    await vi.waitFor(() => expect(
+      screen.queryByRole('heading', { name: 'Share folder' }),
+    ).not.toBeInTheDocument());
   });
 
   test('hands on the link of the folder', async () => {

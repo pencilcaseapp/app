@@ -13,6 +13,8 @@ export type DialogContentInnerProps = {
    * the footer stands apart, as the buttons of a form do.
    */
   compactFooter?: boolean;
+  /** Replaces the padding of the scrollable content. */
+  contentClassName?: string;
 } & PropsWithChildren;
 
 /*
@@ -25,7 +27,14 @@ export type DialogContentInnerProps = {
  * drawer's does, and keeps a focused field clear of the fade.
  */
 export const DialogContentInner: FC<DialogContentInnerProps>
-  = ({ children, topArea, sideArea, footerArea, compactFooter }) => {
+  = ({
+    children,
+    topArea,
+    sideArea,
+    footerArea,
+    compactFooter,
+    contentClassName,
+  }) => {
     const contentRef = useRef<HTMLDivElement>(null);
 
     useScrollEdgeFade(contentRef, {
@@ -51,9 +60,11 @@ export const DialogContentInner: FC<DialogContentInnerProps>
               ref={contentRef}
               className={classNames(
                 'scroll-edge-fade min-h-0 flex-1 scroll-pt-6 scroll-pb-8 overflow-y-auto overscroll-contain',
-                // 4px stay below the content for the focus ring of its
-                // last element.
-                compactFooter ? 'px-4 pt-4 pb-1' : 'p-4',
+                contentClassName ?? (
+                  // 4px stay below the content for the focus ring of its
+                  // last element.
+                  compactFooter ? 'px-4 pt-4 pb-1' : 'p-4'
+                ),
               )}
             >
               {children}
