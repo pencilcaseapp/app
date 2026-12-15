@@ -26,8 +26,8 @@ import { FolderPeople } from './folder-people';
 const SHARE_FOLDER_HINT = 'Everyone you invite can edit, share and delete '
   + 'every document in it, including ones added later.';
 
-// The offer above the link in the sheet's footer and the gap below it.
-const TEASER_FOOTER_HEIGHT = 44 + 12;
+// The offer above the link in the sheet's footer and the gaps around it.
+const TEASER_FOOTER_HEIGHT = 4 + 44 + 12;
 
 export interface ShareFolderDialogProps {
   folder: NavigationFolder;
@@ -179,7 +179,8 @@ const ShareFolderContent: FC<
   let footerArea = <LinkButton link={shareUrl} />;
   if (upgradeTeaser) {
     footerArea = (
-      <div className="flex flex-col gap-3">
+      // 16px below the people, as in the share panel.
+      <div className="flex flex-col gap-3 pt-1">
         {upgradeTeaser}
         {footerArea}
       </div>
