@@ -21,6 +21,7 @@ const invitedPeople: InvitedPerson[] = [
     email: 'grace@example.com',
     access: 'edit',
     pending: false,
+    isSelf: false,
   },
   {
     id: '33333333-3333-3333-3333-333333333333',
@@ -28,6 +29,7 @@ const invitedPeople: InvitedPerson[] = [
     email: 'pending@example.com',
     access: 'view',
     pending: true,
+    isSelf: false,
   },
 ];
 
@@ -694,6 +696,18 @@ describe('SharePanel', () => {
       .toHaveTextContent('Owner');
     expect(screen.getByText('Ben Member').closest('li'))
       .toHaveTextContent('Owner');
+  });
+
+  test('says which of the people is whoever looks at the panel', () => {
+    renderSharePanel({
+      owners: [owner, { name: 'Ben Member', email: 'ben@example.com' }],
+      invited: [{ ...invitedPeople[0]!, isSelf: true }],
+    });
+
+    expect(screen.getByText('Grace Hopper').closest('li'))
+      .toHaveTextContent('Grace Hopper (You)');
+    expect(screen.getByText('Ada Lovelace').closest('li'))
+      .not.toHaveTextContent('(You)');
   });
 
   test('marks an owner who is invited to the folder and not in it yet', () => {

@@ -156,7 +156,9 @@ export async function loader({ params, context, request }: Route.LoaderArgs) {
     isSignedIn: !!user,
     isOwner,
     owners: document.owners,
-    invited: seesPeople ? await listInvitedCollaborators(params.id) : [],
+    invited: seesPeople
+      ? await listInvitedCollaborators(params.id, user ?? undefined)
+      : [],
     hasSubscription: user?.hasSubscription ?? false,
     isNativeApp: isNativeAppRequest(request),
     linkShared: document.linkShared,

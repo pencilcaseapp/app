@@ -113,7 +113,7 @@ test('lists the invited people for the owner', async () => {
   const { findByText } = await renderDoc(context);
 
   expect(listInvitedCollaboratorsMock)
-    .toHaveBeenCalledWith(documentFixture.id);
+    .toHaveBeenCalledWith(documentFixture.id, userFixture);
   expect(await findByText('Share')).toBeInTheDocument();
 });
 
@@ -169,7 +169,7 @@ test('lists the people with access for somebody invited', async () => {
   await user.click(await findByRole('button', { name: 'Share' }));
 
   expect(listInvitedCollaboratorsMock)
-    .toHaveBeenCalledWith(documentFixture.id);
+    .toHaveBeenCalledWith(documentFixture.id, userFixture);
   expect(await findByText('Ada Lovelace')).toBeInTheDocument();
 });
 

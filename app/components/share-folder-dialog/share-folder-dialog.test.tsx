@@ -182,7 +182,10 @@ describe('ShareFolderDialog', () => {
     renderDialog();
 
     expect(await screen.findByText('Grace Hopper')).toBeInTheDocument();
-    expect(screen.getByText('Ada Lovelace')).toBeInTheDocument();
+    expect(screen.getByText('Ada Lovelace').closest('li'))
+      .toHaveTextContent('Ada Lovelace (You)');
+    expect(screen.getByText('Grace Hopper').closest('li'))
+      .not.toHaveTextContent('(You)');
     expect(screen.getByText('pending@example.com')).toBeInTheDocument();
     expect(screen.getByText('Invited')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'People with access · 3' }))

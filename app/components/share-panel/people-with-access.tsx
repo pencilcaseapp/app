@@ -22,6 +22,8 @@ export interface PersonWithAccess {
   email: string;
   /** Invited to the document's folder and not in it yet. */
   pending?: boolean;
+  /** The one looking at the list, whose name says "(You)". */
+  isSelf?: boolean;
 }
 
 export type InvitedPerson = InvitedCollaborator;
@@ -227,9 +229,11 @@ export const PersonRow: FC<{
             variant="bodySmall"
             fontWeight="medium"
             as="span"
-            className="truncate"
+            className="flex min-w-0"
           >
-            {displayName}
+            <span className="truncate">{displayName}</span>
+            {/* Outside the truncation, so a long name keeps it in view. */}
+            {person.isSelf && <span className="shrink-0">&nbsp;(You)</span>}
           </Typography>
           {badge}
         </span>

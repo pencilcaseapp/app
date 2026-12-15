@@ -597,9 +597,12 @@ describe('openDocument', () => {
 
     const [, document] = await openDocument(documentFixture.id, viewer);
 
-    expect(document?.owners).toStrictEqual([
-      { name: 'Ada Lovelace', email: 'ada@example.com', pending: false },
-    ]);
+    expect(document?.owners).toStrictEqual([{
+      name: 'Ada Lovelace',
+      email: 'ada@example.com',
+      pending: false,
+      isSelf: false,
+    }]);
     expect(getFolderPeopleMock).not.toHaveBeenCalled();
   });
 
@@ -635,8 +638,13 @@ describe('openDocument', () => {
 
     expect(getFolderPeopleMock).toHaveBeenCalledWith(folderId);
     expect(document?.owners).toStrictEqual([
-      { name: 'Ada Lovelace', email: 'ada@example.com', pending: false },
-      { name: null, email: viewer.email, pending: false },
+      {
+        name: 'Ada Lovelace',
+        email: 'ada@example.com',
+        pending: false,
+        isSelf: false,
+      },
+      { name: null, email: viewer.email, pending: false, isSelf: true },
     ]);
   });
 
@@ -662,8 +670,8 @@ describe('openDocument', () => {
     const [, document] = await openDocument(documentFixture.id, viewer);
 
     expect(document?.owners).toStrictEqual([
-      { name: null, email: viewer.email, pending: false },
-      { name: null, email: 'ben@example.com', pending: true },
+      { name: null, email: viewer.email, pending: false, isSelf: true },
+      { name: null, email: 'ben@example.com', pending: true, isSelf: false },
     ]);
   });
 
@@ -2558,6 +2566,7 @@ describe('invites', () => {
           email: 'ada@example.com',
           access: 'edit',
           pending: false,
+          isSelf: false,
         },
         {
           id: inviteId,
@@ -2565,8 +2574,27 @@ describe('invites', () => {
           email: 'grace@example.com',
           access: 'view',
           pending: true,
+          isSelf: false,
         },
       ]);
+    });
+
+    it('marks the viewer\'s own invite', async () => {
+      getInvitedCollaboratorsMock.mockResolvedValue([{
+        id: collaboratorId,
+        userId: viewer.id,
+        email: viewer.email,
+        access: 'edit',
+        acceptedAt: new Date(),
+        name: 'Grace',
+      }]);
+
+      const [collaborator] = await listInvitedCollaborators(
+        documentFixture.id,
+        viewer,
+      );
+
+      expect(collaborator?.isSelf).toBe(true);
     });
   });
 
