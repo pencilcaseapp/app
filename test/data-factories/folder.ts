@@ -7,9 +7,11 @@ export async function createTestFolder(input: {
   name?: string;
   createdAt?: Date;
 }) {
+  const { userId, ...values } = input;
   const [folder] = await db.insert(folders).values({
     name: faker.commerce.department(),
-    ...input,
+    createdBy: userId,
+    ...values,
   }).returning();
 
   await db.insert(folderMembers).values({

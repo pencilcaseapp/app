@@ -374,7 +374,7 @@ describe('purgeDeletedAccounts', () => {
     expect(await db.select().from(subscriptions)
       .where(eq(subscriptions.userId, user.id))).toEqual([]);
     expect(await db.select().from(folders)
-      .where(eq(folders.userId, user.id))).toEqual([]);
+      .where(eq(folders.createdBy, user.id))).toEqual([]);
 
     // What belongs to the others stays, without the account in it.
     expect(await db.select({ id: documents.id }).from(documents)
@@ -431,7 +431,7 @@ describe('purgeDeletedAccounts', () => {
     expect(members.map(member => member.userId)).toStrictEqual([other.id]);
   });
 
-  it('passes a folder it created and left on to the others', async () => {
+  it('keeps a folder it created for the others, without it', async () => {
     const user = await createTestUser();
     const other = await createTestUser();
     const shared = await createTestFolder({ userId: user.id });
@@ -444,7 +444,7 @@ describe('purgeDeletedAccounts', () => {
     expect(await getUser(user.id)).toBeUndefined();
     const [stored] = await db.select().from(folders)
       .where(eq(folders.id, shared.id));
-    expect(stored.userId).toBe(other.id);
+    expect(stored.createdBy).toBeNull();
   });
 
   it('removes a folder with its last member', async () => {

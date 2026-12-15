@@ -618,9 +618,8 @@ tied to them (documents, images and their files, collaborators and
 invites, sessions, codes, email change requests, email logs,
 subscriptions, the folders only they are in); reports keep their row
 with the reporter set null. A folder the account created and others
-still have passes its `folders.user_id` on to whoever has been in it
-longest (`reassignCreatedFolders`), or the reference would block the
-purge. Anything new that stores data about a user
+still have stays theirs: `folders.created_by` only says who created
+it and is set null with the account. Anything new that stores data about a user
 joins that purge.
 
 **Sidebar ordering — `app/layouts/editor.tsx`.** `getDocumentList` sorts by

@@ -35,7 +35,9 @@ export async function createFolder(
     return undefined;
   }
 
-  const [folder] = await executor.insert(folders).values(input).returning();
+  const [folder] = await executor.insert(folders)
+    .values({ name: input.name, createdBy: input.userId })
+    .returning();
 
   await executor.insert(folderMembers).values({
     folderId: folder.id,
@@ -352,35 +354,6 @@ export async function deleteUserFolders(
     .returning({ id: folders.id });
 
   return deleted.length;
-}
-
-/**
- * Passes the folders the user created on to whoever has been in each of
- * them longest. `folders.user_id` only says who created a folder, but it
- * references the account, which could not be purged while a folder the
- * others keep still points at it.
- */
-export async function reassignCreatedFolders(
-  userId: string,
-  executor: Executor = db,
-) {
-  if (!isUuid(userId)) {
-    return;
-  }
-
-  const longestMember = db
-    .select({ userId: folderMembers.userId })
-    .from(folderMembers)
-    .where(and(
-      eq(folderMembers.folderId, folders.id),
-      isNotNull(folderMembers.userId),
-    ))
-    .orderBy(asc(memberSince), asc(folderMembers.id))
-    .limit(1);
-
-  await executor.update(folders)
-    .set({ userId: sql`(${longestMember})` })
-    .where(eq(folders.userId, userId));
 }
 
 function hasMember(userId: string) {
