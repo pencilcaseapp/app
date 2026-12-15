@@ -1111,7 +1111,8 @@ export async function getRecentDocument(userId: string, folder: string) {
  * The document a switch to another folder opens: the one open stays when
  * the folder lists it or lists nothing, otherwise the folder's first,
  * the one worked on last (deleted last, in the deleted folder). All
- * documents lists every one, so the open one always stays there.
+ * documents lists every one but the deleted ones, so only a deleted one
+ * leaves for it.
  */
 export async function getFolderSwitchDocumentId(
   userId: string,
@@ -1119,10 +1120,13 @@ export async function getFolderSwitchDocumentId(
   openDocumentId: string,
 ) {
   let folderDocuments: { id: string }[] = [];
-  if (folder === 'shared') {
+  if (folder === 'all') {
+    folderDocuments = await getDocumentList(userId);
+  }
+  else if (folder === 'shared') {
     folderDocuments = await getSharedDocumentList(userId);
   }
-  else if (folder !== 'all') {
+  else {
     folderDocuments = await listFolderDocuments(userId, folder);
   }
 
