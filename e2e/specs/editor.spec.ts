@@ -340,6 +340,19 @@ test.describe('folders', () => {
     await expect(userA.sidebar.document(title)).toBeVisible();
   });
 
+  test('switching to a folder opens its latest document', async ({
+    userA,
+  }) => {
+    const { url, folder } = await createDocumentInFolder(userA);
+    await userA.sidebar.openFolder('All Docs');
+    const otherUrl = await userA.document.create();
+    expect(otherUrl).not.toBe(url);
+
+    await userA.sidebar.openFolder(folder);
+
+    await expect(userA.page).toHaveURL(new RegExp(`^${url}\\?folder=`));
+  });
+
   test('a document moves into a new folder made from its menu', async ({
     userA,
   }) => {

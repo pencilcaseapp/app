@@ -18,9 +18,12 @@ vi.mock('react-router', async () => {
 });
 
 const getRecentDocumentMock = vi.fn();
+const getFolderSwitchDocumentIdMock = vi.fn();
 vi.mock('~/services/document', async () => ({
   getRecentDocument: (userId: string, folder: string) =>
     getRecentDocumentMock(userId, folder),
+  getFolderSwitchDocumentId: (...args: unknown[]) =>
+    getFolderSwitchDocumentIdMock(...args),
 }));
 
 const readUserPrefsMock = vi.fn();
@@ -92,4 +95,21 @@ test('hands its search params on to the document it opens', async () => {
   });
 
   expect(redirectMock).toHaveBeenCalledWith('/doc/doc-1?toastSuccess=Welcome+back');
+});
+
+test('opens the document a folder switch picks for the open one', async () => {
+  const context = new RouterContextProvider();
+  context.set(userSessionContext, userFixture);
+  getFolderSwitchDocumentIdMock.mockResolvedValue('doc-2');
+
+  await renderRoute('/', {
+    params: {},
+    context,
+    searchParams: { folder: 'shared', openDocument: 'doc-1' },
+  });
+
+  expect(getFolderSwitchDocumentIdMock)
+    .toHaveBeenCalledWith(userFixture.id, 'shared', 'doc-1');
+  expect(getRecentDocumentMock).not.toHaveBeenCalled();
+  expect(redirectMock).toHaveBeenCalledWith('/doc/doc-2?folder=shared');
 });

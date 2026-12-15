@@ -1,7 +1,11 @@
 import { href, redirect, type MiddlewareFunction } from 'react-router';
 import type { Route } from './+types/startpage';
+import { SearchParamNavigation } from '~/constants/search-params';
 import { userSessionContext } from '~/contexts/user-session';
-import { getRecentDocument } from '~/services/document';
+import {
+  getFolderSwitchDocumentId,
+  getRecentDocument,
+} from '~/services/document';
 import { authMiddleware } from '~/middleware/auth';
 import { getFolderSearchParam } from '~/utils/document-folder';
 import { readUserPrefs } from '~/utils/user-prefs-cookie';
@@ -16,11 +20,23 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const user = context.get(userSessionContext);
   const prefs = await readUserPrefs(request);
   const folder = getFolderSearchParam(request.url) ?? prefs.folder;
+  const url = new URL(request.url);
+  // The sidebar switching to another folder names the document it has
+  // open, which stays open if it belongs there.
+  const openDocumentId
+    = url.searchParams.get(SearchParamNavigation.OpenDocument);
+  url.searchParams.delete(SearchParamNavigation.OpenDocument);
+
+  if (openDocumentId) {
+    const documentId
+      = await getFolderSwitchDocumentId(user.id, folder, openDocumentId);
+    return redirect(href('/doc/:id', { id: documentId }) + url.search);
+  }
+
   const document = await getRecentDocument(user.id, folder);
-  const { search } = new URL(request.url);
 
   if (document) {
-    return redirect(href('/doc/:id', { id: document.id }) + search);
+    return redirect(href('/doc/:id', { id: document.id }) + url.search);
   }
 
   return redirect(href('/new'));

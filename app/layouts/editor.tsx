@@ -5,6 +5,7 @@ import {
   NavLink,
   Outlet,
   useLocation,
+  useNavigate,
   useSearchParams,
   useSubmit,
 } from 'react-router';
@@ -287,6 +288,7 @@ function EditorSidebar({
   const location = useLocation();
   const isMobile = useIsMobile();
   const [, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
   const submit = useSubmit();
   const emitToast = useEmitToast();
   const csrfToken = useAuthenticityToken();
@@ -626,6 +628,27 @@ function EditorSidebar({
     // The URL keeps the folder for this tab, the cookie for the next
     // page that names none.
     await storeUserPrefs({ folder: nextFolder });
+
+    // Next to the sidebar, a document from another folder would look out
+    // of place, so the start page opens the folder's latest one, unless
+    // the open document belongs there. On mobile the sheet covers it.
+    const openDocumentId = documentMatch?.params.id;
+    if (!isMobile && openDocumentId && nextFolder !== 'all') {
+      const search = new URLSearchParams({
+        [SearchParamNavigation.Folder]: nextFolder,
+        [SearchParamNavigation.OpenDocument]: openDocumentId,
+      });
+      await navigate(
+        { pathname: href('/'), search: `${search}` },
+        { replace: true, preventScrollReset: true },
+      );
+      // Kept for the open document, but another one starts at the top.
+      if (window.location.pathname !== location.pathname) {
+        window.scrollTo(0, 0);
+      }
+      return;
+    }
+
     await setSearchParams((searchParams) => {
       searchParams.set(SearchParamNavigation.Folder, nextFolder);
       return searchParams;

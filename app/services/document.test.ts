@@ -29,6 +29,7 @@ import {
   getSharedDocumentList,
   getLatestDocumentId,
   getRecentDocument,
+  getFolderSwitchDocumentId,
   CreateDocumentError,
   CreateFolderError,
   deleteDocument,
@@ -1593,6 +1594,74 @@ describe('getRecentDocument', () => {
     getDeletedUserIdsMock.mockResolvedValueOnce([]);
 
     expect(await getRecentDocument(userFixture.id, 'all')).toBeUndefined();
+  });
+});
+
+describe('getFolderSwitchDocumentId', () => {
+  it('opens the latest document of a folder without the open one', async () => {
+    const folder = randomUUID();
+    getDocumentListMock.mockResolvedValueOnce([
+      { id: 'latest', userId: userFixture.id },
+      { id: 'older', userId: userFixture.id },
+    ]);
+
+    const documentId
+      = await getFolderSwitchDocumentId(userFixture.id, folder, 'open');
+
+    expect(documentId).toBe('latest');
+    expect(getDocumentListMock).toHaveBeenCalledWith(userFixture.id, folder);
+  });
+
+  it('keeps the open document when the folder lists it', async () => {
+    getDocumentListMock.mockResolvedValueOnce([
+      { id: 'latest', userId: userFixture.id },
+      { id: 'open', userId: userFixture.id },
+    ]);
+
+    const documentId
+      = await getFolderSwitchDocumentId(userFixture.id, randomUUID(), 'open');
+
+    expect(documentId).toBe('open');
+  });
+
+  it('keeps the open document when the folder is empty', async () => {
+    getDocumentListMock.mockResolvedValueOnce([]);
+
+    const documentId
+      = await getFolderSwitchDocumentId(userFixture.id, randomUUID(), 'open');
+
+    expect(documentId).toBe('open');
+  });
+
+  it('opens the latest shared document in the shared folder', async () => {
+    getSharedDocumentListMock.mockResolvedValueOnce([
+      { id: 'shared', userId: otherUserId },
+    ]);
+    getDeletedUserIdsMock.mockResolvedValueOnce([]);
+
+    const documentId
+      = await getFolderSwitchDocumentId(userFixture.id, 'shared', 'open');
+
+    expect(documentId).toBe('shared');
+  });
+
+  it('opens the last deleted document in the deleted folder', async () => {
+    getDeletedDocumentListMock.mockResolvedValueOnce([
+      { id: 'deleted', userId: userFixture.id },
+    ]);
+
+    const documentId
+      = await getFolderSwitchDocumentId(userFixture.id, 'deleted', 'open');
+
+    expect(documentId).toBe('deleted');
+  });
+
+  it('keeps the open document in all documents', async () => {
+    const documentId
+      = await getFolderSwitchDocumentId(userFixture.id, 'all', 'open');
+
+    expect(documentId).toBe('open');
+    expect(getDocumentListMock).not.toHaveBeenCalled();
   });
 });
 

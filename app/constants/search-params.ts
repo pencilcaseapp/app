@@ -13,4 +13,5 @@ export enum SearchParamToast {
 
 export enum SearchParamNavigation {
   Folder = 'folder',
+  OpenDocument = 'openDocument',
 }
