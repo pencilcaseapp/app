@@ -121,6 +121,8 @@ export interface DocumentOwner {
   email: string;
   /** Invited to the document's folder and not in it yet. */
   pending: boolean;
+  /** The one looking at the share panel. */
+  isSelf: boolean;
 }
 
 export interface OpenDocument {
@@ -195,7 +197,7 @@ export async function openDocument(
   let owners: DocumentOwner[] = [];
 
   if (isOwner || isInvited(document)) {
-    owners = await getDocumentOwners(document);
+    owners = await getDocumentOwners(document, viewer);
   }
 
   // The doc route redirects whoever just joined and opens the document
@@ -232,29 +234,43 @@ export async function openDocument(
  */
 async function getDocumentOwners(
   document: Pick<DocumentForViewer, 'userId' | 'folderId'>,
+  viewer?: DocumentViewer,
 ): Promise<DocumentOwner[]> {
   if (!document.folderId) {
     const account = await getUser(document.userId);
 
-    return account ? [toDocumentOwner(account)] : [];
+    return account ? [toDocumentOwner(account, viewer)] : [];
   }
 
   const people = await getFolderPeople(document.folderId);
   const owners = await Promise.all(people.map(async (person) => {
     if (person.userId === null) {
-      return { name: null, email: person.email ?? '', pending: true };
+      return {
+        name: null,
+        email: person.email ?? '',
+        pending: true,
+        isSelf: false,
+      };
     }
 
     const account = await getUser(person.userId);
 
-    return account ? toDocumentOwner(account) : undefined;
+    return account ? toDocumentOwner(account, viewer) : undefined;
   }));
 
   return owners.filter(owner => owner !== undefined);
 }
 
-function toDocumentOwner(account: Pick<User, 'name' | 'email'>) {
-  return { name: account.name, email: account.email, pending: false };
+function toDocumentOwner(
+  account: Pick<User, 'id' | 'name' | 'email'>,
+  viewer?: DocumentViewer,
+): DocumentOwner {
+  return {
+    name: account.name,
+    email: account.email,
+    pending: false,
+    isSelf: account.id === viewer?.id,
+  };
 }
 
 /**
@@ -449,11 +465,14 @@ export interface InvitedCollaborator {
   access: DocumentAccess;
   /** True until the invited address has opened the document. */
   pending: boolean;
+  /** The one looking at the share panel. */
+  isSelf: boolean;
 }
 
 /** The people the owner invited by e-mail, for the share panel. */
 export async function listInvitedCollaborators(
   documentId: string,
+  viewer?: { id: string },
 ): Promise<InvitedCollaborator[]> {
   const collaborators = await getInvitedCollaborators(documentId);
 
@@ -467,6 +486,7 @@ export async function listInvitedCollaborators(
       email: collaborator.email,
       access: collaborator.access,
       pending,
+      isSelf: collaborator.userId === viewer?.id,
     };
   });
 }
