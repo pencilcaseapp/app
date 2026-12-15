@@ -9,9 +9,11 @@ import {
   ResponsiveDialog,
   ResponsiveDialogClose,
   ResponsiveDialogTitle,
+  useIsDrawer,
 } from '~/ui/responsive-dialog/responsive-dialog';
 import { ResponsiveDialogContent } from '~/ui/responsive-dialog/responsive-dialog-content';
 import { ResponsiveDialogContentInner } from '~/ui/responsive-dialog/responsive-dialog-content-inner';
+import { ResponsiveDialogTopbar } from '~/ui/responsive-dialog/responsive-dialog-topbar';
 import { SIDEBAR_DRAWER_MAX_HEIGHT } from '~/ui/sidebar/sidebar';
 import { Typography } from '~/ui/typography/typography';
 import { UpgradeTeaser } from '~/ui/upgrade-teaser/upgrade-teaser';
@@ -150,36 +152,41 @@ const ShareFolderContent: FC<
   onLeft,
   onLeaveClosed,
 }) => {
+  const isDrawer = useIsDrawer();
   const [isLeaveOpen, setIsLeaveOpen] = useState(false);
 
   return (
     <ResponsiveDialogContentInner
+      topArea={isDrawer && <ResponsiveDialogTopbar title="Share folder" />}
       footerArea={<LinkButton link={shareUrl} />}
       // The link follows the people as closely as in the share panel.
       compactFooter
     >
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <ResponsiveDialogTitle
-          render={<Typography variant="heading3" as="h2" />}
-        >
-          Share folder
-        </ResponsiveDialogTitle>
-        {/*
-          The footer holds the link instead of a Cancel, so it gets a
-          close button like the share panel's.
-        */}
-        <ResponsiveDialogClose
-          render={(
-            <Button
-              type="button"
-              icon="close"
-              iconTitle="Close"
-              colorLight="transparent"
-              className="-mr-1 h-8! w-8! shrink-0"
-            />
-          )}
-        />
-      </div>
+      {/*
+        The footer holds the link instead of a Cancel, so it gets a close
+        button. A sheet has the top bar of the other sheets, the dialog
+        its headline.
+      */}
+      {!isDrawer && (
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <ResponsiveDialogTitle
+            render={<Typography variant="heading3" as="h2" />}
+          >
+            Share folder
+          </ResponsiveDialogTitle>
+          <ResponsiveDialogClose
+            render={(
+              <Button
+                type="button"
+                icon="close"
+                iconTitle="Close"
+                colorLight="transparent"
+                className="-mr-1 h-8! w-8! shrink-0"
+              />
+            )}
+          />
+        </div>
+      )}
       <div className="flex flex-col gap-5">
         <div>
           <Typography
