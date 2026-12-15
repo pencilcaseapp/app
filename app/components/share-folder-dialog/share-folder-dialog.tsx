@@ -174,11 +174,10 @@ const ShareFolderContent: FC<
       action="Upgrade"
     />
   );
-  // The sheet keeps the offer in sight above the link, however long the
-  // list of people grows.
-  const hasTeaserInFooter = isDrawer && Boolean(upgradeTeaser);
+  // The offer stays in sight above the link, however long the list of
+  // people grows.
   let footerArea = <LinkButton link={shareUrl} />;
-  if (hasTeaserInFooter) {
+  if (upgradeTeaser) {
     footerArea = (
       <div className="flex flex-col gap-3">
         {upgradeTeaser}
@@ -189,44 +188,23 @@ const ShareFolderContent: FC<
 
   return (
     <ResponsiveDialogContentInner
-      topArea={isDrawer && (
-        <ResponsiveDialogTopbar title="Share folder" className="h-12 pb-0!" />
-      )}
+      // Above the people and the link below them, whatever their
+      // number: the footer holds the link instead of a Cancel, so the
+      // title comes with a close button. A sheet has the top bar of the
+      // other sheets, the dialog its headline.
+      topArea={isDrawer
+        ? <ResponsiveDialogTopbar title="Share folder" className="h-12 pb-0!" />
+        : <ShareFolderHeadline />}
       footerArea={footerArea}
       // The link follows the people as closely as in the share panel.
       compactFooter
       // The same in the sheet: the footer holds 10px above its button,
       // so the content stops 2px short of it.
       drawerContentClassName="px-5 pt-2 pb-0.5"
-      reservedFooterHeight={hasTeaserInFooter
+      reservedFooterHeight={upgradeTeaser
         ? LINK_BUTTON_FOOTER_HEIGHT + TEASER_FOOTER_HEIGHT
         : LINK_BUTTON_FOOTER_HEIGHT}
     >
-      {/*
-        The footer holds the link instead of a Cancel, so it gets a close
-        button. A sheet has the top bar of the other sheets, the dialog
-        its headline.
-      */}
-      {!isDrawer && (
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <ResponsiveDialogTitle
-            render={<Typography variant="heading3" as="h2" />}
-          >
-            Share folder
-          </ResponsiveDialogTitle>
-          <ResponsiveDialogClose
-            render={(
-              <Button
-                type="button"
-                icon="close"
-                iconTitle="Close"
-                colorLight="transparent"
-                className="-mr-1 h-8! w-8! shrink-0"
-              />
-            )}
-          />
-        </div>
-      )}
       <div className="flex flex-col gap-5">
         <div>
           <Typography
@@ -254,8 +232,6 @@ const ShareFolderContent: FC<
             setIsLeaveOpen(true);
           }}
         />
-        {/* Below the people, where the share panel has its offer. */}
-        {!isDrawer && upgradeTeaser}
       </div>
       <DeleteFolderDialog
         // The row only offers leaving while others are in the folder,
@@ -272,3 +248,24 @@ const ShareFolderContent: FC<
     </ResponsiveDialogContentInner>
   );
 };
+
+const ShareFolderHeadline: FC = () => (
+  <div className="flex items-center justify-between gap-2 px-4 pt-4">
+    <ResponsiveDialogTitle
+      render={<Typography variant="heading3" as="h2" />}
+    >
+      Share folder
+    </ResponsiveDialogTitle>
+    <ResponsiveDialogClose
+      render={(
+        <Button
+          type="button"
+          icon="close"
+          iconTitle="Close"
+          colorLight="transparent"
+          className="-mr-1 h-8! w-8! shrink-0"
+        />
+      )}
+    />
+  </div>
+);
