@@ -198,9 +198,10 @@ const ShareFolderContent: FC<
       footerArea={footerArea}
       // The link follows the people as closely as in the share panel.
       compactFooter
-      // The same in the sheet: the footer holds 10px above its button,
-      // so the content stops 2px short of it.
-      drawerContentClassName="px-5 pt-2 pb-0.5"
+      // The folder name follows the pinned title closely. In the sheet,
+      // the footer holds 10px above its button, so the content stops 2px
+      // short of it.
+      contentClassName={isDrawer ? 'px-5 pt-2 pb-0.5' : 'px-4 pt-2 pb-1'}
       reservedFooterHeight={upgradeTeaser
         ? LINK_BUTTON_FOOTER_HEIGHT + TEASER_FOOTER_HEIGHT
         : LINK_BUTTON_FOOTER_HEIGHT}
