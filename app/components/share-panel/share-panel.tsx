@@ -17,13 +17,10 @@ import { Separator } from '~/ui/separator/separator';
 import { SIDEBAR_DRAWER_MAX_HEIGHT } from '~/ui/sidebar/sidebar';
 import { UpgradeTeaser } from '~/ui/upgrade-teaser/upgrade-teaser';
 import { InviteForm } from './invite-form';
-import { LinkButton } from './link-button';
+import { LINK_BUTTON_FOOTER_HEIGHT, LinkButton } from './link-button';
 import type { InvitedPerson, PersonWithAccess } from './people-with-access';
 import { PeopleWithAccess } from './people-with-access';
 import { ShareLinkAccess } from './share-link-access';
-
-// The link button plus the padding the drawer's footer area puts around it.
-const DRAWER_FOOTER_HEIGHT = 64;
 
 export interface SharePanelProps {
   documentId: string;
@@ -118,7 +115,7 @@ export const SharePanel: React.FC<SharePanelProps> = ({
         title="Share document"
         className="w-95 max-w-[calc(100vw-1.5rem)]"
         maxHeight={SIDEBAR_DRAWER_MAX_HEIGHT}
-        reservedFooterHeight={DRAWER_FOOTER_HEIGHT}
+        reservedFooterHeight={LINK_BUTTON_FOOTER_HEIGHT}
         // The link is always worth handing on: invited people open it
         // whatever the switch says, and the owner can flip the switch
         // afterwards.

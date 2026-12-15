@@ -1,7 +1,10 @@
 import { useEffect, useState, type FC } from 'react';
 import { href, Link, useFetcher } from 'react-router';
 import { DeleteFolderDialog } from '~/components/delete-folder-dialog/delete-folder-dialog';
-import { LinkButton } from '~/components/share-panel/link-button';
+import {
+  LINK_BUTTON_FOOTER_HEIGHT,
+  LinkButton,
+} from '~/components/share-panel/link-button';
 import type { loader as folderPeopleLoader } from '~/routes/folder-people';
 import type { FolderPerson, NavigationFolder } from '~/services/document';
 import { Button } from '~/ui/button/button';
@@ -157,10 +160,17 @@ const ShareFolderContent: FC<
 
   return (
     <ResponsiveDialogContentInner
-      topArea={isDrawer && <ResponsiveDialogTopbar title="Share folder" />}
+      topArea={isDrawer && (
+        <ResponsiveDialogTopbar title="Share folder" className="h-12 pb-0!" />
+      )}
       footerArea={<LinkButton link={shareUrl} />}
       // The link follows the people as closely as in the share panel.
       compactFooter
+      // The same in the sheet: the footer holds 10px above its button,
+      // so the content stops 2px short of it. As a column, the offer
+      // can sit at its bottom.
+      drawerContentClassName="flex flex-col px-5 pt-2 pb-0.5"
+      reservedFooterHeight={LINK_BUTTON_FOOTER_HEIGHT}
     >
       {/*
         The footer holds the link instead of a Cancel, so it gets a close
@@ -187,7 +197,7 @@ const ShareFolderContent: FC<
           />
         </div>
       )}
-      <div className="flex flex-col gap-5">
+      <div className="flex grow flex-col gap-5">
         <div>
           <Typography
             variant="bodySmall"
@@ -214,9 +224,14 @@ const ShareFolderContent: FC<
             setIsLeaveOpen(true);
           }}
         />
-        {/* Below the people, where the share panel has its offer. */}
+        {/*
+          Below the people, where the share panel has its offer. The
+          sheet is as tall as the sidebar, so there it sits at the
+          bottom, right above the link, as in the share panel's sheet.
+        */}
         {showUpgrade && upgradeUrl && (
           <UpgradeTeaser
+            className={isDrawer ? 'mt-auto' : undefined}
             as={Link}
             to={upgradeUrl}
             // The settings dialog opens over the document, which keeps
