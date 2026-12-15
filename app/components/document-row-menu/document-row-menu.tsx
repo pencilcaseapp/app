@@ -3,7 +3,6 @@ import { useRef, useState } from 'react';
 import type { FC, Ref } from 'react';
 import { CreateFolderDialog } from '~/components/create-folder-dialog/create-folder-dialog';
 import { FolderLimitDialog } from '~/components/folder-limit-dialog/folder-limit-dialog';
-import { MoveDocumentDialog } from '~/components/move-document-dialog/move-document-dialog';
 import { ReportDocumentDialog } from '~/components/report-document-dialog/report-document-dialog';
 import { useIsMobile } from '~/hooks/use-is-mobile';
 import {
@@ -40,8 +39,7 @@ export type DocumentRowMenuProps = {
   /** The delete sheet is gone, after a delete or a cancel. */
   onDeleteClosed: () => void;
   /**
-   * The user's folders, which only their own documents move to. Moving
-   * to a shared one asks first.
+   * The user's folders, which only their own documents move to.
    */
   folders: MoveFolder[];
   /** The folder the document is filed in. */
@@ -60,9 +58,9 @@ export type DocumentRowMenuProps = {
 
 /*
  * The menu of a document's row in the sidebar. On mobile the delete,
- * report, move and new folder sheets stack on the menu's own sheet, which
- * takes rendering them inside the menu, and Cancel goes back to the menu.
- * A delete, a report, a move or a new folder closes both.
+ * report and new folder sheets stack on the menu's own sheet, which takes
+ * rendering them inside the menu, and Cancel goes back to the menu.
+ * A delete, a report or a new folder closes both.
  */
 export const DocumentRowMenu: FC<DocumentRowMenuProps> = ({
   document,
@@ -92,9 +90,6 @@ export const DocumentRowMenu: FC<DocumentRowMenuProps> = ({
   // The document moves once the dialog is gone: in a folder the move
   // takes the row out of the list, and the dialog along with it.
   const createdFolderRef = useRef<NavigationFolder>(undefined);
-  const [isMoveOpen, setIsMoveOpen] = useState(false);
-  const [sharedFolder, setSharedFolder] = useState<MoveFolder>();
-  const isMoveConfirmedRef = useRef(false);
 
   return (
     <DropdownMenu open={isMenuOpen} onOpenChange={setIsMenuOpen}>
@@ -108,8 +103,7 @@ export const DocumentRowMenu: FC<DocumentRowMenuProps> = ({
             // back from the dialog to its button.
             const isDialogOpen = isCreateFolderOpen
               || isFolderLimitOpen
-              || isReportOpen
-              || isMoveOpen;
+              || isReportOpen;
 
             if (isDialogOpen) {
               event.preventDefault();
@@ -152,21 +146,10 @@ export const DocumentRowMenu: FC<DocumentRowMenuProps> = ({
                         'dark:aria-[current]:bg-pca-grey-700/50',
                         'max-sm:dark:aria-[current]:bg-pca-grey-800',
                       )}
-                      onSelect={(event) => {
-                        if (folder.id === folderId) {
-                          return;
-                        }
-
-                        if (!folder.isShared) {
+                      onSelect={() => {
+                        if (folder.id !== folderId) {
                           onMove(folder);
-                          return;
                         }
-
-                        if (isMobile) {
-                          event.preventDefault();
-                        }
-                        setSharedFolder(folder);
-                        setIsMoveOpen(true);
                       }}
                       trailing={folder.id === folderId && (
                         <Icon
@@ -261,24 +244,6 @@ export const DocumentRowMenu: FC<DocumentRowMenuProps> = ({
           onSent={() => setIsMenuOpen(false)}
         />
       )}
-      <MoveDocumentDialog
-        documentTitle={document.title}
-        folder={sharedFolder}
-        open={isMoveOpen}
-        onOpenChange={setIsMoveOpen}
-        onConfirmed={() => {
-          isMoveConfirmedRef.current = true;
-          setIsMenuOpen(false);
-        }}
-        onClosed={() => {
-          const isConfirmed = isMoveConfirmedRef.current;
-          isMoveConfirmedRef.current = false;
-
-          if (isConfirmed && sharedFolder) {
-            onMove(sharedFolder);
-          }
-        }}
-      />
       <CreateFolderDialog
         open={isCreateFolderOpen}
         onOpenChange={setIsCreateFolderOpen}

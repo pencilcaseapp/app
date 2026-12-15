@@ -192,39 +192,14 @@ describe('DocumentRowMenu', () => {
       expect(onRemoveFromFolder).toHaveBeenCalledOnce();
     });
 
-    test('asks before it moves the document to a shared folder', async () => {
+    test('moves the document to a shared folder without asking', async () => {
       const { onMove } = renderMenu({ folderList: [sharedFolder] });
 
       const user = await openMoveTo();
       await user.click(await screen.findByRole('menuitem', { name: 'Team' }));
 
-      const dialog
-        = await screen.findByRole('dialog', { name: 'Move to shared folder' });
-      expect(within(dialog).getByText(
-        'Everyone in “Team” will own “Meeting notes” and can edit, move and'
-        + ' delete it.',
-      )).toBeInTheDocument();
-      expect(onMove).not.toHaveBeenCalled();
-
-      await user.click(within(dialog).getByRole('button', { name: 'Move' }));
-
-      await vi.waitFor(() => {
-        expect(onMove).toHaveBeenCalledExactlyOnceWith(sharedFolder);
-      });
+      expect(onMove).toHaveBeenCalledExactlyOnceWith(sharedFolder);
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    });
-
-    test('moves nothing when the shared folder is cancelled', async () => {
-      const { onMove } = renderMenu({ folderList: [sharedFolder] });
-
-      const user = await openMoveTo();
-      await user.click(await screen.findByRole('menuitem', { name: 'Team' }));
-      await user.click(await screen.findByRole('button', { name: 'Cancel' }));
-
-      await vi.waitFor(() => {
-        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      });
-      expect(onMove).not.toHaveBeenCalled();
     });
 
     test('offers a new folder without folders yet', async () => {
