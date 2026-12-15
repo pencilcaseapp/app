@@ -9,7 +9,6 @@ import {
   ResponsiveDialog,
   ResponsiveDialogClose,
   ResponsiveDialogTitle,
-  useIsDrawer,
 } from '~/ui/responsive-dialog/responsive-dialog';
 import { ResponsiveDialogContent } from '~/ui/responsive-dialog/responsive-dialog-content';
 import { ResponsiveDialogContentInner } from '~/ui/responsive-dialog/responsive-dialog-content-inner';
@@ -151,7 +150,6 @@ const ShareFolderContent: FC<
   onLeft,
   onLeaveClosed,
 }) => {
-  const isDrawer = useIsDrawer();
   const [isLeaveOpen, setIsLeaveOpen] = useState(false);
 
   return (
@@ -167,23 +165,20 @@ const ShareFolderContent: FC<
           Share folder
         </ResponsiveDialogTitle>
         {/*
-          The footer holds the link instead of a Cancel, and a sheet has
-          no outside to click, so it gets a close button like the share
-          panel's.
+          The footer holds the link instead of a Cancel, so it gets a
+          close button like the share panel's.
         */}
-        {isDrawer && (
-          <ResponsiveDialogClose
-            render={(
-              <Button
-                type="button"
-                icon="close"
-                iconTitle="Close"
-                colorLight="transparent"
-                className="-mr-1 h-8! w-8! shrink-0"
-              />
-            )}
-          />
-        )}
+        <ResponsiveDialogClose
+          render={(
+            <Button
+              type="button"
+              icon="close"
+              iconTitle="Close"
+              colorLight="transparent"
+              className="-mr-1 h-8! w-8! shrink-0"
+            />
+          )}
+        />
       </div>
       <div className="flex flex-col gap-5">
         <div>
