@@ -1665,11 +1665,29 @@ describe('getFolderSwitchDocumentId', () => {
   });
 
   it('keeps the open document in all documents', async () => {
+    getDocumentListMock.mockResolvedValueOnce([
+      { id: 'latest', userId: userFixture.id },
+      { id: 'open', userId: userFixture.id },
+    ]);
+    getDeletedUserIdsMock.mockResolvedValueOnce([]);
+
     const documentId
       = await getFolderSwitchDocumentId(userFixture.id, 'all', 'open');
 
     expect(documentId).toBe('open');
-    expect(getDocumentListMock).not.toHaveBeenCalled();
+  });
+
+  it('leaves a deleted document for the latest of all documents', async () => {
+    getDocumentListMock.mockResolvedValueOnce([
+      { id: 'latest', userId: userFixture.id },
+    ]);
+    getDeletedUserIdsMock.mockResolvedValueOnce([]);
+
+    const documentId
+      = await getFolderSwitchDocumentId(userFixture.id, 'all', 'deleted');
+
+    expect(documentId).toBe('latest');
+    expect(getDocumentListMock).toHaveBeenCalledWith(userFixture.id);
   });
 });
 

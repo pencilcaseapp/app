@@ -353,6 +353,23 @@ test.describe('folders', () => {
     await expect(userA.page).toHaveURL(new RegExp(`^${url}\\?folder=`));
   });
 
+  test('switching from Deleted to All Docs leaves the deleted document', async ({
+    userA,
+  }) => {
+    const url = await userA.document.create();
+    await userA.document.create();
+    const deleted = `Deleted doc ${Date.now()}`;
+    await userA.document.typeLines(deleted);
+    await userA.sidebar.deleteDocument(deleted);
+    await userA.sidebar.openFolder('Deleted');
+    await expect(userA.document.deletedNotice).toBeVisible();
+
+    await userA.sidebar.openFolder('All Docs');
+
+    await expect(userA.page).toHaveURL(`${url}?folder=all`);
+    await expect(userA.document.deletedNotice).toBeHidden();
+  });
+
   test('a document moves into a new folder made from its menu', async ({
     userA,
   }) => {

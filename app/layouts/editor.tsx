@@ -633,7 +633,7 @@ function EditorSidebar({
     // of place, so the start page opens the folder's latest one, unless
     // the open document belongs there. On mobile the sheet covers it.
     const openDocumentId = documentMatch?.params.id;
-    if (!isMobile && openDocumentId && nextFolder !== 'all') {
+    if (!isMobile && openDocumentId) {
       const search = new URLSearchParams({
         [SearchParamNavigation.Folder]: nextFolder,
         [SearchParamNavigation.OpenDocument]: openDocumentId,
