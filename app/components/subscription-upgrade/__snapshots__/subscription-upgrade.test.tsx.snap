@@ -2,7 +2,7 @@
 
 exports[`compares the free plan against pro 1`] = `
 <div
-  aria-labelledby="base-ui-_r_3_"
+  aria-labelledby="base-ui-_r_4_"
   class="relative flex w-full max-h-full flex-col overflow-hidden rounded-3xl bg-pca-white outline-none shadow-glass transition-[scale,opacity] duration-100 ease-out data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 motion-reduce:transition-none dark:border dark:border-pca-grey-800 dark:bg-pca-grey-900 dark:shadow-glass-dark max-w-3xl h-130 h-144!"
   data-base-ui-focusable=""
   data-open=""
@@ -23,7 +23,7 @@ exports[`compares the free plan against pro 1`] = `
       />
       <h2
         class="antialiased font-inter text-sm text-pca-grey-900 dark:text-white text-center font-semibold min-w-0 flex-1 truncate"
-        id="base-ui-_r_3_"
+        id="base-ui-_r_4_"
       >
         Subscription
       </h2>
@@ -34,7 +34,7 @@ exports[`compares the free plan against pro 1`] = `
       >
         <svg
           aria-hidden="false"
-          aria-labelledby="_r_4_"
+          aria-labelledby="_r_5_"
           class="shrink-0 w-6 h-6"
           fill="transparent"
           focusable="false"
@@ -44,7 +44,7 @@ exports[`compares the free plan against pro 1`] = `
           xmlns="http://www.w3.org/2000/svg"
         >
           <title
-            id="_r_4_"
+            id="_r_5_"
           >
             Close
           </title>
@@ -466,7 +466,7 @@ exports[`compares the free plan against pro 1`] = `
                   >
                     <svg
                       aria-hidden="false"
-                      aria-labelledby="_r_5_"
+                      aria-labelledby="_r_6_"
                       class="h-4.5 w-4.5"
                       fill="transparent"
                       focusable="false"
@@ -476,7 +476,7 @@ exports[`compares the free plan against pro 1`] = `
                       xmlns="http://www.w3.org/2000/svg"
                     >
                       <title
-                        id="_r_5_"
+                        id="_r_6_"
                       >
                         Not included
                       </title>
@@ -498,7 +498,7 @@ exports[`compares the free plan against pro 1`] = `
                   >
                     <svg
                       aria-hidden="false"
-                      aria-labelledby="_r_6_"
+                      aria-labelledby="_r_7_"
                       class="h-4.5 w-4.5"
                       fill="transparent"
                       focusable="false"
@@ -508,7 +508,7 @@ exports[`compares the free plan against pro 1`] = `
                       xmlns="http://www.w3.org/2000/svg"
                     >
                       <title
-                        id="_r_6_"
+                        id="_r_7_"
                       >
                         Included
                       </title>
@@ -544,7 +544,7 @@ exports[`compares the free plan against pro 1`] = `
                   >
                     <svg
                       aria-hidden="false"
-                      aria-labelledby="_r_7_"
+                      aria-labelledby="_r_8_"
                       class="h-4.5 w-4.5"
                       fill="transparent"
                       focusable="false"
@@ -554,7 +554,7 @@ exports[`compares the free plan against pro 1`] = `
                       xmlns="http://www.w3.org/2000/svg"
                     >
                       <title
-                        id="_r_7_"
+                        id="_r_8_"
                       >
                         Not included
                       </title>
@@ -576,7 +576,7 @@ exports[`compares the free plan against pro 1`] = `
                   >
                     <svg
                       aria-hidden="false"
-                      aria-labelledby="_r_8_"
+                      aria-labelledby="_r_9_"
                       class="h-4.5 w-4.5"
                       fill="transparent"
                       focusable="false"
@@ -586,7 +586,7 @@ exports[`compares the free plan against pro 1`] = `
                       xmlns="http://www.w3.org/2000/svg"
                     >
                       <title
-                        id="_r_8_"
+                        id="_r_9_"
                       >
                         Included
                       </title>
@@ -622,7 +622,7 @@ exports[`compares the free plan against pro 1`] = `
                   >
                     <svg
                       aria-hidden="false"
-                      aria-labelledby="_r_9_"
+                      aria-labelledby="_r_a_"
                       class="h-4.5 w-4.5"
                       fill="transparent"
                       focusable="false"
@@ -632,7 +632,7 @@ exports[`compares the free plan against pro 1`] = `
                       xmlns="http://www.w3.org/2000/svg"
                     >
                       <title
-                        id="_r_9_"
+                        id="_r_a_"
                       >
                         Included
                       </title>
@@ -654,7 +654,7 @@ exports[`compares the free plan against pro 1`] = `
                   >
                     <svg
                       aria-hidden="false"
-                      aria-labelledby="_r_a_"
+                      aria-labelledby="_r_b_"
                       class="h-4.5 w-4.5"
                       fill="transparent"
                       focusable="false"
@@ -664,7 +664,7 @@ exports[`compares the free plan against pro 1`] = `
                       xmlns="http://www.w3.org/2000/svg"
                     >
                       <title
-                        id="_r_a_"
+                        id="_r_b_"
                       >
                         Included
                       </title>
@@ -700,7 +700,7 @@ exports[`compares the free plan against pro 1`] = `
                   >
                     <svg
                       aria-hidden="false"
-                      aria-labelledby="_r_b_"
+                      aria-labelledby="_r_c_"
                       class="h-4.5 w-4.5"
                       fill="transparent"
                       focusable="false"
@@ -710,7 +710,7 @@ exports[`compares the free plan against pro 1`] = `
                       xmlns="http://www.w3.org/2000/svg"
                     >
                       <title
-                        id="_r_b_"
+                        id="_r_c_"
                       >
                         Included
                       </title>
@@ -732,7 +732,7 @@ exports[`compares the free plan against pro 1`] = `
                   >
                     <svg
                       aria-hidden="false"
-                      aria-labelledby="_r_c_"
+                      aria-labelledby="_r_d_"
                       class="h-4.5 w-4.5"
                       fill="transparent"
                       focusable="false"
@@ -742,7 +742,7 @@ exports[`compares the free plan against pro 1`] = `
                       xmlns="http://www.w3.org/2000/svg"
                     >
                       <title
-                        id="_r_c_"
+                        id="_r_d_"
                       >
                         Included
                       </title>
@@ -778,7 +778,7 @@ exports[`compares the free plan against pro 1`] = `
                   >
                     <svg
                       aria-hidden="false"
-                      aria-labelledby="_r_d_"
+                      aria-labelledby="_r_e_"
                       class="h-4.5 w-4.5"
                       fill="transparent"
                       focusable="false"
@@ -788,7 +788,7 @@ exports[`compares the free plan against pro 1`] = `
                       xmlns="http://www.w3.org/2000/svg"
                     >
                       <title
-                        id="_r_d_"
+                        id="_r_e_"
                       >
                         Included
                       </title>
@@ -810,7 +810,7 @@ exports[`compares the free plan against pro 1`] = `
                   >
                     <svg
                       aria-hidden="false"
-                      aria-labelledby="_r_e_"
+                      aria-labelledby="_r_f_"
                       class="h-4.5 w-4.5"
                       fill="transparent"
                       focusable="false"
@@ -820,7 +820,7 @@ exports[`compares the free plan against pro 1`] = `
                       xmlns="http://www.w3.org/2000/svg"
                     >
                       <title
-                        id="_r_e_"
+                        id="_r_f_"
                       >
                         Included
                       </title>
