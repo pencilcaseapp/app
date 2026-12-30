@@ -153,6 +153,7 @@ describe('createBillingPortalSession', () => {
   it('posts the customer id and returns the portal link', async () => {
     fetchMock.mockResolvedValue(jsonResponse({
       customer_portal_link: 'https://creem.invalid/my-orders/login/abc',
+      expires_at: '2026-12-30T13:00:00.000Z',
     }));
 
     const session = await createBillingPortalSession('cust_123');

@@ -4,7 +4,7 @@ import { getConfig } from '~/config';
 
 const config = getConfig();
 
-const tokenBytes = 64;
+const tokenLength = 64;
 
 export const cookie = createCookie('csrf', {
   path: '/',
@@ -40,7 +40,7 @@ export async function commitCsrfToken(
     return [existingToken, null];
   }
 
-  const token = csrf.generate(tokenBytes);
+  const token = await csrf.generate(tokenLength);
 
   return [token, await cookie.serialize(token)];
 }
